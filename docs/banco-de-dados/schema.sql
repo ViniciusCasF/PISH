@@ -20,7 +20,7 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;  -- busca aproximada por texto (títulos
 
 CREATE SCHEMA identity;   -- contas, consentimentos, pedidos LGPD
 CREATE SCHEMA catalog;    -- itens de mídia, artistas, arquivos, licenças, features, embeddings
-CREATE SCHEMA device;     -- dispositivos, credenciais, configurações, firmware
+CREATE SCHEMA device;     -- dispositivos, configurações, firmware (o dispositivo não acessa a nuvem: o app fala por ele)
 CREATE SCHEMA library;    -- estado desejado × real, playlists, sincronizações
 CREATE SCHEMA taste;      -- fontes de gosto, sinais, perfis, recomendações, assistente
 CREATE SCHEMA telemetry;  -- eventos de reprodução e saúde (alto volume, particionado)
@@ -277,7 +277,7 @@ CREATE TABLE device.devices (
   id                        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   serial_number             text NOT NULL UNIQUE,
   hardware_revision         text NOT NULL,
-  factory_public_key        bytea NOT NULL,     -- gravada na fabricação; prova de posse no claim
+  factory_public_key        bytea NOT NULL,     -- gravada na fabricação; prova de posse no claim (o app repassa a assinatura)
   owner_user_id             uuid REFERENCES identity.users (id) ON DELETE SET NULL,
   name                      text,
   media_profile             text NOT NULL REFERENCES catalog.media_profiles (code),
@@ -292,7 +292,7 @@ CREATE TABLE device.devices (
   status                    text NOT NULL DEFAULT 'unclaimed'
                             CHECK (status IN ('unclaimed', 'active', 'disabled', 'retired')),
   claimed_at                timestamptz,
-  last_seen_at              timestamptz,
+  last_seen_at              timestamptz,                 -- última sessão do modo de download relatada pelo app
   created_at                timestamptz NOT NULL DEFAULT now(),
   updated_at                timestamptz NOT NULL DEFAULT now(),
   CHECK (applied_version <= desired_version),
@@ -303,31 +303,19 @@ CREATE TRIGGER devices_updated_at BEFORE UPDATE ON device.devices
   FOR EACH ROW EXECUTE FUNCTION ops.set_updated_at();
 
 CREATE TABLE device.settings (
-  device_id                uuid PRIMARY KEY REFERENCES device.devices (id) ON DELETE CASCADE,
-  auto_sync_enabled        boolean NOT NULL DEFAULT true,
-  sync_only_when_charging  boolean NOT NULL DEFAULT true,
-  sync_window_start        time NOT NULL DEFAULT '22:00',
-  sync_window_end          time NOT NULL DEFAULT '07:00',
-  auto_quota_pct           smallint NOT NULL DEFAULT 70 CHECK (auto_quota_pct BETWEEN 0 AND 95),
-  max_daily_rotation_pct   smallint NOT NULL DEFAULT 20 CHECK (max_daily_rotation_pct BETWEEN 0 AND 100),
-  podcast_keep_days        smallint NOT NULL DEFAULT 7 CHECK (podcast_keep_days >= 0),
-  updated_at               timestamptz NOT NULL DEFAULT now()
+  device_id                    uuid PRIMARY KEY REFERENCES device.devices (id) ON DELETE CASCADE,
+  auto_download_mode           boolean NOT NULL DEFAULT true,   -- abre o modo de download sozinho numa rede conhecida
+  download_only_when_charging  boolean NOT NULL DEFAULT true,
+  download_window_start        time NOT NULL DEFAULT '19:00',
+  download_window_end          time NOT NULL DEFAULT '07:00',
+  download_idle_timeout_min    smallint NOT NULL DEFAULT 10 CHECK (download_idle_timeout_min BETWEEN 1 AND 120),
+  auto_quota_pct               smallint NOT NULL DEFAULT 70 CHECK (auto_quota_pct BETWEEN 0 AND 95),
+  max_rotation_pct             smallint NOT NULL DEFAULT 20 CHECK (max_rotation_pct BETWEEN 0 AND 100),  -- por remessa
+  podcast_keep_days            smallint NOT NULL DEFAULT 7 CHECK (podcast_keep_days >= 0),
+  updated_at                   timestamptz NOT NULL DEFAULT now()
 );
 CREATE TRIGGER settings_updated_at BEFORE UPDATE ON device.settings
   FOR EACH ROW EXECUTE FUNCTION ops.set_updated_at();
-
-CREATE TABLE device.credentials (
-  id                       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  device_id                uuid NOT NULL REFERENCES device.devices (id) ON DELETE CASCADE,
-  kind                     text NOT NULL CHECK (kind IN ('activation_token', 'device_secret', 'certificate')),
-  secret_hash              bytea,          -- apenas o hash; o segredo nunca é guardado em claro
-  certificate_fingerprint  text,
-  expires_at               timestamptz,
-  revoked_at               timestamptz,
-  created_at               timestamptz NOT NULL DEFAULT now(),
-  CHECK (secret_hash IS NOT NULL OR certificate_fingerprint IS NOT NULL)
-);
-CREATE INDEX credentials_active_idx ON device.credentials (device_id) WHERE revoked_at IS NULL;
 
 CREATE TABLE device.firmware_releases (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -346,7 +334,7 @@ CREATE TABLE device.firmware_releases (
 CREATE TABLE device.firmware_updates (
   device_id   uuid NOT NULL REFERENCES device.devices (id) ON DELETE CASCADE,
   release_id  uuid NOT NULL REFERENCES device.firmware_releases (id),
-  status      text NOT NULL CHECK (status IN ('offered', 'downloading', 'installed', 'rolled_back', 'failed')),
+  status      text NOT NULL CHECK (status IN ('offered', 'downloading', 'transferring', 'installed', 'rolled_back', 'failed')),
   error_code  text,
   updated_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (device_id, release_id)
@@ -423,30 +411,36 @@ CREATE TABLE library.device_inventory (
   PRIMARY KEY (device_id, media_item_id)
 );
 
--- Ações do usuário/dispositivo com ID idempotente (app online, app via BLE, botão do dispositivo)
+-- Ações do usuário/dispositivo com ID idempotente (app online, app via BLE ou API local, botão do dispositivo)
 CREATE TABLE library.item_changes (
   change_id      uuid PRIMARY KEY,               -- gerado pelo app ou pelo dispositivo
   device_id      uuid NOT NULL REFERENCES device.devices (id) ON DELETE CASCADE,
   media_item_id  uuid REFERENCES catalog.media_items (id),
   action         text NOT NULL CHECK (action IN ('add', 'remove', 'pin', 'unpin', 'restore')),
-  actor          text NOT NULL CHECK (actor IN ('app_cloud', 'app_ble', 'device_ui', 'assistant', 'system')),
+  actor          text NOT NULL CHECK (actor IN ('app_cloud', 'app_ble', 'app_lan', 'device_ui', 'assistant', 'system')),
   occurred_at    timestamptz NOT NULL,
   received_at    timestamptz NOT NULL DEFAULT now(),
   applied_at     timestamptz
 );
 CREATE INDEX item_changes_device_idx ON library.item_changes (device_id, occurred_at);
 
+-- Uma sessão do modo de download, relatada pelo app
 CREATE TABLE library.sync_sessions (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   device_id          uuid NOT NULL REFERENCES device.devices (id) ON DELETE CASCADE,
-  trigger            text NOT NULL CHECK (trigger IN ('schedule', 'user_request', 'ble_command', 'boot')),
+  trigger            text NOT NULL CHECK (trigger IN ('app_user', 'device_button', 'auto_charging')),
+  transport          text NOT NULL CHECK (transport IN ('wifi_lan', 'wifi_hotspot', 'wifi_softap')),
+  relay_platform     text NOT NULL CHECK (relay_platform IN ('android', 'ios')),
+  app_version        text,
+  ran_offline        boolean NOT NULL DEFAULT false,   -- feita sem internet no celular e relatada depois
   from_version       bigint NOT NULL,
   to_version         bigint NOT NULL,
   status             text NOT NULL DEFAULT 'started' CHECK (status IN ('started', 'completed', 'partial', 'failed')),
   items_added        integer NOT NULL DEFAULT 0,
   items_removed      integer NOT NULL DEFAULT 0,
   items_failed       integer NOT NULL DEFAULT 0,
-  bytes_downloaded   bigint NOT NULL DEFAULT 0,
+  bytes_transferred  bigint NOT NULL DEFAULT 0,
+  avg_bytes_per_s    integer CHECK (avg_bytes_per_s >= 0),  -- vazão medida: define o orçamento da próxima remessa
   battery_start_pct  smallint,
   battery_end_pct    smallint,
   error_code         text,
@@ -618,6 +612,7 @@ CREATE INDEX assistant_requests_user_idx ON taste.assistant_requests (user_id, c
 
 -- =============================================================================
 -- telemetry (alto volume: particionado por mês, sem FKs, retenção por partição)
+-- Os eventos são gravados no dispositivo e repassados pelo app.
 -- =============================================================================
 
 CREATE TABLE telemetry.playback_events (
@@ -694,7 +689,7 @@ INSERT INTO catalog.media_profiles (code, codec, bitrate_kbps, sample_rate_hz, c
 
 -- ATENÇÃO: valores iniciais a CONFIRMAR nos termos de cada provedor antes do uso real.
 --   jamendo: API gratuita só para uso não comercial; cada faixa tem a própria licença CC.
---   podcast_rss: o dispositivo baixa direto do publicador (sem re-hospedar).
+--   podcast_rss: o app baixa direto do publicador (sem re-hospedar) e envia ao dispositivo.
 --   librivox: domínio público nos EUA; conferir a situação da obra no Brasil (vida do autor + 70 anos).
 INSERT INTO catalog.content_providers
   (code, name, kind, allows_offline, allows_commercial, rehost_allowed, terms_url) VALUES

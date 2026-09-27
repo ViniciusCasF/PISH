@@ -8,20 +8,21 @@
 
 | Ameaça | Exemplo no PISH | Controle principal |
 |---|---|---|
-| **Falsificação** | Alguém se passa pelo dispositivo para baixar conteúdo ou ler dados | Chave de fábrica + *claim* com prova de posse; credencial por dispositivo; tokens curtos |
-| **Adulteração** | Firmware modificado; manifesto alterado no caminho | *Secure Boot V2* + OTA assinado; TLS em tudo; hash de cada arquivo |
+| **Falsificação** | Um aparelho na mesma rede finge ser o PISH, ou finge ser o app, na API local do modo de download | Chave de pareamento por celular; sessão por desafio-resposta **mútuo**; *claim* com prova de posse (chave de fábrica) |
+| **Adulteração** | Firmware modificado; arquivo alterado na rede local | *Secure Boot V2* + imagem assinada verificada pelo próprio dispositivo; SHA-256 de ponta a ponta (nuvem → app → dispositivo); TLS na internet e HTTPS com certificado fixado na rede local (a partir do piloto) |
 | **Repúdio** | "Não fui eu que apaguei minha conta" | `ops.audit_log` com ator, ação e horário |
-| **Vazamento de informação** | Cartão lido num computador; tokens de terceiros vazados | Log de eventos criptografado; nenhum segredo no cartão; tokens criptografados com KMS |
-| **Negação de serviço** | Abuso da API ou de URLs assinadas | Limites de taxa por usuário e dispositivo; URLs com expiração; WAF |
-| **Elevação de privilégio** | Acessar o dispositivo de outra pessoa (IDOR) | Autorização por posse em **toda** rota `/devices/{id}`; testes automatizados de autorização |
+| **Vazamento de informação** | Cartão lido num computador; tráfego da rede local observado; tokens de terceiros vazados | Log de eventos criptografado; nenhum segredo no cartão; HTTPS na API local; anúncio mDNS sem dados pessoais; tokens criptografados com KMS |
+| **Negação de serviço** | Abuso da API, de URLs assinadas ou da porta local | Limites de taxa; URLs com expiração; WAF; na porta local, um cliente por vez, espera progressiva após falhas e tempo de inatividade |
+| **Elevação de privilégio** | Acessar o dispositivo de outra pessoa (IDOR) | Autorização por posse em **toda** rota `/devices/{id}`; nenhuma rota da API local sem sessão; testes automatizados de autorização |
 
 ## 2. Controles por camada
 
 | Camada | Controles |
 |---|---|
-| **Dispositivo** | *Secure Boot V2*, criptografia da flash, NVS criptografado, JTAG desligado em produção, OTA assinado com rollback, servidor local só durante a transferência ([05 §9](05-dispositivo.md#9-segurança-do-dispositivo)) |
+| **Dispositivo** | *Secure Boot V2*, criptografia da flash, NVS criptografado, JTAG desligado em produção, firmware assinado com rollback e proteção contra *downgrade*, Wi-Fi e porta local só no modo de download ([05 §9](05-dispositivo.md#9-segurança-do-dispositivo)) |
 | **BLE** | LE Secure Connections com proteção contra intermediário, pareamento só em modo de pareamento, características criptografadas, comandos sensíveis com confirmação física ([10 §3.5](10-interfaces-e-protocolos.md#35-segurança-do-ble)) |
-| **App** | Tokens no armazenamento seguro do sistema (Keychain/Keystore), *certificate pinning* opcional, sem dados sensíveis em logs, ofuscação no build de produção |
+| **Rede local (modo de download)** | Sessão por desafio-resposta mútuo com a chave de pareamento; token vinculado ao IP; um cliente por vez; só IPv4 privado; limites de tamanho e formato; HTTPS com certificado fixado a partir do piloto ([ADR-013](13-decisoes-de-arquitetura.md#adr-013--segurança-da-api-local-do-modo-de-download)) |
+| **App** | Tokens e chaves de pareamento no armazenamento seguro do sistema (Keychain/Keystore); certificado da API local fixado; *certificate pinning* opcional na API da nuvem; cache de mídia apagado após o envio; sem dados sensíveis em logs; ofuscação no build de produção |
 | **API** | TLS 1.2+, JWT validado na borda, autorização por recurso, validação de entrada, limites de taxa, cabeçalhos de segurança, OWASP ASVS nível 1 |
 | **Dados** | Criptografia em repouso, colunas sensíveis com envelope KMS, privilégio mínimo por módulo, backups criptografados, retenção aplicada por job |
 | **Cadeia de suprimentos** | Dependências fixadas e escaneadas (Dependabot), imagens mínimas, chave de assinatura de firmware fora do CI comum, revisão de código obrigatória |
@@ -57,13 +58,14 @@
 | Consentimentos | `identity.consents` | Prova de consentimento | Enquanto a conta existir + prazo de defesa |
 | Credenciais de Wi-Fi | **Só no dispositivo** (NVS criptografada) | Conectar à rede | Até o usuário apagar |
 | Fones pareados | **Só no dispositivo** | Reconectar | Até o usuário apagar |
-| Biblioteca do dispositivo | `library.*` | Sincronização | Enquanto o dispositivo estiver vinculado |
-| Eventos de reprodução | `telemetry.playback_events` | Personalização, métricas | 13 meses |
+| Chaves de pareamento da rede local | **Só no dispositivo** (NVS criptografada) e no celular (Keychain/Keystore) | Autenticar o app na API local | Até desparear o celular |
+| Biblioteca do dispositivo | `library.*` (relatada pelo app) | Sincronização | Enquanto o dispositivo estiver vinculado |
+| Eventos de reprodução | No dispositivo até o app confirmar o recebimento; depois, `telemetry.playback_events` | Personalização, métricas | 13 meses na nuvem |
 | Perfil de gosto | `taste.profiles`, `taste.item_stats` | Personalização | Enquanto a conta existir |
 | Histórico importado | `taste.signals` | Personalização | Até desconectar a fonte ou 24 meses |
 | Tokens de terceiros | `taste.linked_accounts` (criptografados) | Importação | Até desconectar |
 | Pedidos ao assistente | `taste.assistant_requests` | Atender o pedido, melhorar o assistente | 90 dias |
-| Arquivos próprios | **Só no dispositivo** (MVP) | Tocar | Até o usuário apagar |
+| Arquivos próprios | **Só no celular e no dispositivo** (MVP) | Tocar | Até o usuário apagar |
 | Metadados de arquivos próprios | `catalog.media_items` (privados) | Personalização | Só com consentimento, enquanto a conta existir |
 
 ### 3.4 Direitos do titular (art. 18) e como atendê-los
@@ -93,7 +95,7 @@
 | **Jamendo** | API gratuita só para uso **não comercial**; uso comercial exige licença; cada faixa tem sua licença CC e exige atribuição | Licença e atribuição por item (`media_sources`); exibição no app; flag `allows_commercial` bloqueia o uso comercial indevido |
 | **Last.fm** | Gratuita para uso não comercial; uso comercial exige acordo; limites de armazenamento de dados | Importação incremental, sem guardar além do necessário; revisar o acordo antes de monetizar |
 | **ListenBrainz / MusicBrainz** | Dados abertos; limite de ~1 req/s na API do MusicBrainz | Cache local; *dumps* para volume; `User-Agent` identificável |
-| **Podcasts (RSS)** | Conteúdo protegido pelos publicadores; o RSS existe para consumo pessoal | Download direto do publicador, sem re-hospedar nem redistribuir |
+| **Podcasts (RSS)** | Conteúdo protegido pelos publicadores; o RSS existe para consumo pessoal | Download direto do publicador, feito pelo app, sem re-hospedar nem redistribuir |
 | **LibriVox** | Domínio público **nos EUA** | Conferir, obra por obra, o domínio público no Brasil (vida do autor + 70 anos) antes de incluir |
 | **Provedor de LLM** | Políticas de uso e de retenção de dados | Enviar só o texto do pedido; transferência internacional documentada |
 
@@ -122,6 +124,8 @@
 - [ ] Tokens de terceiros criptografados; chaves em cofre
 - [ ] Autorização por posse testada em todas as rotas de dispositivo
 - [ ] Pareamento BLE seguro e modo de pareamento funcionando
-- [ ] OTA assinado com rollback testado
+- [ ] Firmware assinado com rollback e proteção contra *downgrade* testado, inclusive com imagem adulterada enviada pela API local
+- [ ] API local com HTTPS e certificado fixado, porta só no modo de download e teste básico de invasão na rede local (varredura de portas, requisição sem sessão, arquivo adulterado, sessão vinda de outro IP)
+- [ ] Permissão de rede local (iOS e Android 17+) explicada no onboarding
 - [ ] Licença e atribuição exibidas para cada item Creative Commons
 - [ ] RIPD rascunhado e plano de resposta a incidentes definido

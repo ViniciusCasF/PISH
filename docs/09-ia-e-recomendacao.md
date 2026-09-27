@@ -4,11 +4,11 @@
 
 ## 1. O que a IA precisa resolver
 
-O dispositivo tem **espaço limitado** e toca **offline**. Por isso a IA não é um "radinho infinito": ela decide, a cada sincronização, **o que deve estar no cartão**, com três objetivos:
+O dispositivo tem **espaço limitado** e toca **offline**. Por isso a IA não é um "radinho infinito": ela decide, a cada remessa, **o que deve estar no cartão**, com três objetivos:
 
 1. **Relevância:** o usuário deve ouvir (e gostar) do que foi baixado.
 2. **Frescor e descoberta:** trazer novidades, sem sair demais do gosto da pessoa.
-3. **Eficiência:** usar bem o espaço, a bateria e a banda (não trocar tudo todo dia).
+3. **Eficiência:** usar bem o espaço, a bateria, a banda e o **tempo de envio** (não trocar tudo de uma vez). O envio do celular para o dispositivo, a ~0,3–1 MB/s, é o gargalo.
 
 Além disso, ela gera **playlists por contexto** (treino, foco, relaxar), **explica** as escolhas e, na v2, atende **pedidos em linguagem natural**.
 
@@ -74,11 +74,12 @@ flowchart LR
   perfil --> cand["Geração de candidatos"]
   cat --> cand
   cand --> rank["Ranqueamento<br/>pontuação + diversidade"]
-  rank --> sel["Seleção sob restrição<br/>cota, rotação, regras"]
+  rank --> sel["Seleção sob restrição<br/>cota, rotação, tempo de envio, regras"]
   sel --> lib["Biblioteca<br/>estado desejado"]
   lib --> man["Manifesto"]
-  man --> dev["Dispositivo"]
-  dev -->|"eventos de uso"| s1
+  man --> appm["App<br/>modo de download"]
+  appm --> dev["Dispositivo"]
+  dev -->|"eventos de uso, repassados pelo app"| s1
 ```
 
 ## 6. Perfil de gosto
@@ -125,14 +126,15 @@ pontuação = 0,40 × similaridade_com_o_modo
 - **Nível de descoberta `d` (0 a 1):** desloca pesos de similaridade para novidade e aumenta a fatia de exploração. Ex.: peso da novidade = 0,05 + 0,25·d.
 - **Diversidade (MMR):** a lista final é montada item a item, escolhendo o que maximiza `λ·pontuação − (1−λ)·similaridade_máxima_com_os_já_escolhidos`, com λ ≈ 0,7. Há também um limite de N itens por artista.
 
-**Evolução:** com algumas semanas de telemetria própria, trocar os pesos manuais por um modelo aprendido (ex.: *gradient boosting*) treinado **só com dados de primeira mão**. Rótulo: "tocado por ≥ 50% da duração em até 7 dias após a sincronização".
+**Evolução:** com algumas semanas de telemetria própria, trocar os pesos manuais por um modelo aprendido (ex.: *gradient boosting*) treinado **só com dados de primeira mão**. Rótulo: "tocado por ≥ 50% da duração em até 7 dias após chegar ao dispositivo".
 
 ## 9. Seleção sob restrição de armazenamento
 
-É uma variação do **problema da mochila**: maximizar a utilidade esperada com um limite de bytes. Como os itens têm tamanhos parecidos, uma estratégia gulosa por "pontuação por MB" com histerese resolve bem.
+É uma variação do **problema da mochila**: maximizar a utilidade esperada com dois limites de bytes, o **espaço da cota** e o **orçamento da remessa** (o que dá para enviar numa sessão do modo de download). Como os itens têm tamanhos parecidos, uma estratégia gulosa por "pontuação por MB" com histerese resolve bem.
 
 ```text
 cota_auto  = armazenamento_total × auto_quota_pct
+orcamento  = vazão_média × duração_típica_da_sessão   # ex.: 0,5 MB/s × 30 min ≈ 900 MB
 protegidos = fixados + manuais + arquivos próprios + podcasts + lápides   # nunca mexer
 atuais     = itens de origem ai_auto no dispositivo
 
@@ -140,7 +142,8 @@ atuais     = itens de origem ai_auto no dispositivo
    utilidade = pontuação × frescor − penalidade_por_pulos
    (itens que chegaram há mais de 21 dias e nunca tocaram perdem frescor)
 2. Ordenar os candidatos por pontuação ÷ tamanho, aplicando MMR.
-3. Para cada candidato, enquanto a rotação do dia < max_daily_rotation_pct:
+3. Para cada candidato, enquanto a rotação da remessa < max_rotation_pct
+   e os bytes da remessa < orcamento:
      se couber no espaço livre da cota → adicionar
      senão, se for ≥ 15% melhor que o atual de menor utilidade → trocar (histerese)
      senão → parar
@@ -148,14 +151,14 @@ atuais     = itens de origem ai_auto no dispositivo
 5. Propor o resultado ao módulo de Biblioteca, que aplica as regras e gera a nova versão.
 ```
 
-A histerese e o limite de rotação evitam que a biblioteca "mude demais" e economizam bateria e banda.
+A histerese, o limite de rotação e o orçamento de envio evitam que a biblioteca "mude demais", economizam bateria e banda e fazem cada remessa caber numa sessão. A vazão média vem das sessões anteriores (`library.sync_sessions.avg_bytes_per_s`). Itens manuais e fixados vão primeiro e podem passar do orçamento: o que não couber continua na sessão seguinte.
 
 ## 10. Podcasts e audiolivros
 
 - **Assinaturas:** cada episódio novo vira um item desejado (`origin = 'podcast'`) até `max_episodes` por podcast. Os mais antigos e não ouvidos saem quando o limite estoura.
 - **Concluídos** saem após N dias (RN-09), exceto se fixados.
 - Podcasts **não** usam a cota da IA. Ficam no espaço gerenciado pelo usuário, com limites por assinatura.
-- **Download direto do publicador** (sem re-hospedar), preservando as estatísticas dele.
+- **Download direto do publicador**, feito pelo app (sem re-hospedar), preservando as estatísticas dele.
 - **Audiolivros (v2):** capítulos como itens, com posição de retomada; manter no dispositivo os próximos N capítulos.
 - **Recomendar podcasts novos:** v2, a partir de tags e da semelhança de descrições.
 
@@ -171,7 +174,7 @@ A histerese e o limite de rotação evitam que a biblioteca "mude demais" e econ
 | **Descobertas da semana** | Itens de exploração que entraram na última semana |
 | **Favoritas** | Maior afinidade |
 
-As regras vão no campo `rules` de `library.playlists`. A nuvem materializa a lista, e o dispositivo recebe as playlists no manifesto.
+As regras vão no campo `rules` de `library.playlists`. A nuvem materializa a lista, e o app envia as playlists ao dispositivo junto com a remessa.
 
 **Modo treino (no dispositivo):** o acelerômetro estima a cadência (passos por minuto), e o player escolhe a próxima faixa da playlist Treino com BPM próximo da cadência (±5%, ou metade/dobro). **Roda 100% no dispositivo:** a cadência não vai para a nuvem por padrão (dado de saúde, ver [11](11-seguranca-privacidade-legal.md)).
 
@@ -220,7 +223,7 @@ Cada item selecionado guarda os motivos estruturados (`recommendation_items.reas
 ## 14. Partida a frio
 
 - **Dia 0:** o quiz (3–5 gêneros, 3–10 artistas, nível de descoberta) cria modos iniciais a partir dos centróides das tags e da similaridade de artistas.
-- **Exploração maior no início**, com a **primeira sincronização menor** (ex.: ~150 itens), para aprender mais rápido e baixar menos coisa errada.
+- **Exploração maior no início**, com a **primeira remessa menor** (ex.: ~150 itens, ~750 MB, de 12 a 42 min de envio, conforme a vazão), para aprender mais rápido e baixar menos coisa errada.
 - **Importações** aceleram: escutas que casam com o catálogo viram afinidade direta; as demais viram sementes de artista.
 - Em uma a duas semanas de uso, os dados de primeira mão dominam o perfil.
 
@@ -238,7 +241,7 @@ Cada item selecionado guarda os motivos estruturados (`recommendation_items.reas
 | Remoções de itens da IA | % dos itens automáticos removidos pelo usuário | ≤ 5% |
 | Diversidade | Artistas distintos a cada 100 itens automáticos | ≥ 40 |
 | Descoberta útil | % dos itens de exploração curtidos ou concluídos | ≥ 30% |
-| Eficiência | MB baixados por item efetivamente tocado | Tendência de queda |
+| Eficiência | MB enviados por item efetivamente tocado | Tendência de queda |
 
 **Testes A/B:** divisão por usuário, duração de pelo menos 2 semanas, métrica principal = taxa de acerto da sincronização.
 

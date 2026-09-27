@@ -62,9 +62,9 @@ flowchart TB
 
 | Item | Descrição |
 |---|---|
-| **Responsabilidade** | Terminar TLS; validar tokens (JWT do app, token do dispositivo); limitar taxa por usuário e por dispositivo; versionar a API (`/v1`); gerar ID de requisição para rastreamento; WAF básico |
+| **Responsabilidade** | Terminar TLS; validar o JWT do app; limitar taxa por usuário e por dispositivo; versionar a API (`/v1`); gerar ID de requisição para rastreamento; WAF básico |
 | **Tecnologia** | Proxy do provedor (Cloudflare/ALB) + middleware no FastAPI |
-| **Observação** | O app e o dispositivo usam superfícies diferentes: `/v1/...` (app) e `/v1/device/...` (dispositivo), com credenciais e limites próprios |
+| **Observação** | O dispositivo **não acessa a nuvem**: não há superfície `/v1/device/...` nem credenciais de dispositivo para emitir, girar ou revogar. Na sincronização, o app fala em nome do dispositivo ([10 §4](10-interfaces-e-protocolos.md#4-sincronização-app--nuvem-em-nome-do-dispositivo)) |
 
 ### 3.2 Identidade e privacidade
 
@@ -81,11 +81,11 @@ flowchart TB
 
 | Item | Descrição |
 |---|---|
-| **Responsabilidade** | Registro de fábrica (serial + chave pública); *claim* com prova de posse; emissão e rotação de credenciais; configurações; status e saúde; versões de firmware e liberação gradual |
-| **Endpoints** | `POST /v1/devices/claim`, `GET/PATCH/DELETE /v1/devices/{id}`, `POST /v1/device/auth/activate`, `POST /v1/device/auth/token`, `GET /v1/device/firmware/latest` |
+| **Responsabilidade** | Registro de fábrica (serial + chave pública); *claim* com prova de posse (assinatura de fábrica repassada pelo app); configurações; status e saúde (relatados pelo app); versões de firmware e liberação gradual |
+| **Endpoints** | `POST /v1/devices/claim`, `GET/PATCH/DELETE /v1/devices/{id}`; o firmware novo vai no manifesto da sincronização |
 | **Dados** | `device.*` |
 | **Eventos** | Publica `device.claimed`, `device.unclaimed`, `device.settings_changed`, `firmware.released` |
-| **Jobs** | Avaliador de *rollout* (a cada hora): aumenta o percentual se a taxa de falha de instalação ficar abaixo do limite, ou pausa a liberação |
+| **Jobs** | Avaliador de *rollout* (a cada hora): aumenta o percentual se a taxa de falha de instalação (relatada pelo app) ficar abaixo do limite, ou pausa a liberação |
 
 ### 3.4 Fontes de gosto (integrações)
 
@@ -116,17 +116,17 @@ flowchart TB
 | **Dados** | `catalog.media_files`, `catalog.audio_features`, `catalog.media_embeddings` |
 | **Eventos** | Consome `catalog.item_ingested`. Publica `media.processed` |
 | **Computação** | Workers de CPU (FFmpeg, Essentia). GPU opcional para embeddings em grande volume. Processa uma vez por item e reprocessa só quando um modelo muda |
-| **Observação** | Episódios de podcast **não** passam por aqui no MVP: o dispositivo baixa direto do publicador |
+| **Observação** | Episódios de podcast **não** passam por aqui no MVP: o app baixa direto do publicador e envia ao dispositivo |
 
 ### 3.7 Recomendação (IA)
 
 | Item | Descrição |
 |---|---|
 | **Responsabilidade** | Construir o perfil de gosto (centróides, "modos", afinidades); gerar candidatos (similaridade vetorial, artistas relacionados); ranquear; **selecionar sob restrição de armazenamento**; montar playlists de contexto; registrar as explicações |
-| **Endpoints** | `GET /v1/recommendations/preview?device_id=`, `POST /v1/feedback` |
+| **Endpoints** | `POST /v1/feedback`. A prévia da próxima remessa (`GET /v1/devices/{id}/next-batch`) é servida pela Biblioteca com os dados daqui |
 | **Dados** | `taste.profiles`, `taste.profile_clusters`, `taste.item_stats`, `taste.recommendation_runs`, `taste.recommendation_items` |
 | **Fronteira** | **Não escreve direto no estado desejado.** Propõe itens ao módulo de Biblioteca, que aplica as regras (fixados, lápides, cotas, rotação) |
-| **Jobs** | Execução diária por dispositivo, **antes da janela de sincronização** no fuso do usuário |
+| **Jobs** | Execução diária por dispositivo, com tempo para o app **pré-carregar a remessa** antes da janela do modo de download, no fuso do usuário |
 | **Detalhes** | [09 — IA e recomendação](09-ia-e-recomendacao.md) |
 
 ### 3.8 Assistente (LLM)
@@ -145,30 +145,29 @@ flowchart TB
 
 | Item | Descrição |
 |---|---|
-| **Responsabilidade** | Manter o **estado desejado** (regras RN-01 a RN-12); receber ações idempotentes (`change_id`); materializar assinaturas de podcasts; gerar o **manifesto delta** por versão; assinar URLs; receber relatórios e o inventário; reconciliar |
-| **Endpoints (app)** | `GET /v1/devices/{id}/items`, `POST /v1/devices/{id}/items`, `PATCH/DELETE /v1/devices/{id}/items/{item_id}`, `GET /v1/devices/{id}/storage`, `POST /v1/devices/{id}/sync-requests`, `GET /v1/devices/{id}/sync-sessions`, `/v1/playlists/...` |
-| **Endpoints (dispositivo)** | `POST /v1/device/sync`, `POST /v1/device/sync/{session_id}/report` |
+| **Responsabilidade** | Manter o **estado desejado** (regras RN-01 a RN-14); receber ações idempotentes (`change_id`); materializar assinaturas de podcasts; prever a **próxima remessa** para o pré-carregamento; gerar o **manifesto delta** por versão, com orçamento de bytes pela vazão medida; assinar URLs para o app; receber relatórios e o inventário trazidos pelo app; reconciliar |
+| **Endpoints** | `GET/POST /v1/devices/{id}/items`, `PATCH/DELETE /v1/devices/{id}/items/{item_id}`, `GET /v1/devices/{id}/storage`, `GET /v1/devices/{id}/next-batch`, `POST /v1/devices/{id}/sync`, `POST /v1/devices/{id}/sync/{session_id}/report`, `POST /v1/devices/{id}/inventory`, `GET /v1/devices/{id}/sync-sessions`, `/v1/playlists/...` |
 | **Dados** | `library.*` |
-| **Eventos** | Publica `library.item_added`, `library.item_removed`, `sync.manifest_changed`, `sync.session_completed` |
-| **Detalhes** | Algoritmo em [04 §6](04-arquitetura.md#6-modelo-de-sincronização); contratos em [10 §4](10-interfaces-e-protocolos.md#4-protocolo-de-sincronização-dispositivo--nuvem) |
+| **Eventos** | Publica `library.item_added`, `library.item_removed`, `sync.manifest_changed`, `sync.batch_ready`, `sync.session_completed` |
+| **Detalhes** | Algoritmo em [04 §6](04-arquitetura.md#6-modelo-de-sincronização); contratos em [10 §4](10-interfaces-e-protocolos.md#4-sincronização-app--nuvem-em-nome-do-dispositivo) |
 
 ### 3.10 Telemetria
 
 | Item | Descrição |
 |---|---|
-| **Responsabilidade** | Receber lotes de eventos do dispositivo (validar, deduplicar, gravar nas partições); agregar em `taste.item_stats`; calcular métricas de produto (acerto da sincronização, pulos, conclusão) e de saúde da frota |
-| **Endpoints** | `POST /v1/device/events` |
+| **Responsabilidade** | Receber lotes de eventos do dispositivo, repassados pelo app (validar, deduplicar, gravar nas partições); agregar em `taste.item_stats`; calcular métricas de produto (acerto da remessa, pulos, conclusão) e de saúde da frota |
+| **Endpoints** | `POST /v1/devices/{id}/events` |
 | **Dados** | `telemetry.*`, `taste.item_stats` |
 | **Eventos** | Publica `telemetry.batch_received` |
 | **Jobs** | Agregação a cada hora; manutenção das partições (diária) |
-| **Privacidade** | Só coleta com o consentimento `telemetry`. Sem ele, o dispositivo guarda os sinais **localmente** para o aleatório inteligente e não os envia |
+| **Privacidade** | Só coleta com o consentimento `telemetry`. Sem ele, o app não lê os eventos: eles ficam **só no dispositivo**, para o aleatório inteligente |
 
 ### 3.11 Notificações
 
 | Item | Descrição |
 |---|---|
-| **Responsabilidade** | Enviar push (FCM, que também entrega no iOS via APNs) com modelos em pt-BR, agrupamento, horário de silêncio e preferências do usuário |
-| **Eventos** | Consome `sync.session_completed`, `podcast.new_episode`, `firmware.released`, `taste.import_completed` |
+| **Responsabilidade** | Enviar push (FCM, que também entrega no iOS via APNs) com modelos em pt-BR, agrupamento, horário de silêncio e preferências do usuário. O resumo de cada envio ao dispositivo é notificação local do próprio app |
+| **Eventos** | Consome `sync.batch_ready` (push silencioso para o app pré-carregar), `podcast.new_episode`, `firmware.released`, `taste.import_completed` e o aviso de dispositivo sem abastecer há 7 dias |
 | **Dados** | `identity.push_tokens` |
 
 ### 3.12 Observabilidade e operação
@@ -176,9 +175,9 @@ flowchart TB
 | Item | Descrição |
 |---|---|
 | **Logs** | JSON estruturado, com ID de requisição, de usuário (pseudonimizado) e de dispositivo |
-| **Métricas** | Latência e erros da API; taxa de sucesso das sincronizações; bytes por sincronização; falhas de hash; fila (tamanho e idade); custo de LLM por dia |
+| **Métricas** | Latência e erros da API; taxa de sucesso das sessões do modo de download; vazão média (MB/s) por plataforma (Android, iOS) e por tipo de rede; bytes por sessão; falhas de hash; sessões interrompidas; fila (tamanho e idade); custo de LLM por dia |
 | **Rastreamento** | OpenTelemetry da borda até os workers |
-| **Alertas** | Taxa de sucesso das sincronizações < 95%; fila parada há mais de 15 min; aumento de falhas de OTA; erros 5xx > 1% |
+| **Alertas** | Taxa de sucesso das sessões do modo de download < 95%; queda brusca da vazão média; fila parada há mais de 15 min; aumento de falhas de instalação de firmware; erros 5xx > 1% |
 | **Operação** | Painel administrativo (suporte: status de um dispositivo, reenvio de manifesto, liberação de firmware); *feature flags* |
 
 ## 4. Comunicação assíncrona (eventos)
@@ -197,7 +196,8 @@ flowchart TB
 | `podcast.new_episode` | Catálogo | Biblioteca, Notificações | `podcast_id`, `media_item_id` |
 | `library.item_removed` | Biblioteca | Recomendação | `device_id`, `media_item_id`, ator |
 | `sync.manifest_changed` | Biblioteca | (painel/app) | `device_id`, versão |
-| `sync.session_completed` | Biblioteca | Notificações, Telemetria | resumo da sessão |
+| `sync.batch_ready` | Biblioteca | Notificações | `device_id`, itens e bytes da próxima remessa |
+| `sync.session_completed` | Biblioteca | Telemetria, Recomendação | resumo da sessão, vazão medida |
 | `telemetry.batch_received` | Telemetria | Recomendação | `device_id`, período |
 | `firmware.released` | Dispositivos | Notificações | versão, canal |
 
@@ -210,7 +210,8 @@ flowchart TB
 | `taste_import_incremental` | Diário | Fontes de gosto | Novas escutas do Last.fm e do ListenBrainz |
 | `token_refresh` | A cada 30 min | Fontes de gosto | Renova tokens perto de expirar |
 | `telemetry_aggregate` | A cada 1 h | Telemetria | Atualiza `item_stats` e as métricas |
-| `recommendation_daily` | Diário, por fuso | Recomendação | Recalcula o estado desejado ~2 h antes da janela de sincronização |
+| `recommendation_daily` | Diário, por fuso | Recomendação | Recalcula o estado desejado e publica `sync.batch_ready`, com tempo para o app pré-carregar antes da janela do modo de download |
+| `stale_devices` | Diário | Biblioteca | Avisa quem não abastece o PISH há 7 dias |
 | `firmware_rollout` | A cada 1 h | Dispositivos | Avança ou pausa a liberação gradual |
 | `partitions_maintenance` | Diário | Telemetria | Cria as partições futuras e descarta as vencidas |
 | `retention_purge` | Diário | Todos | Apaga dados expirados ([07 §8](07-banco-de-dados.md#8-retenção-de-dados)) |
@@ -242,9 +243,10 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-  subgraph clientes["Clientes"]
+  subgraph clientes["Rede local do usuário"]
     app["App mobile"]
     dev["Dispositivo PISH"]
+    app -.->|"modo de download"| dev
   end
   subgraph cf["Cloudflare"]
     dns["DNS + WAF"]
@@ -267,9 +269,8 @@ flowchart LR
     obs["Sentry e Grafana Cloud"]
   end
   app --> dns
-  dev --> dns
   dns --> api
-  dev -->|"URL assinada"| cdn
+  app -->|"URL assinada"| cdn
   cdn --> r2
   api --> pg
   api --> redis
@@ -288,7 +289,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  cli["App e dispositivos"] --> r53["Route 53"]
+  cli["App mobile"] --> r53["Route 53"]
   r53 --> waf["WAF"]
   cli -->|"download de áudio"| cfr["CloudFront"]
   subgraph aws["AWS sa-east-1 - São Paulo"]
@@ -328,7 +329,7 @@ flowchart TB
 
 ## 8. Estimativa de custos
 
-**Premissas:** cada usuário ativo sincroniza ~1,5 GB/mês; catálogo de 10 mil faixas no piloto e 50 mil (~300 GB) depois; ~40 eventos/usuário/dia; stack enxuta ([§6](#6-mapeamento-para-provedores)).
+**Premissas:** cada usuário ativo recebe ~1,5 GB/mês de áudio (o app baixa da CDN e envia ao dispositivo); catálogo de 10 mil faixas no piloto e 50 mil (~300 GB) depois; ~40 eventos/usuário/dia; stack enxuta ([§6](#6-mapeamento-para-provedores)).
 
 | Item (US$/mês) | 50 usuários (piloto) | 1.000 usuários | 10.000 usuários |
 |---|---|---|---|

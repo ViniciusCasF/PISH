@@ -1,6 +1,6 @@
 # 13 — Registro de decisões de arquitetura (ADRs)
 
-> **Status:** a ADR-012 foi **aceita** (decisões da equipe). As demais estão **propostas**: a equipe deve aprová-las, ajustá-las ou rejeitá-las e atualizar o status.
+> **Status:** a ADR-003 e a ADR-012 foram **aceitas** (decisões da equipe). As demais estão **propostas**: a equipe deve aprová-las, ajustá-las ou rejeitá-las e atualizar o status.
 >
 > Formato: contexto → decisão → consequências → alternativas. Uma decisão nova que substitua outra deve referenciar a anterior ("substitui ADR-00X") em vez de apagá-la.
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | [ADR-001](#adr-001--spotify-como-fonte-opcional-de-gosto-nunca-de-áudio) | Spotify como fonte opcional de gosto, nunca de áudio | Proposta |
 | [ADR-002](#adr-002--provedores-de-conteúdo-e-fontes-de-gosto-plugáveis) | Provedores de conteúdo e fontes de gosto plugáveis | Proposta |
-| [ADR-003](#adr-003--wi-fi-para-baixar-ble-para-controlar) | Wi-Fi para baixar, BLE para controlar | Proposta |
+| [ADR-003](#adr-003--modo-de-download-o-app-envia-as-músicas-pela-rede-wi-fi-local) | Modo de download: o app envia as músicas pela rede Wi-Fi local | **Aceita** |
 | [ADR-004](#adr-004--sincronização-declarativa) | Sincronização declarativa | Proposta |
 | [ADR-005](#adr-005--monólito-modular-na-nuvem) | Monólito modular na nuvem | Proposta |
 | [ADR-006](#adr-006--postgresql--pgvector-como-banco-principal) | PostgreSQL + pgvector como banco principal | Proposta |
@@ -18,6 +18,7 @@
 | [ADR-010](#adr-010--arquivos-próprios-não-passam-pela-nuvem-no-mvp) | Arquivos próprios não passam pela nuvem no MVP | Proposta |
 | [ADR-011](#adr-011--áudio-em-armazenamento-sem-custo-de-saída) | Áudio em armazenamento sem custo de saída | Proposta |
 | [ADR-012](#adr-012--dispositivo-autônomo-áudio-para-o-fone-só-por-bluetooth) | Dispositivo autônomo; áudio para o fone só por Bluetooth | **Aceita** |
+| [ADR-013](#adr-013--segurança-da-api-local-do-modo-de-download) | Segurança da API local do modo de download | Proposta |
 
 ---
 
@@ -35,18 +36,24 @@
 - **Consequências:** (+) trocar ou adicionar fontes sem mexer no núcleo; (+) conformidade auditável por item. (−) um pouco mais de código de abstração no início.
 - **Alternativas:** integrar cada fonte diretamente no fluxo principal (acoplamento e risco).
 
-## ADR-003 — Wi-Fi para baixar, BLE para controlar
+## ADR-003 — Modo de download: o app envia as músicas pela rede Wi-Fi local
 
-- **Contexto:** o dispositivo precisa baixar as músicas sozinho, sem o celular (ADR-012). Copiar arquivos do celular por BLE renderia dezenas de kB/s: uma biblioteca levaria horas e exigiria o celular por perto.
-- **Decisão:** o dispositivo baixa os arquivos da CDN via **Wi-Fi**, com URLs assinadas. O **BLE** fica para comandos, status e configuração quando o celular está perto. Os arquivos próprios vão por Wi-Fi local (HTTP autenticado por token entregue via BLE). O **áudio para o fone é sempre Bluetooth Clássico** (ADR-012).
-- **Consequências:** (+) sincronizações de minutos em vez de horas; (+) o celular não precisa ficar perto, nem para baixar nem para tocar. (−) exige configurar o Wi-Fi no dispositivo; (−) coexistência de rádio (mitigada sincronizando na carga); (−) fora de um Wi-Fi conhecido, o dispositivo só toca o que já tem.
-- **Alternativas:** tudo via BLE com o celular como ponte (lento e dependente do celular por perto, o que contraria a ADR-012); rede móvel (4G) no dispositivo (baixa em qualquer lugar, mas encarece e gasta bateria; opção futura).
+- **Status:** **Aceita** (decisão da equipe). Substitui a versão anterior desta ADR, na qual o próprio dispositivo baixava as músicas da nuvem; essa opção ficou como evolução futura (ver alternativas).
+- **Contexto:** o dispositivo precisa de um jeito rápido de receber músicas. Copiar arquivos por BLE renderia dezenas de kB/s, e uma biblioteca levaria horas. Baixar direto da internet exigiria que o dispositivo tivesse TLS de cliente, credenciais próprias na nuvem e mais firmware para manter. O celular já tem internet, armazenamento, processamento e o app.
+- **Decisão:**
+  1. O dispositivo tem um **modo de download**: liga o Wi-Fi, entra numa rede conhecida, **abre uma porta** (servidor HTTP) e se anuncia na rede (mDNS, serviço `_pish._tcp`).
+  2. O app, **na mesma rede**, descobre o dispositivo, abre uma sessão autenticada e envia os arquivos **por requisições HTTP**, em blocos retomáveis e conferidos por SHA-256. Pelo mesmo canal, aplica remoções, fixações e playlists, lê os eventos de uso e envia o firmware.
+  3. O modo começa por pedido do app (via BLE), pelo botão do dispositivo ou, se o usuário ativar, sozinho quando o dispositivo está carregando numa rede conhecida. Termina quando o app encerra a sessão, por inatividade ou por bateria baixa, e então o Wi-Fi é desligado.
+  4. O app baixa o conteúdo da nuvem (CDN) e dos publicadores de podcast para um **cache no celular**, antes ou durante a sessão (pré-carregamento), e repassa à nuvem o estado real e os eventos do dispositivo.
+  5. O **BLE** continua servindo para comandos, status e configuração quando o celular está perto, e para iniciar o modo de download. O **áudio para o fone é sempre Bluetooth Clássico** (ADR-012).
+- **Consequências:** (+) firmware mais simples: o dispositivo não fala com a internet, não guarda credenciais de nuvem e não precisa de TLS de cliente; (+) o Wi-Fi fica ligado só durante o modo, o que economiza bateria e reduz a exposição; (+) funciona mesmo sem internet em casa para o que já está no celular (arquivos próprios e remessas pré-carregadas); (+) envio de 6 a 20 vezes mais rápido que por BLE. (−) para receber músicas novas, dispositivo e celular precisam estar **na mesma rede ao mesmo tempo**; (−) o sistema do celular limita o trabalho em segundo plano (principalmente o iOS), então parte dos envios acontece com o app aberto; (−) redes com isolamento de clientes (convidados, faculdade, hotel) bloqueiam a conversa entre aparelhos e exigem o hotspot do celular ou a rede própria do PISH; (−) uma porta aberta na rede local precisa de proteção (ADR-013); (−) a vazão depende do ESP32 gravando no cartão (estimativa de 0,3–1 MB/s, a medir).
+- **Alternativas:** o **dispositivo baixa sozinho da nuvem** (versão anterior desta ADR): abastece sem o celular, mas exige TLS, credenciais por dispositivo e mais firmware; fica como **evolução opcional**. Tudo via BLE com o celular como ponte (lento demais). Wi-Fi Direct (suporte irregular entre Android e iOS). Cabo USB (o ESP32 clássico não tem USB nativo para funcionar como armazenamento em massa). Rede móvel no dispositivo (custo e bateria).
 
 ## ADR-004 — Sincronização declarativa
 
 - **Contexto:** app (online e offline), IA e o próprio dispositivo alteram a biblioteca, e comandos podem chegar repetidos ou fora de ordem.
-- **Decisão:** a nuvem mantém o **estado desejado** versionado; o dispositivo relata o **estado real**; a reconciliação gera um manifesto delta. Ações têm `change_id` idempotente. Regras: usuário > IA, fixados nunca saem, remoções geram lápides.
-- **Consequências:** (+) convergência garantida e fácil de testar; (+) tolerância a falhas e a reenvios. (−) mais conceitos para a equipe aprender; (−) exige inventário completo quando há divergência.
+- **Decisão:** a nuvem mantém o **estado desejado** versionado; o dispositivo relata o **estado real** por meio do app; a reconciliação gera um manifesto delta, que o app aplica no modo de download. Ações têm `change_id` idempotente. Regras: usuário > IA, fixados nunca saem, remoções geram lápides.
+- **Consequências:** (+) convergência garantida e fácil de testar; (+) tolerância a falhas, a reenvios e a sessões interrompidas no meio. (−) mais conceitos para a equipe aprender; (−) exige inventário completo quando há divergência.
 - **Alternativas:** comandos imperativos ("baixe X", "apague Y") sem estado. É mais simples no começo, mas frágil com falhas e conflitos.
 
 ## ADR-005 — Monólito modular na nuvem
@@ -65,7 +72,7 @@
 
 ## ADR-007 — ESP32 clássico no protótipo
 
-- **Contexto:** a ADR-012 exige áudio por Bluetooth, e o A2DP (fones comuns) exige Bluetooth Clássico, que só o ESP32 clássico tem na família Espressif. Também são necessários Wi-Fi (para baixar sozinho) e BLE (para o app).
+- **Contexto:** a ADR-012 exige áudio por Bluetooth, e o A2DP (fones comuns) exige Bluetooth Clássico, que só o ESP32 clássico tem na família Espressif. Também são necessários Wi-Fi (para o modo de download) e BLE (para o app).
 - **Decisão:** módulo ESP32-WROVER-E (com PSRAM), ESP-IDF no firmware (Arduino/PlatformIO só na prova de conceito).
 - **Consequências:** (+) um único chip resolve áudio, Wi-Fi e BLE; (+) ecossistema grande e barato; (+) módulos pré-certificados. (−) consumo alto para um relógio; (−) rádio compartilhado; (−) chip de geração mais antiga.
 - **Alternativas:** ESP32-S3 (sem Bluetooth Clássico, então não serve); **Raspberry Pi Pico 2 W** (Wi-Fi + Bluetooth 5.2 dual-mode, BTstack com A2DP Source e licença comercial incluída: troca direta se o ESP32 não atender); **dois chips**, um com Wi-Fi e um SoC de áudio Bluetooth de baixo consumo (ex.: Infineon CYW20721), se a autonomia exigir; nRF5340 com LE Audio (só fones compatíveis; candidato para a v2); Linux embarcado (consumo alto demais).
@@ -74,7 +81,7 @@
 
 - **Contexto:** as fontes chegam em formatos, taxas de amostragem e volumes variados; decodificar e reamostrar tudo no ESP32 custa CPU e bateria.
 - **Decisão:** a nuvem converte cada item para o perfil do dispositivo (ex.: MP3 192 kbps, 44,1 kHz, estéreo), calcula a normalização de volume (EBU R128) e envia o ganho no manifesto.
-- **Consequências:** (+) firmware mais simples e eficiente; (+) volume consistente; (+) tamanho previsível para a seleção por armazenamento. (−) custo de processamento e armazenamento na nuvem; (−) podcasts baixados direto da origem ficam fora dessa padronização (o dispositivo precisa aceitar MP3 e AAC).
+- **Consequências:** (+) firmware mais simples e eficiente; (+) volume consistente; (+) tamanho previsível para a seleção por armazenamento e para o tempo de envio. (−) custo de processamento e armazenamento na nuvem; (−) podcasts baixados direto da origem ficam fora dessa padronização (o dispositivo precisa aceitar MP3 e AAC).
 - **Alternativas:** tocar o arquivo original (firmware complexo e consumo maior).
 
 ## ADR-009 — LLM como interface, não como motor de recomendação
@@ -87,13 +94,13 @@
 ## ADR-010 — Arquivos próprios não passam pela nuvem no MVP
 
 - **Contexto:** guardar os arquivos do usuário na nuvem traz custo, dúvidas jurídicas (cópia privada) e mais responsabilidade de segurança.
-- **Decisão:** os arquivos vão do celular direto ao dispositivo via Wi-Fi local. A nuvem recebe, no máximo, metadados mínimos, e só com consentimento.
-- **Consequências:** (+) menos custo, risco e responsabilidade; (+) privacidade. (−) a IA não consegue fazer rodízio automático dos arquivos próprios (só sugerir); (−) a transferência exige celular e dispositivo na mesma rede.
+- **Decisão:** os arquivos vão do celular direto ao dispositivo no modo de download (ADR-003). A nuvem recebe, no máximo, metadados mínimos, e só com consentimento.
+- **Consequências:** (+) menos custo, risco e responsabilidade; (+) privacidade; (+) funciona sem internet, basta celular e dispositivo na mesma rede. (−) a IA não consegue fazer rodízio automático dos arquivos próprios (só sugerir).
 - **Alternativas:** cofre pessoal na nuvem (avaliar no futuro, com análise jurídica).
 
 ## ADR-011 — Áudio em armazenamento sem custo de saída
 
-- **Contexto:** o tráfego de download de áudio cresce linearmente com os usuários e é o maior custo variável ([08 §8](08-servicos-de-nuvem.md#8-estimativa-de-custos)).
+- **Contexto:** o tráfego de download de áudio (da CDN para o app, que depois o envia ao dispositivo) cresce linearmente com os usuários e é o maior custo variável ([08 §8](08-servicos-de-nuvem.md#8-estimativa-de-custos)).
 - **Decisão:** guardar e servir o áudio a partir de um armazenamento compatível com S3 **sem cobrança de egress** (ex.: Cloudflare R2), atrás de CDN, com URLs assinadas.
 - **Consequências:** (+) custo de tráfego perto de zero; (+) API S3 portátil. (−) mais um fornecedor além da nuvem principal, caso o restante fique em AWS, GCP ou Azure.
 - **Alternativas:** S3 + CloudFront (1 TB/mês gratuito, depois ~US$ 0,11/GB na América do Sul); CDN com plano de preço fixo (avaliar quando houver volume).
@@ -104,6 +111,19 @@
 - **Contexto:** o PISH é um player vestível para ouvir música longe do celular: correndo, treinando ou se deslocando.
 - **Decisão:**
   1. O áudio vai para o fone **sempre por Bluetooth** (A2DP). É inegociável: se um chip não permitir, troca-se o chip.
-  2. O dispositivo é **autônomo**: baixa as músicas sozinho (Wi-Fi, ADR-003), guarda no microSD e toca **sem o celular, a qualquer distância dele**. O celular é só o controle remoto: BLE de perto, nuvem de longe.
-- **Consequências:** (+) experiência realmente sem celular; (+) o celular pode ficar em casa, sem bateria ou desligado sem afetar a reprodução nem a sincronização. (−) o dispositivo precisa de Wi-Fi próprio e de energia para baixar; (−) comandos feitos de longe só valem na próxima conexão Wi-Fi do dispositivo; (−) o chip precisa de Bluetooth Clássico, o que restringe as opções (ESP32 clássico, Pico 2 W ou dois chips; ver ADR-007).
-- **Alternativas descartadas:** celular como ponte de dados (depende do celular por perto); fone com fio (fora da visão do produto).
+  2. O dispositivo é **autônomo para guardar e tocar**: as músicas ficam no microSD e tocam **sem o celular, a qualquer distância dele**. O celular **abastece** o dispositivo no modo de download (rede Wi-Fi local, ADR-003) e é o controle remoto: BLE de perto; de longe, as ações ficam na fila até o próximo modo de download.
+- **Consequências:** (+) experiência realmente sem celular na hora de ouvir; (+) o celular pode ficar em casa, sem bateria ou desligado sem afetar a reprodução. (−) para receber conteúdo novo, o dispositivo precisa encontrar o celular na mesma rede Wi-Fi (ADR-003); (−) comandos feitos de longe só valem no próximo modo de download; (−) o chip precisa de Bluetooth Clássico, o que restringe as opções (ESP32 clássico, Pico 2 W ou dois chips; ver ADR-007).
+- **Alternativas descartadas:** tocar a partir do celular, com o dispositivo só repassando o áudio (exigiria o celular por perto); fone com fio (fora da visão do produto).
+
+## ADR-013 — Segurança da API local do modo de download
+
+- **Contexto:** no modo de download, o dispositivo abre uma porta numa rede que pode ter outros aparelhos (visitas, república, hotel). Sem proteção, qualquer um na rede poderia apagar ou enviar arquivos, ler a biblioteca ou tentar instalar um firmware.
+- **Decisão:**
+  1. **Porta aberta só no modo de download**, com tempo de inatividade (padrão: 10 min sem sessão). Fora dele, o Wi-Fi fica desligado.
+  2. **Chave de pareamento por celular** (256 bits), criada no pareamento BLE (LE Secure Connections + confirmação física) e guardada na NVS criptografada do dispositivo e no Keychain/Keystore do celular. No máximo 3 celulares.
+  3. **Sessão por desafio-resposta mútuo** (HMAC-SHA256 com a chave de pareamento): o app prova que é pareado, e o dispositivo prova que é o PISH verdadeiro. O resultado é um token de sessão aleatório de 128 bits, vinculado ao IP do app, que expira com a sessão.
+  4. **Um cliente por vez**, com espera progressiva após tentativas inválidas; só endereços IPv4 privados (a porta não é aberta em IPv6); limites de tamanho por bloco e por arquivo; formatos conferidos pelos primeiros bytes.
+  5. **Integridade de ponta a ponta:** o SHA-256 de cada arquivo vem da nuvem (ou é calculado pelo app, para podcasts e arquivos próprios) e é conferido pelo dispositivo antes de indexar. O firmware é **verificado pelo próprio dispositivo** (assinatura do *Secure Boot V2* e versão mínima, contra *downgrade*), qualquer que seja o caminho.
+  6. **Transporte:** HTTP simples só no protótipo. Antes do piloto, **HTTPS com certificado autoassinado do dispositivo**, cuja impressão digital o app recebe pelo BLE no pareamento e fixa (*pinning*).
+- **Consequências:** (+) nada é aceito sem pareamento; (+) um firmware falso é recusado mesmo numa rede hostil; (+) com HTTPS, outros aparelhos da rede não leem o tráfego nem sequestram a sessão. (−) o HTTPS custa memória e CPU no ESP32 (usar a PSRAM e medir o impacto na vazão); (−) trocar de celular exige parear de novo, com confirmação física no dispositivo.
+- **Alternativas:** porta aberta sem autenticação (inaceitável); senha digitada pelo usuário (fraca e trabalhosa); assinatura HMAC por requisição sem TLS (garante integridade, mas não sigilo; plano B se o HTTPS pesar demais); TLS com chave pré-compartilhada (TLS-PSK), com suporte irregular nas bibliotecas HTTP dos apps.

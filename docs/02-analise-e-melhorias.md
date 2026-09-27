@@ -4,7 +4,7 @@
 >
 > Este é o documento central da revisão: aponta o que precisa mudar para a ideia ficar **viável técnica e legalmente** e o que a torna **mais forte como produto**. Informações sobre APIs, termos de uso e preços mudam com frequência. As fontes estão na [seção 7](#7-fontes-consultadas) e devem ser reconferidas antes de decisões definitivas. **Este texto não é parecer jurídico.**
 >
-> **Decisões da equipe (aceitas):** (1) o áudio vai para o fone **só por Bluetooth**; se um chip não permitir, troca-se o chip. (2) O dispositivo é **autônomo**: baixa, guarda e toca as músicas **sem o celular**, mesmo muito longe dele. O celular é só o controle remoto. Ver [ADR-012](13-decisoes-de-arquitetura.md#adr-012--dispositivo-autônomo-áudio-para-o-fone-só-por-bluetooth).
+> **Decisões da equipe (aceitas):** (1) o áudio vai para o fone **só por Bluetooth**; se um chip não permitir, troca-se o chip. (2) O dispositivo é **autônomo para guardar e tocar**: toca as músicas **sem o celular**, mesmo muito longe dele ([ADR-012](13-decisoes-de-arquitetura.md#adr-012--dispositivo-autônomo-áudio-para-o-fone-só-por-bluetooth)). (3) As músicas chegam pelo **modo de download**: o dispositivo abre uma porta na rede Wi-Fi e o app, na mesma rede, as envia por requisições HTTP ([ADR-003](13-decisoes-de-arquitetura.md#adr-003--modo-de-download-o-app-envia-as-músicas-pela-rede-wi-fi-local)). A [seção 3.16](#316-modo-de-download-como-deixar-sólido) mostra como deixar esse modo sólido.
 
 ## 1. Resumo: o que muda
 
@@ -14,18 +14,19 @@
 | 2 | IA lê as playlists do Spotify via API | API restrita (5 usuários no modo dev) e termos proíbem alimentar IA com dados da plataforma | Gosto aprendido com **o uso no próprio dispositivo** + importações que não dependem da API (arquivo de dados, Last.fm, ListenBrainz, quiz) |
 | 3 | Transmitir as músicas via Bluetooth para o fone | Nenhum: é assim que todo fone recebe áudio (perfil A2DP). Só exige um chip com **Bluetooth Clássico** (linha 4) | **Mantido (decisão da equipe, inegociável):** o áudio sai sempre por Bluetooth para o fone |
 | 4 | "Parecido com smartwatch" | Chips populares (ESP32-S3/C3) **não têm Bluetooth Clássico**, e o áudio para o fone depende dele | Protótipo com **ESP32 clássico (WROVER)**, que tem Bluetooth Clássico e Wi-Fi. Se for preciso trocar, há alternativas ([05 §3](05-dispositivo.md#3-componentes-sugeridos-para-o-protótipo)) |
-| 5 | Baixar músicas automaticamente, sem o celular | Para baixar sozinho, o dispositivo precisa de acesso próprio à internet. Copiar arquivos do celular por BLE seria lento e exigiria o celular por perto | **Wi-Fi no dispositivo:** ele baixa direto da nuvem, de preferência enquanto carrega; o celular não participa |
-| 6 | App controla o dispositivo (baixar, ver, remover) | O dispositivo pode estar longe do celular; a IA pode baixar de novo o que o usuário apagou | **Controle remoto pela nuvem** (aplicado na próxima conexão Wi-Fi do dispositivo) ou por BLE quando perto, com **sincronização declarativa** (estado desejado × real), itens fixados e "lápides" |
+| 5 | Baixar músicas automaticamente | O dispositivo precisa de um caminho rápido para receber arquivos. Por BLE seria lento (dezenas de kB/s); baixar direto da internet exigiria TLS, credenciais e mais firmware no dispositivo | **Modo de download (decisão da equipe):** o dispositivo abre uma porta na rede Wi-Fi e o app, na mesma rede, envia os arquivos por HTTP, com sessão autenticada, envio retomável e hash. O pré-carregamento no celular e o modo automático na carga mantêm a experiência automática ([3.16](#316-modo-de-download-como-deixar-sólido)) |
+| 6 | App controla o dispositivo (baixar, ver, remover) | O dispositivo pode estar longe do celular; a IA pode baixar de novo o que o usuário apagou | **Controle de perto** (BLE ou modo de download, na hora) e **de longe** (a ação fica na fila até o próximo modo de download), com **sincronização declarativa** (estado desejado × real), itens fixados e "lápides" |
 | 7 | (não previsto) | Dados de escuta são dados pessoais; produto de rádio precisa de homologação | **LGPD e Anatel** tratadas desde o início |
 
 ## 2. O que já é forte na ideia
 
-- **Uso sem celular:** o dispositivo baixa, guarda e toca sozinho, a qualquer distância do celular. Atende uma dor real de quem treina ou se desloca.
+- **Uso sem celular:** o dispositivo guarda e toca sozinho, a qualquer distância do celular. Atende uma dor real de quem treina ou se desloca.
+- **Modo de download pela rede local:** o celular, que já tem internet, armazenamento e processamento, faz o trabalho pesado; o dispositivo não precisa falar com a internet, e o firmware fica mais simples e mais seguro.
 - **Áudio por Bluetooth:** é o padrão de todos os fones; a ideia original já acertou aqui.
 - **Curadoria automática:** é o grande diferencial. Hoje, até relógios caros exigem montar playlists offline à mão.
 - **microSD:** armazenamento barato, grande e substituível.
 - **App como painel de controle:** o dispositivo fica simples, e a complexidade vai para o celular e a nuvem.
-- **Escopo claro para um MVP:** tocar, sincronizar, controlar.
+- **Escopo claro para um MVP:** tocar, abastecer, controlar.
 
 ## 3. Problemas encontrados e melhorias
 
@@ -113,42 +114,42 @@ flowchart LR
   g1 & g2 & g3 & g4 --> ia["IA de recomendação"]
   cat --> ia
   ia --> man["Manifesto do dispositivo"]
-  man --> dev["Dispositivo PISH"]
-  p1 -.->|"Wi-Fi local, sem nuvem"| dev
+  man --> app["App no celular<br/>modo de download"]
+  p1 -.->|"sem passar pela nuvem"| app
+  app -->|"Wi-Fi local"| dev["Dispositivo PISH"]
 ```
 
-### 3.5 Três rádios, três papéis: Bluetooth para o fone, Wi-Fi para baixar, BLE para o app
+### 3.5 Três rádios, três papéis: Bluetooth para o fone, Wi-Fi para receber as músicas, BLE para o app
 
-**Decisões da equipe:** o áudio para o fone é **só por Bluetooth** (inegociável), e o dispositivo **baixa, guarda e toca sozinho**, sem o celular.
+**Decisões da equipe:** o áudio para o fone é **só por Bluetooth** (inegociável), o dispositivo **guarda e toca sozinho**, e as músicas chegam pelo **modo de download**.
 
 | Rádio | Para quê | Quando |
 |---|---|---|
 | **Bluetooth Clássico** (A2DP + AVRCP) | Levar o **áudio** do dispositivo ao fone e receber os botões do fone | Sempre que estiver tocando, em qualquer lugar |
-| **Wi-Fi** | O próprio dispositivo **baixar as músicas** da nuvem e guardá-las no cartão | Em redes conhecidas (casa, academia), de preferência carregando |
-| **BLE** | O app **controlar** o dispositivo quando está perto: configuração, comandos instantâneos, status | Opcional. De longe, o app manda os comandos pela nuvem |
+| **Wi-Fi** | **Modo de download:** o dispositivo abre uma porta na rede e o app, na mesma rede, envia as músicas para o cartão | Quando o usuário pede (app ou botão) ou, se ativado, quando o dispositivo carrega numa rede conhecida. Fora disso, fica desligado |
+| **BLE** | O app **controlar** o dispositivo quando está perto: configuração, comandos instantâneos, status e início do modo de download | Opcional. De longe, as ações ficam na fila até o próximo modo de download |
 
 ```mermaid
 flowchart LR
-  nuvem["Nuvem PISH"] -->|"Wi-Fi: o dispositivo baixa sozinho"| dev["Dispositivo PISH<br/>guarda no microSD"]
+  nuvem["Nuvem PISH<br/>a IA escolhe a remessa"] -->|"internet: o app baixa"| app["App no celular<br/>cache da próxima remessa"]
+  app -->|"Wi-Fi local: modo de download"| dev["Dispositivo PISH<br/>guarda no microSD"]
   dev -->|"Bluetooth Clássico: áudio"| fone["Fone Bluetooth"]
-  app["App no celular<br/>controle remoto"] -.->|"BLE, quando perto"| dev
-  app -.->|"internet, de qualquer lugar"| nuvem
+  app -.->|"BLE: controle, quando perto"| dev
 ```
 
-**Por que não copiar as músicas do celular por Bluetooth?** Tocar música no fone por Bluetooth funciona muito bem: é o que todo fone faz. O lento seria **copiar arquivos** do celular para o dispositivo por BLE, a algumas dezenas de kB/s. Além disso, o celular teria de ficar por perto, o que contraria a decisão de o dispositivo ser autônomo. Pelo Wi-Fi, o dispositivo baixa sozinho, em minutos:
+**Por que não copiar as músicas do celular por Bluetooth?** Tocar música no fone por Bluetooth funciona muito bem: é o que todo fone faz. O lento seria **copiar arquivos** do celular para o dispositivo por BLE, a algumas dezenas de kB/s. Pela rede Wi-Fi local, no modo de download, o envio é de 6 a 20 vezes mais rápido:
 
-| Copiar arquivos (estimativa) | BLE a ~50 kB/s | Wi-Fi a ~1 MB/s |
+| Copiar arquivos (estimativa) | BLE a ~50 kB/s | Wi-Fi local a 0,3–1 MB/s |
 |---|---|---|
-| 1 música (~5 MB) | ~1 min 40 s | ~5 s |
-| 200 músicas (~1 GB) | ~5 h 30 min | ~17 min |
+| 1 música (~5 MB) | ~1 min 40 s | ~5–17 s |
+| 200 músicas (~1 GB) | ~5 h 30 min | ~17–55 min |
 
 **Proposta.**
 
-- **Wi-Fi para baixar:** o dispositivo baixa direto da nuvem (CDN), com URLs assinadas e temporárias, sem o celular.
+- **Modo de download (decisão da equipe):** detalhado na [seção 3.16](#316-modo-de-download-como-deixar-sólido), com o protocolo em [10 §5](10-interfaces-e-protocolos.md#5-api-local-do-dispositivo-modo-de-download).
 - **Bluetooth Clássico para o áudio:** sempre, para qualquer fone comum.
-- **BLE para o app:** configurar o Wi-Fi, parear o fone e dar comandos instantâneos quando o celular está perto. De longe, os comandos vão pela nuvem e são aplicados na próxima conexão Wi-Fi do dispositivo.
-- **Arquivos próprios (opcional):** quando o usuário quiser mandar arquivos que estão no celular, a cópia usa a rede Wi-Fi local (app e dispositivo na mesma rede).
-- **Longe de qualquer Wi-Fi:** o dispositivo continua tocando tudo o que já está no cartão. Baixar fora de casa exigiria rede móvel (4G), opção futura mais cara e que gasta mais bateria.
+- **BLE para o app:** configurar o Wi-Fi, parear o fone, dar comandos instantâneos e iniciar o modo de download quando o celular está perto.
+- **Longe do celular:** o dispositivo continua tocando tudo o que já está no cartão. Para receber músicas novas, precisa encontrar o celular na mesma rede.
 - Medir as taxas reais no protótipo (Fase 0 do [roadmap](12-roadmap-e-riscos.md)).
 
 ### 3.6 Escolha do chip: A2DP exige Bluetooth Clássico
@@ -167,15 +168,15 @@ flowchart LR
 **Problema.**
 
 - Transmitindo Bluetooth, o ESP32 consome algo como **~130 mA (TX a 0 dBm) e ~95–100 mA (RX)**. Em streaming A2DP contínuo, a estimativa é de **80–130 mA** em média. Com baterias de relógio (300–500 mAh), isso dá **~3–5 h** de reprodução. *É uma estimativa: precisa ser medida.*
-- O ESP32 tem **um único rádio 2,4 GHz** compartilhado entre Wi-Fi e Bluetooth (coexistência por divisão de tempo). Baixar arquivos enquanto toca pode causar **falhas no áudio**.
+- O ESP32 tem **um único rádio 2,4 GHz** compartilhado entre Wi-Fi e Bluetooth (coexistência por divisão de tempo). Receber arquivos enquanto toca pode causar **falhas no áudio**.
 
 **Proposta.**
 
-1. **Sincronizar principalmente enquanto carrega**, como os relógios com música já fazem.
-2. **Pausar ou limitar downloads** durante a reprodução.
+1. **Modo de download principalmente com o dispositivo carregando**, como os relógios com música já fazem ao sincronizar.
+2. **Pausar ou desacelerar os envios** durante a reprodução.
 3. **Medir o consumo real na Fase 0**, antes de fechar o formato do produto.
 4. Considerar um **formato "clip/pingente"** no MVP, com bateria maior e sem pulseira, deixando o relógio como v2.
-5. Tela desligada na maior parte do tempo, regulador buck-boost eficiente e carregador com *power-path* (permite sincronizar durante a carga).
+5. Tela desligada na maior parte do tempo, regulador buck-boost eficiente e carregador com *power-path* (permite ficar no modo de download durante a carga).
 
 ### 3.8 Armazenamento precisa de gestão, não só de espaço
 
@@ -183,9 +184,9 @@ flowchart LR
 
 - **Cotas:** o usuário define quanto do cartão a IA pode usar (ex.: 70%). O restante fica para downloads manuais e arquivos próprios.
 - **Fixar:** itens fixados nunca são removidos automaticamente.
-- **Rotação com limite:** a IA troca no máximo X% da cota por dia, o que economiza bateria e banda e evita que a biblioteca "mude demais".
+- **Rotação com limite:** a IA troca no máximo X% da cota por remessa, o que economiza bateria, banda e tempo de envio e evita que a biblioteca "mude demais".
 - **Perfil de arquivo único:** a nuvem transcodifica tudo para **um formato do dispositivo** (ex.: MP3 ou AAC-LC, 44,1 kHz, estéreo, ~160–192 kbps) e normaliza o volume. O A2DP recodifica em SBC de qualquer forma, então bitrates maiores quase não trazem ganho audível.
-- **Integridade:** SHA-256 por arquivo, download para arquivo temporário e renomeação atômica, retomada via HTTP Range, nomes de arquivo por ID (evita problemas de caracteres e de nomes longos em FAT32/exFAT).
+- **Integridade:** SHA-256 por arquivo, conferido pelo dispositivo; recepção em arquivo temporário e renomeação atômica; envio em blocos retomável pelo *offset*; nomes de arquivo por ID (evita problemas de caracteres e de nomes longos em FAT32/exFAT).
 
 | Bitrate (música de 4 min) | Tamanho | Músicas em 32 GB (~29 GB úteis) |
 |---|---|---|
@@ -197,12 +198,12 @@ flowchart LR
 
 **Problema.** Sem regras, acontecem situações como: o usuário apaga uma música pelo app, a IA a baixa de novo na sincronização seguinte; ou o app offline manda remover um item enquanto a nuvem manda baixá-lo.
 
-**Proposta: sincronização declarativa.** A nuvem mantém o **estado desejado** de cada dispositivo, o dispositivo relata o **estado real**, e um processo de reconciliação calcula a diferença. Regras:
+**Proposta: sincronização declarativa.** A nuvem mantém o **estado desejado** de cada dispositivo, o dispositivo relata o **estado real** (por meio do app, no modo de download), e um processo de reconciliação calcula a diferença. Regras:
 
 1. **Ação do usuário vence ação da IA.**
 2. **Itens fixados nunca saem automaticamente.**
 3. **Remoção pelo usuário gera uma "lápide"**: a IA não volta a adicionar aquele item, a não ser que o usuário desfaça.
-4. **Comandos offline (via BLE) têm ID idempotente** e são reconciliados depois, sem duplicar efeitos.
+4. **Comandos offline (via BLE ou modo de download) têm ID idempotente** e são reconciliados depois, sem duplicar efeitos.
 
 Detalhes em [04 §6](04-arquitetura.md#6-modelo-de-sincronização).
 
@@ -231,7 +232,7 @@ Detalhes em [04 §6](04-arquitetura.md#6-modelo-de-sincronização).
 
 ### 3.13 O custo de nuvem é dominado pelo tráfego de áudio
 
-**Problema.** Cada usuário ativo baixa algo como 1,5 GB/mês de áudio. Na CDN da AWS, o primeiro 1 TB/mês é gratuito, e o excedente na América do Sul custa ~US$ 0,11/GB:
+**Problema.** Cada usuário ativo recebe algo como 1,5 GB/mês de áudio, que o app baixa da CDN para enviar ao dispositivo. Na CDN da AWS, o primeiro 1 TB/mês é gratuito, e o excedente na América do Sul custa ~US$ 0,11/GB:
 
 | Usuários ativos | Tráfego/mês | Custo só de tráfego (CloudFront, América do Sul) |
 |---|---|---|
@@ -243,8 +244,8 @@ O tráfego cresce linearmente com os usuários e vira o maior custo variável da
 **Proposta.**
 
 - Usar armazenamento de objetos **sem cobrança de saída** (ex.: Cloudflare R2: ~US$ 0,015/GB-mês de armazenamento e egress gratuito) atrás de uma CDN.
-- Evitar re-downloads (hash, retomada) e limitar a rotação diária.
-- Podcasts são baixados direto do publicador e não passam pela nuvem.
+- Evitar downloads repetidos (hash, retomada, cache no celular) e limitar a rotação por remessa.
+- Podcasts são baixados pelo app direto do publicador e não passam pela nuvem.
 
 Estimativas completas em [08 §8](08-servicos-de-nuvem.md#8-estimativa-de-custos).
 
@@ -256,9 +257,46 @@ Estimativas completas em [08 §8](08-servicos-de-nuvem.md#8-estimativa-de-custos
 
 ### 3.15 O dispositivo é autônomo: toca a qualquer distância do celular
 
-**Decisão da equipe.** O dispositivo baixa (Wi-Fi), guarda (microSD) e toca (Bluetooth para o fone) **sozinho**. O celular pode estar em outra cidade: ele só serve para configurar e controlar.
+**Decisão da equipe.** O dispositivo guarda (microSD) e toca (Bluetooth para o fone) **sozinho**. O celular pode estar em outra cidade. Ele entra para abastecer (modo de download, na mesma rede) e para controlar.
 
-**Proposta.** A IA roda na nuvem, e o dispositivo **executa** o manifesto que ele mesmo baixa. Tudo o que é necessário para tocar fica no cartão: índice local, playlists e pontuações para um "aleatório inteligente". Os eventos de uso são gravados localmente e enviados na próxima sincronização. A nuvem também pode ficar fora do ar por dias sem afetar a reprodução.
+**Proposta.** A IA roda na nuvem, o app entrega a remessa, e o dispositivo a **guarda**. Tudo o que é necessário para tocar fica no cartão: índice local, playlists e pontuações para um "aleatório inteligente". Os eventos de uso são gravados localmente e entregues ao app no próximo modo de download. A nuvem e o celular podem ficar fora de alcance por dias sem afetar a reprodução.
+
+### 3.16 Modo de download: como deixar sólido
+
+**Decisão da equipe.** No modo de download, o dispositivo abre uma porta na rede Wi-Fi e o app, na mesma rede, envia as músicas por requisições HTTP ([ADR-003](13-decisoes-de-arquitetura.md#adr-003--modo-de-download-o-app-envia-as-músicas-pela-rede-wi-fi-local)). A ideia é boa: o celular já tem internet, armazenamento e processamento, e o dispositivo não precisa falar com a internet. Para ela funcionar bem no dia a dia, a proposta acrescenta:
+
+| # | Melhoria | Problema que resolve |
+|---|---|---|
+| 1 | **Descoberta automática:** o dispositivo se anuncia por mDNS (`_pish._tcp`) e também informa IP e porta pelo BLE | O usuário não digita IP, e o endereço muda a cada rede |
+| 2 | **Porta aberta só no modo**, com tempo de inatividade; Wi-Fi desligado fora dele | Economiza bateria e reduz o tempo de exposição na rede |
+| 3 | **Sessão autenticada:** chave criada no pareamento BLE, desafio-resposta mútuo, token por sessão, um cliente por vez; HTTPS com certificado fixado antes do piloto ([ADR-013](13-decisoes-de-arquitetura.md#adr-013--segurança-da-api-local-do-modo-de-download)) | Outros aparelhos da rede não conseguem apagar, enviar nem ler arquivos |
+| 4 | **Envio retomável e verificado:** blocos com *offset*, retomada depois de uma queda, SHA-256 de ponta a ponta, gravação atômica | Nada de arquivo corrompido nem de envio recomeçando do zero |
+| 5 | **Pré-carregamento no celular:** o app baixa a próxima remessa antes, no Wi-Fi e em segundo plano quando o sistema permite | O envio não espera a internet e funciona até sem internet em casa |
+| 6 | **Modo automático na carga:** carregando numa rede conhecida, dentro de uma janela, o PISH abre o modo sozinho; o Android envia em segundo plano, e o iOS avisa o usuário | Abastecer vira hábito, sem esforço |
+| 7 | **Rede alternativa:** hotspot do celular (MVP) ou rede própria do PISH (v2) | Redes de convidados, de faculdade ou de hotel bloqueiam a conversa entre aparelhos |
+| 8 | **Remessas que cabem no tempo:** a IA limita cada remessa pela vazão medida (ex.: 0,5 MB/s × 30 min ≈ 900 MB), com remoções primeiro e prioridade para fixados e manuais | Sessões previsíveis, sem envios pela metade |
+| 9 | **Um canal para tudo:** arquivos, remoções, playlists, eventos de uso (com confirmação), firmware assinado e acerto do relógio | Menos protocolos para manter; o dispositivo não precisa de internet para nada |
+| 10 | **Permissões explicadas:** rede local no iOS e no Android 17+; serviço em primeiro plano e notificação no Android | Evita que o usuário negue a permissão sem entender e o envio falhe |
+
+**Limites a aceitar conscientemente:**
+
+- **O celular precisa estar na mesma rede** para o dispositivo receber músicas novas. Longe de casa, o PISH toca o que já tem.
+- **iOS:** o envio acontece com o app aberto, porque em segundo plano o sistema suspende o app. Remessas pequenas e pré-carregadas contornam isso ([06 §7.3](06-app-mobile.md#73-primeiro-e-segundo-plano)).
+- **Vazão do ESP32:** algo entre 0,3 e 1 MB/s. Encher um cartão de 8 GB leva horas; a primeira carga de arquivos próprios pode ser feita com um leitor de cartão ([05 §6](05-dispositivo.md#6-organização-do-microsd)).
+
+**Comparação com a alternativa anterior (o dispositivo baixa sozinho da nuvem):**
+
+| Critério | Modo de download (escolhido) | Dispositivo baixa sozinho |
+|---|---|---|
+| Precisa do celular para abastecer | Sim, na mesma rede | Não |
+| Firmware | Mais simples: servidor HTTP local, sem TLS de cliente nem credenciais de nuvem | Mais complexo: TLS, credenciais, renovação de tokens |
+| Bateria do dispositivo | Wi-Fi ligado só durante o modo | Wi-Fi periódico para consultar a nuvem |
+| Depende do sistema do celular | Sim (segundo plano, permissões) | Não |
+| Funciona sem internet em casa | Sim, com o que já está no celular | Não |
+| Segurança | Uma porta local controlada ([ADR-013](13-decisoes-de-arquitetura.md#adr-013--segurança-da-api-local-do-modo-de-download)) | Credenciais do dispositivo na nuvem |
+| Custo de nuvem | Igual | Igual |
+
+> O download direto pelo dispositivo continua possível como **evolução opcional** (ex.: num modelo com mais recursos), usando o mesmo manifesto.
 
 ## 4. Três caminhos estratégicos para o conteúdo
 
@@ -282,6 +320,9 @@ Estimativas completas em [08 §8](08-servicos-de-nuvem.md#8-estimativa-de-custos
 | **Controle parental** (filtro de explícito, limites) | Abre o público infantil | Médio | v2 |
 | **Estatísticas de escuta** ("seu mês em música") com dados de primeira mão | Engajamento | Baixo | v2 |
 | **Encontrar meu dispositivo** (sinal sonoro via BLE) | Conveniência | Baixo | v2 |
+| **Pré-carregamento e modo automático na carga** (remessa pronta no celular; o PISH abre o modo sozinho) | Abastecer sem esforço | Médio | MVP |
+| **Rede própria do PISH** (SoftAP) para redes que isolam aparelhos | Funciona em hotel e faculdade | Baixo | v2 |
+| **Dispositivo baixa sozinho da nuvem** (caminho opcional) | Abastecer sem o celular | Alto | Futuro |
 | **Cofre pessoal na nuvem** para os arquivos próprios, permitindo rotação automática deles | Alto para quem tem coleção | Médio (e avaliação jurídica) | Futuro |
 
 ## 6. Priorização: impacto × esforço
@@ -297,9 +338,10 @@ quadrantChart
   quadrant-4 Deixar para depois
   Fontes plugáveis: [0.35, 0.93]
   ESP32 clássico: [0.15, 0.80]
-  Wi-Fi para baixar: [0.30, 0.85]
+  Modo de download: [0.30, 0.85]
   Sync declarativa: [0.50, 0.90]
-  Sync na carga: [0.20, 0.72]
+  Pré-carregamento: [0.20, 0.72]
+  Modo automático: [0.54, 0.72]
   IA com uso real: [0.62, 0.84]
   Transcodificação: [0.32, 0.58]
   LGPD: [0.38, 0.70]
@@ -321,6 +363,7 @@ Consultadas em set/2026. Reconfira antes de decidir, porque termos e preços mud
 - Spotify: [Termos para desenvolvedores](https://developer.spotify.com/terms) · [Política para desenvolvedores](https://developer.spotify.com/policy) · [Commercial Hardware](https://developer.spotify.com/documentation/commercial-hardware) · [Privacidade da conta (baixar seus dados)](https://www.spotify.com/account/privacy/)
 - Espressif: [ESP-FAQ — Bluetooth Clássico](https://docs.espressif.com/projects/esp-faq/en/latest/software-framework/bt/br-edr.html) · [ESP32-A2DP e ESP32-S3 (issue #420)](https://github.com/pschatzmann/ESP32-A2DP/issues/420) · [Medição de consumo de módulos ESP32](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/current-consumption-measurement-modules.html)
 - Referência de protótipo: [ESP32MP3](https://github.com/GiacoBot/ESP32MP3)
+- Modo de download: [Apple — NSLocalNetworkUsageDescription](https://developer.apple.com/documentation/bundleresources/information-property-list/nslocalnetworkusagedescription) · [Apple TN3179 — privacidade da rede local](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy) · [Android — permissão de rede local](https://developer.android.com/privacy-and-security/local-network-permission) · [Android — limite de tempo dos serviços em primeiro plano](https://developer.android.com/develop/background-work/services/fgs/timeout) · [ESP-IDF — servidor HTTP](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/protocols/esp_http_server.html) · [ESP-IDF — mDNS](https://docs.espressif.com/projects/esp-protocols/mdns/docs/latest/en/index.html) · [Protocolo tus (envio retomável)](https://tus.io/protocols/resumable-upload) · vazão de envio no ESP32: [fórum ESP32 (1)](https://esp32.com/viewtopic.php?t=10555), [fórum ESP32 (2)](https://esp32.com/viewtopic.php?t=11068), [arduino-esp32 #4529](https://github.com/espressif/arduino-esp32/issues/4529)
 - Alternativas de chip: [Bluetooth no Pico W e licença do BTstack](https://www.raspberrypi.com/news/new-functionality-bluetooth-for-pico-w/) · [App de referência "Watch" da Infineon (CYW20721)](https://github.com/Infineon/mtb-example-btsdk-audio-watch)
 - Conteúdo: [Termos da API Jamendo](https://devportal.jamendo.com/api_terms_of_use) · [Podcast Index API](https://api.podcastindex.org/developer_docs) · [ListenBrainz](https://listenbrainz.org/add-data/) · [Termos da API Last.fm](https://www.last.fm/api/tos) · [Tuned Global](https://www.tunedglobal.com/streaming-services/white-label-music)
 - Precedente de mercado: [Mighty Vibe (Gear Patrol)](https://www.gearpatrol.com/tech/a537347/mighty-vibe-review/)

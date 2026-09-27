@@ -1,9 +1,9 @@
 # PISH
 
-Player de música **vestível** (formato relógio ou clip) que funciona **sem o celular**:
+Player de música **vestível** (formato relógio ou clip) que toca **sem o celular**:
 
 - guarda músicas, podcasts e audiolivros num **cartão microSD** e toca em **fones Bluetooth**, mesmo muito longe do celular;
-- **se abastece sozinho** pelo Wi-Fi enquanto carrega, com conteúdo escolhido por uma **IA que aprende o seu gosto**;
+- recebe músicas novas no **modo de download**: com o PISH e o celular na mesma rede Wi-Fi, ele abre uma porta na rede e o app envia o conteúdo escolhido por uma **IA que aprende o seu gosto**;
 - é controlado por um **app mobile**: baixar e remover itens, fixar favoritos e ver o que está no dispositivo, inclusive sem internet.
 
 > **Status:** fase de concepção. Esta branch contém a documentação de arquitetura; ainda não há código.

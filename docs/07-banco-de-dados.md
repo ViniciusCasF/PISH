@@ -9,8 +9,8 @@
 | Banco | Onde | Papel | Tecnologia |
 |---|---|---|---|
 | **Banco da nuvem** | Nuvem | **Fonte da verdade:** contas, catálogo, estado desejado, perfis de gosto, telemetria | PostgreSQL 16 + pgvector |
-| **Índice local do dispositivo** | microSD | O que está no cartão, playlists, mudanças pendentes, estado da sincronização | SQLite |
-| **Cache local do app** | Celular | Cópia para uso offline + **outbox** de ações pendentes | SQLite (Drift) |
+| **Índice local do dispositivo** | microSD | O que está no cartão, playlists, mudanças pendentes, envios em andamento, versão aplicada | SQLite |
+| **Cache local do app** | Celular | Cópia para uso offline, **outbox** de ações pendentes, fila de transferência (o que enviar ao dispositivo) e fila de repasse (dados do dispositivo a caminho da nuvem) | SQLite (Drift) |
 
 Arquivos de áudio, firmware e exportações **não** ficam no banco: ficam no **armazenamento de objetos** (compatível com S3), e o banco guarda só a chave, o tamanho e o hash.
 
@@ -21,16 +21,17 @@ flowchart LR
     obj[("Armazenamento de objetos<br/>áudio, firmware, exportações")]
   end
   subgraph cel["Celular"]
-    appdb[("SQLite do app<br/>cache + outbox")]
+    appdb[("SQLite do app<br/>cache, outbox e filas")]
+    cache[("Cache de mídia<br/>próxima remessa")]
   end
   subgraph dev["Dispositivo"]
     devdb[("SQLite no microSD<br/>índice local")]
     files[("Arquivos de áudio")]
   end
-  pg <-->|"API REST"| appdb
-  pg <-->|"manifesto e relatórios"| devdb
-  obj -->|"download via CDN"| files
-  appdb <-->|"BLE: comandos e listagens"| devdb
+  pg <-->|"API REST: manifesto, relatórios, eventos"| appdb
+  obj -->|"CDN com URL assinada"| cache
+  appdb <-->|"BLE e API local: estado, comandos, eventos"| devdb
+  cache -->|"modo de download"| files
 ```
 
 **Por que PostgreSQL + pgvector?** Um único banco resolve dados relacionais (contas, estado desejado), JSON (explicações, regras) e **busca vetorial** (similaridade de áudio para a IA). Isso evita operar um banco vetorial separado no MVP ([ADR-006](13-decisoes-de-arquitetura.md#adr-006--postgresql--pgvector-como-banco-principal)).
@@ -43,7 +44,7 @@ Cada módulo do monólito tem o seu **schema** e é o único que escreve nele. C
 |---|---|---|
 | `identity` | Identidade e privacidade | `users`, `consents`, `push_tokens`, `privacy_requests` |
 | `catalog` | Catálogo e mídia | `media_items`, `artists`, `albums`, `podcasts`, `media_item_artists`, `media_sources`, `media_files`, `audio_features`, `media_embeddings`, `tags`, `media_item_tags`, `content_providers`, `media_profiles` |
-| `device` | Dispositivos | `devices`, `settings`, `credentials`, `firmware_releases`, `firmware_updates` |
+| `device` | Dispositivos | `devices`, `settings`, `firmware_releases`, `firmware_updates` |
 | `library` | Biblioteca e sincronização | `desired_items`, `device_inventory`, `item_changes`, `sync_sessions`, `playlists`, `playlist_items`, `podcast_subscriptions` |
 | `taste` | Gosto e recomendação | `user_preferences`, `linked_accounts`, `import_jobs`, `signals`, `item_feedback`, `artist_rules`, `item_stats`, `profiles`, `profile_clusters`, `recommendation_runs`, `recommendation_items`, `assistant_requests` |
 | `telemetry` | Telemetria | `playback_events`, `device_health` (particionadas por mês) |
@@ -131,17 +132,10 @@ erDiagram
   }
   settings {
     uuid device_id PK, FK
-    boolean sync_only_when_charging
-    time sync_window_start
+    boolean auto_download_mode "modo automático na carga"
+    time download_window_start
     smallint auto_quota_pct "cota da IA"
-    smallint max_daily_rotation_pct
-  }
-  credentials {
-    uuid id PK
-    uuid device_id FK
-    text kind
-    bytea secret_hash "nunca em claro"
-    timestamptz revoked_at
+    smallint max_rotation_pct "por remessa"
   }
   firmware_releases {
     uuid id PK
@@ -161,7 +155,6 @@ erDiagram
   users ||--o{ push_tokens : ""
   users ||--o{ devices : "possui"
   devices ||--|| settings : ""
-  devices ||--o{ credentials : ""
   devices ||--o{ firmware_updates : ""
   firmware_releases ||--o{ firmware_updates : ""
 ```
@@ -312,17 +305,20 @@ erDiagram
     uuid device_id FK
     uuid media_item_id FK
     text action "add, remove, pin, unpin, restore"
-    text actor "app_cloud, app_ble, device_ui etc."
+    text actor "app_cloud, app_ble, app_lan, device_ui etc."
     timestamptz occurred_at
     timestamptz applied_at
   }
   sync_sessions {
     uuid id PK
     uuid device_id FK
+    text transport "wifi_lan, wifi_hotspot, wifi_softap"
+    text relay_platform "android ou ios"
     bigint from_version
     bigint to_version
     text status
-    bigint bytes_downloaded
+    bigint bytes_transferred
+    integer avg_bytes_per_s "vazão medida"
   }
   playlists {
     uuid id PK
@@ -486,7 +482,7 @@ erDiagram
 
 ### `library.device_inventory`: estado real
 
-Relatado pelo dispositivo: o item, o tamanho e o hash do arquivo presente. Arquivos próprios só aparecem aqui com consentimento (`local_files_metadata`). Sem ele, o dispositivo relata apenas o total de bytes (`devices.storage_local_bytes`). Quando o dispositivo relata um arquivo próprio novo, a nuvem cria a linha correspondente em `desired_items` com `origin = 'local'`, para que a reconciliação nunca o remova.
+Relatado pelo app em nome do dispositivo, a cada sessão do modo de download: o item, o tamanho e o hash do arquivo presente. Arquivos próprios só aparecem aqui com consentimento (`local_files_metadata`). Sem ele, o dispositivo relata apenas o total de bytes (`devices.storage_local_bytes`). Quando o dispositivo relata um arquivo próprio novo, a nuvem cria a linha correspondente em `desired_items` com `origin = 'local'`, para que a reconciliação nunca o remova.
 
 ### `library.item_changes`: ações idempotentes
 
@@ -591,27 +587,29 @@ CREATE TABLE playlist_items (
   PRIMARY KEY (playlist_id, item_id)
 );
 
--- Ações feitas no dispositivo ou via BLE, ainda não confirmadas pela nuvem
+-- Ações feitas no dispositivo, via BLE ou via API local, ainda não entregues ao app
 CREATE TABLE pending_changes (
   change_id    TEXT PRIMARY KEY,
   item_id      TEXT,
   action       TEXT NOT NULL,        -- remove | pin | unpin | like | dislike
-  actor        TEXT NOT NULL,        -- device_ui | app_ble
+  actor        TEXT NOT NULL,        -- device_ui | app_ble | app_lan
   occurred_at  INTEGER NOT NULL
 );
 
--- Downloads em andamento (retomada via HTTP Range)
-CREATE TABLE downloads (
-  item_id        TEXT PRIMARY KEY,
-  url            TEXT NOT NULL,
-  expected_size  INTEGER,
-  sha256         BLOB,
-  bytes_done     INTEGER NOT NULL DEFAULT 0,
-  attempts       INTEGER NOT NULL DEFAULT 0,
-  last_error     TEXT
+-- Envios em andamento no modo de download (retomada pelo offset)
+CREATE TABLE uploads (
+  upload_id       TEXT PRIMARY KEY,
+  kind            TEXT NOT NULL,       -- media | firmware
+  item_id         TEXT,                -- nulo para firmware
+  expected_size   INTEGER NOT NULL,
+  sha256          BLOB NOT NULL,
+  bytes_received  INTEGER NOT NULL DEFAULT 0,
+  metadata_json   TEXT,                -- título, artista, origem, ganho… (vira linha em items no fim)
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL
 );
 
--- Chave/valor: applied_version, last_sync_at, inventory_digest, device_seq
+-- Chave/valor: applied_version, last_session_at, inventory_digest, device_seq, events_acked_seq
 CREATE TABLE sync_state (
   key    TEXT PRIMARY KEY,
   value  TEXT NOT NULL
@@ -620,8 +618,9 @@ CREATE TABLE sync_state (
 
 **Decisões:**
 
-- **Eventos de reprodução não vão para o SQLite:** são gravados em arquivos *append-only* (`/pish/events/`), o que é mais barato e mais resistente a queda de energia, e apagados após o envio.
-- **Configurações e credenciais ficam na NVS criptografada da flash**, não no cartão. Os pareamentos Bluetooth ficam na pilha do Bluedroid.
+- **Eventos de reprodução não vão para o SQLite:** são gravados em arquivos *append-only* (`/pish/events/`), o que é mais barato e mais resistente a queda de energia, e apagados depois que o app confirma o recebimento.
+- **Configurações, chaves de pareamento dos celulares e senhas de Wi-Fi ficam na NVS criptografada da flash**, não no cartão. Os pareamentos Bluetooth ficam na pilha do Bluedroid.
+- **Um envio só vira item no fim:** `uploads` guarda o *offset* e os metadados; a linha em `items` só é criada depois de o SHA-256 conferir e o arquivo ser renomeado para o destino.
 - `PRAGMA journal_mode=TRUNCATE` e `PRAGMA synchronous=FULL`: o modo WAL normalmente não é suportado no sistema de arquivos do ESP-IDF.
 - Migrações via `PRAGMA user_version`, com scripts embutidos no firmware.
 
@@ -632,6 +631,9 @@ CREATE TABLE cached_devices (
   device_id    TEXT PRIMARY KEY,
   name         TEXT,
   state_json   TEXT NOT NULL,        -- último status conhecido (bateria, espaço, versão)
+  lan_host     TEXT,                 -- último IP e porta da API local que funcionaram
+  lan_port     INTEGER,
+  cert_sha256  TEXT,                 -- certificado fixado da API local (a chave de pareamento fica no Keychain/Keystore)
   updated_at   INTEGER NOT NULL
 );
 
@@ -641,7 +643,7 @@ CREATE TABLE cached_items (
   title          TEXT NOT NULL,
   artist         TEXT,
   origin         TEXT NOT NULL,
-  state          TEXT NOT NULL,      -- present | pending | failed | removed
+  state          TEXT NOT NULL,      -- present | queued | cached | failed | removed
   pinned         INTEGER NOT NULL DEFAULT 0,
   size_bytes     INTEGER,
   reason_json    TEXT,
@@ -649,7 +651,7 @@ CREATE TABLE cached_items (
   PRIMARY KEY (device_id, media_item_id)
 );
 
--- Ações do usuário pendentes de envio (ver docs/06 §7)
+-- Ações do usuário pendentes de envio (ver docs/06 §8)
 CREATE TABLE outbox (
   change_id       TEXT PRIMARY KEY,
   device_id       TEXT NOT NULL,
@@ -662,12 +664,35 @@ CREATE TABLE outbox (
   last_error      TEXT
 );
 
-CREATE TABLE local_transfer_queue (
-  file_uri    TEXT PRIMARY KEY,
-  device_id   TEXT NOT NULL,
-  sha256      TEXT NOT NULL,
-  size_bytes  INTEGER NOT NULL,
-  status      TEXT NOT NULL          -- queued | sending | done | failed
+-- O que enviar ao dispositivo no próximo modo de download (remessa da nuvem e arquivos próprios)
+CREATE TABLE transfer_queue (
+  device_id    TEXT NOT NULL,
+  item_id      TEXT NOT NULL,        -- UUID do item, ou 'local:<sha256>' para arquivos próprios
+  kind         TEXT NOT NULL,        -- media | firmware
+  source       TEXT NOT NULL,        -- cdn | podcast | phone_file
+  source_uri   TEXT NOT NULL,        -- URL assinada, URL do episódio ou URI do arquivo no celular
+  size_bytes   INTEGER,
+  sha256       TEXT,                 -- nulo em podcasts até o app baixar e calcular
+  priority     REAL NOT NULL DEFAULT 0,
+  cache_path   TEXT,                 -- arquivo no cache de mídia (nulo para arquivos próprios)
+  status       TEXT NOT NULL,        -- queued | caching | cached | sending | done | failed
+  upload_id    TEXT,                 -- envio aberto no dispositivo, para retomar
+  bytes_sent   INTEGER NOT NULL DEFAULT 0,
+  attempts     INTEGER NOT NULL DEFAULT 0,
+  last_error   TEXT,
+  updated_at   INTEGER NOT NULL,
+  PRIMARY KEY (device_id, item_id)
+);
+
+-- Dados do dispositivo a caminho da nuvem (eventos, mudanças locais, relatórios de sessão)
+CREATE TABLE relay_queue (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_id     TEXT NOT NULL,
+  kind          TEXT NOT NULL,       -- events | local_changes | session_report | inventory
+  payload_json  TEXT NOT NULL,
+  created_at    INTEGER NOT NULL,
+  sent_at       INTEGER,
+  attempts      INTEGER NOT NULL DEFAULT 0
 );
 ```
 
@@ -683,6 +708,8 @@ Prazos sugeridos, **a validar juridicamente** ([11](11-seguranca-privacidade-leg
 | Arquivo de dados enviado (ex.: export do Spotify) | Armazenamento de objetos | Apagado após o processamento (≤ 7 dias) |
 | Pedidos ao assistente | `taste.assistant_requests` | 90 dias |
 | Sessões de sincronização | `library.sync_sessions` | 6 meses |
+| Cache de mídia no celular | App | Até o dispositivo confirmar o envio, ou pelo limite de espaço do cache |
+| Eventos de uso no dispositivo | microSD | Até o app confirmar o recebimento; sem consentimento de telemetria, rodízio de 30 dias |
 | Saúde do dispositivo | `telemetry.device_health` | 90 dias |
 | Tokens de terceiros | `taste.linked_accounts` | Até desconectar |
 | Arquivos de exportação LGPD | Armazenamento de objetos | 7 dias |
