@@ -1,6 +1,6 @@
 # 13 — Registro de decisões de arquitetura (ADRs)
 
-> **Status:** todas as decisões abaixo estão **propostas**. A equipe deve aprová-las, ajustá-las ou rejeitá-las e atualizar o status.
+> **Status:** a ADR-003 foi **aceita** pela equipe (decisão inegociável). As demais estão **propostas**: a equipe deve aprová-las, ajustá-las ou rejeitá-las e atualizar o status.
 >
 > Formato: contexto → decisão → consequências → alternativas. Uma decisão nova que substitua outra deve referenciar a anterior ("substitui ADR-00X") em vez de apagá-la.
 
@@ -8,15 +8,16 @@
 |---|---|---|
 | [ADR-001](#adr-001--spotify-como-fonte-opcional-de-gosto-nunca-de-áudio) | Spotify como fonte opcional de gosto, nunca de áudio | Proposta |
 | [ADR-002](#adr-002--provedores-de-conteúdo-e-fontes-de-gosto-plugáveis) | Provedores de conteúdo e fontes de gosto plugáveis | Proposta |
-| [ADR-003](#adr-003--wi-fi-para-dados-ble-para-controle) | Wi-Fi para dados, BLE para controle | Proposta |
+| [ADR-003](#adr-003--tudo-por-bluetooth-o-celular-é-a-ponte) | Tudo por Bluetooth: o celular é a ponte | **Aceita** |
 | [ADR-004](#adr-004--sincronização-declarativa) | Sincronização declarativa | Proposta |
 | [ADR-005](#adr-005--monólito-modular-na-nuvem) | Monólito modular na nuvem | Proposta |
 | [ADR-006](#adr-006--postgresql--pgvector-como-banco-principal) | PostgreSQL + pgvector como banco principal | Proposta |
-| [ADR-007](#adr-007--esp32-clássico-no-protótipo) | ESP32 clássico no protótipo | Proposta |
-| [ADR-008](#adr-008--transcodificação-na-nuvem-para-um-perfil-por-dispositivo) | Transcodificação na nuvem para um perfil por dispositivo | Proposta |
+| [ADR-007](#adr-007--microcontrolador-bluetooth-dual-mode-escolhido-por-medição) | Microcontrolador Bluetooth dual-mode, escolhido por medição | Proposta |
+| [ADR-008](#adr-008--transcodificação-na-nuvem-para-um-perfil-compacto) | Transcodificação na nuvem para um perfil compacto | Proposta |
 | [ADR-009](#adr-009--llm-como-interface-não-como-motor-de-recomendação) | LLM como interface, não como motor de recomendação | Proposta |
 | [ADR-010](#adr-010--arquivos-próprios-não-passam-pela-nuvem-no-mvp) | Arquivos próprios não passam pela nuvem no MVP | Proposta |
 | [ADR-011](#adr-011--áudio-em-armazenamento-sem-custo-de-saída) | Áudio em armazenamento sem custo de saída | Proposta |
+| [ADR-012](#adr-012--manifestos-e-relatórios-assinados-ponta-a-ponta) | Manifestos e relatórios assinados ponta a ponta | Proposta |
 
 ---
 
@@ -34,18 +35,24 @@
 - **Consequências:** (+) trocar ou adicionar fontes sem mexer no núcleo; (+) conformidade auditável por item. (−) um pouco mais de código de abstração no início.
 - **Alternativas:** integrar cada fonte diretamente no fluxo principal (acoplamento e risco).
 
-## ADR-003 — Wi-Fi para dados, BLE para controle
+## ADR-003 — Tudo por Bluetooth: o celular é a ponte
 
-- **Contexto:** BLE rende da ordem de dezenas de kB/s na prática; transferir uma biblioteca levaria horas.
-- **Decisão:** o dispositivo baixa os arquivos da CDN via Wi-Fi com URLs assinadas; o BLE fica para comandos, status e provisionamento; os arquivos próprios vão por Wi-Fi local (HTTP autenticado por token entregue via BLE).
-- **Consequências:** (+) sincronizações de minutos em vez de horas; (+) o celular não precisa ficar perto durante a sincronização. (−) exige configurar o Wi-Fi no dispositivo; (−) coexistência de rádio (mitigada sincronizando na carga).
-- **Alternativas:** tudo via BLE (lento demais); o celular como ponte de dados (drena a bateria do celular e depende da proximidade).
+- **Status:** **Aceita.** Decisão da equipe, inegociável: o áudio passa só por Bluetooth. Se o microcontrolador não permitir, troca-se o microcontrolador (ADR-007).
+- **Contexto:** a proposta anterior usava Wi-Fi no dispositivo para baixar as músicas direto da nuvem. A equipe decidiu que todo o áudio chega ao dispositivo por Bluetooth.
+- **Decisão:**
+  - O dispositivo tem **só Bluetooth**: Clássico (A2DP/AVRCP) para o fone e BLE para o celular. **Sem Wi-Fi.**
+  - O **app é a ponte**: consulta a nuvem em nome do dispositivo, pré-baixa o conteúdo num cache do celular e o transfere por BLE (L2CAP CoC; GATT como alternativa; SPP opcional no Android).
+  - Firmware, relatórios e eventos também passam pelo app.
+  - As transferências acontecem de preferência à noite, com o dispositivo carregando e sem tocar.
+- **Consequências:** (+) hardware mais simples, barato e econômico; (+) nenhuma rede para configurar; (+) sem acesso direto à internet, menor superfície de ataque; (+) uma tecnologia de rádio a menos para homologar. (−) vazão de ~40–175 KB/s conforme o celular e o chip, com a primeira carga levando algumas noites; (−) o celular precisa ficar perto do dispositivo; (−) o iOS pode suspender o app em segundo plano; (−) o app fica mais complexo (cache, fila, segundo plano).
+- **Mitigações:** chip com LE 2M PHY (ADR-007), arquivos Opus (ADR-008), orçamento de transferência na IA, retomada por blocos e assinaturas ponta a ponta (ADR-012).
+- **Alternativas consideradas:** Wi-Fi no dispositivo (proposta anterior, descartada pela equipe); USB ou troca manual do cartão (fora da visão do produto).
 
 ## ADR-004 — Sincronização declarativa
 
-- **Contexto:** app (online e offline), IA e o próprio dispositivo alteram a biblioteca, e comandos podem chegar repetidos ou fora de ordem.
+- **Contexto:** app (online e offline), IA e o próprio dispositivo alteram a biblioteca, e comandos podem chegar repetidos ou fora de ordem, agora sempre através do app.
 - **Decisão:** a nuvem mantém o **estado desejado** versionado; o dispositivo relata o **estado real**; a reconciliação gera um manifesto delta. Ações têm `change_id` idempotente. Regras: usuário > IA, fixados nunca saem, remoções geram lápides.
-- **Consequências:** (+) convergência garantida e fácil de testar; (+) tolerância a falhas e a reenvios. (−) mais conceitos para a equipe aprender; (−) exige inventário completo quando há divergência.
+- **Consequências:** (+) convergência garantida e fácil de testar; (+) tolerância a falhas, reenvios e transferências interrompidas. (−) mais conceitos para a equipe aprender; (−) exige inventário completo quando há divergência.
 - **Alternativas:** comandos imperativos ("baixe X", "apague Y") sem estado. É mais simples no começo, mas frágil com falhas e conflitos.
 
 ## ADR-005 — Monólito modular na nuvem
@@ -62,19 +69,19 @@
 - **Consequências:** (+) um só banco para operar; (+) transações entre estado desejado e outbox; (+) disponível em todos os grandes provedores. (−) a busca vetorial em escala muito grande pode exigir um motor dedicado no futuro.
 - **Alternativas:** banco vetorial separado (mais uma peça no MVP); banco NoSQL (perde integridade relacional, que é central aqui).
 
-## ADR-007 — ESP32 clássico no protótipo
+## ADR-007 — Microcontrolador Bluetooth dual-mode, escolhido por medição
 
-- **Contexto:** o A2DP (fones comuns) exige Bluetooth Clássico, que só o ESP32 clássico tem na família Espressif. Também são necessários Wi-Fi e BLE.
-- **Decisão:** módulo ESP32-WROVER-E (com PSRAM), ESP-IDF no firmware (Arduino/PlatformIO só na prova de conceito).
-- **Consequências:** (+) um único chip resolve áudio, Wi-Fi e BLE; (+) ecossistema grande e barato; (+) módulos pré-certificados. (−) consumo alto para um relógio; (−) rádio compartilhado; (−) chip de geração mais antiga.
-- **Alternativas:** ESP32-S3 (sem Bluetooth Clássico, então não serve); nRF5340 com LE Audio (só fones compatíveis; ótimo candidato para a v2); Linux embarcado (consumo alto demais).
+- **Contexto:** com a ADR-003, o chip precisa de Bluetooth Clássico (A2DP para fones comuns) **e** de BLE rápido (LE 2M PHY, DLE, L2CAP) para receber arquivos, principalmente do iPhone, que só permite BLE. O ESP32 clássico tem os dois, mas seu BLE é 4.2 (sem 2M PHY) e o consumo é alto. ESP32-S3/C3/C6 não têm Bluetooth Clássico.
+- **Decisão:** usar um **SoC Bluetooth dual-mode 5.x com LE 2M PHY**. O favorito no papel é o **Infineon AIROC CYW20721** (SoC de áudio de baixo consumo, com app de referência "Watch" com A2DP Source). A escolha final vem de uma **comparação medida na Fase 0** contra o ESP32 clássico (e opcionalmente o Pico 2 W): vazão com iPhone e Android, A2DP e consumo. Se nenhum atingir as metas, avaliar dois chips (nRF5340 para BLE + transmissor Clássico).
+- **Consequências:** (+) melhor vazão e autonomia (pode viabilizar o formato relógio); (+) decisão baseada em dados. (−) SDKs menos populares que o do ESP32; (−) uma rodada de avaliação antes de começar o firmware definitivo.
+- **Alternativas:** ESP32 clássico direto (mais fácil, mais lento e mais gastador); LE Audio só-BLE (exige fones LE Audio, que ainda não são maioria); SoCs de áudio sob NDA (para a fase de produto).
 
-## ADR-008 — Transcodificação na nuvem para um perfil por dispositivo
+## ADR-008 — Transcodificação na nuvem para um perfil compacto
 
-- **Contexto:** as fontes chegam em formatos, taxas de amostragem e volumes variados; decodificar e reamostrar tudo no ESP32 custa CPU e bateria.
-- **Decisão:** a nuvem converte cada item para o perfil do dispositivo (ex.: MP3 192 kbps, 44,1 kHz, estéreo), calcula a normalização de volume (EBU R128) e envia o ganho no manifesto.
-- **Consequências:** (+) firmware mais simples e eficiente; (+) volume consistente; (+) tamanho previsível para a seleção por armazenamento. (−) custo de processamento e armazenamento na nuvem; (−) podcasts baixados direto da origem ficam fora dessa padronização (o dispositivo precisa aceitar MP3 e AAC).
-- **Alternativas:** tocar o arquivo original (firmware complexo e consumo maior).
+- **Contexto:** as fontes chegam em formatos, taxas de amostragem e volumes variados. Com a ADR-003, **cada MB custa tempo de Bluetooth**, e decodificar formatos variados no microcontrolador custa CPU e bateria.
+- **Decisão:** a nuvem converte cada item para o perfil do dispositivo: **Opus ~96 kbps, 48 kHz, estéreo** (padrão, livre de royalties, ~25% menor que MP3 de 128 kbps), com **MP3 128 kbps** como alternativa de compatibilidade. Ela também calcula a normalização de volume (EBU R128) e envia o ganho no manifesto. O app recomprime podcasts para voz quando possível.
+- **Consequências:** (+) transferências mais curtas; (+) firmware com só dois decodificadores; (+) volume consistente. (−) custo de processamento na nuvem; (−) decodificar Opus precisa caber na CPU do chip escolhido (validar na Fase 0).
+- **Alternativas:** tocar o arquivo original (arquivos maiores e firmware complexo); AAC (exige licenciamento de patentes em produto comercial).
 
 ## ADR-009 — LLM como interface, não como motor de recomendação
 
@@ -86,13 +93,20 @@
 ## ADR-010 — Arquivos próprios não passam pela nuvem no MVP
 
 - **Contexto:** guardar os arquivos do usuário na nuvem traz custo, dúvidas jurídicas (cópia privada) e mais responsabilidade de segurança.
-- **Decisão:** os arquivos vão do celular direto ao dispositivo via Wi-Fi local. A nuvem recebe, no máximo, metadados mínimos, e só com consentimento.
-- **Consequências:** (+) menos custo, risco e responsabilidade; (+) privacidade. (−) a IA não consegue fazer rodízio automático dos arquivos próprios (só sugerir); (−) a transferência exige celular e dispositivo na mesma rede.
+- **Decisão:** os arquivos vão do celular direto ao dispositivo **por Bluetooth**, pela mesma transferência em blocos. A nuvem recebe, no máximo, metadados mínimos, e só com consentimento.
+- **Consequências:** (+) menos custo, risco e responsabilidade; (+) privacidade. (−) a IA não consegue fazer rodízio automático dos arquivos próprios (só sugerir); (−) arquivos grandes demoram a transferir (o app pode converter para Opus antes).
 - **Alternativas:** cofre pessoal na nuvem (avaliar no futuro, com análise jurídica).
 
 ## ADR-011 — Áudio em armazenamento sem custo de saída
 
-- **Contexto:** o tráfego de download de áudio cresce linearmente com os usuários e é o maior custo variável ([08 §8](08-servicos-de-nuvem.md#8-estimativa-de-custos)).
+- **Contexto:** mesmo com o celular como ponte, o áudio sai da nuvem para os celulares, e esse tráfego cresce linearmente com os usuários ([08 §8](08-servicos-de-nuvem.md#8-estimativa-de-custos)).
 - **Decisão:** guardar e servir o áudio a partir de um armazenamento compatível com S3 **sem cobrança de egress** (ex.: Cloudflare R2), atrás de CDN, com URLs assinadas.
-- **Consequências:** (+) custo de tráfego perto de zero; (+) API S3 portátil. (−) mais um fornecedor além da nuvem principal, caso o restante fique em AWS, GCP ou Azure.
+- **Consequências:** (+) custo de tráfego perto de zero em qualquer escala; (+) API S3 portátil. (−) mais um fornecedor além da nuvem principal, caso o restante fique em AWS, GCP ou Azure.
 - **Alternativas:** S3 + CloudFront (1 TB/mês gratuito, depois ~US$ 0,11/GB na América do Sul); CDN com plano de preço fixo (avaliar quando houver volume).
+
+## ADR-012 — Manifestos e relatórios assinados ponta a ponta
+
+- **Contexto:** com a ADR-003, tudo entre a nuvem e o dispositivo passa pelo celular. Um app adulterado ou um celular comprometido poderia injetar conteúdo ou forjar o estado do dispositivo.
+- **Decisão:** a nuvem **assina os manifestos** (ECDSA P-256, chave em KMS), e o dispositivo só aplica o que verificar com a chave pública gravada no firmware. O dispositivo **assina relatórios, inventário e eventos** com a chave de fábrica, incluindo um contador crescente, e a nuvem verifica e rejeita repetições. Formato: CBOR em envelope COSE_Sign1 (RFC 9052). O app transporta os blobs sem alterá-los.
+- **Consequências:** (+) o app deixa de ser um ponto de confiança; (+) auditoria confiável do que o dispositivo realmente fez. (−) gestão de chaves (rotação da chave da nuvem via OTA); (−) custo de verificar assinaturas no microcontrolador (uma vez por sessão, aceitável).
+- **Alternativas:** confiar no app autenticado (mais simples, porém frágil); canal cifrado dispositivo↔nuvem através do app (mais complexo, sem ganho relevante sobre assinaturas).

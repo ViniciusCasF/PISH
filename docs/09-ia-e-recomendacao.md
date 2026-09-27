@@ -8,7 +8,7 @@ O dispositivo tem **espaço limitado** e toca **offline**. Por isso a IA não é
 
 1. **Relevância:** o usuário deve ouvir (e gostar) do que foi baixado.
 2. **Frescor e descoberta:** trazer novidades, sem sair demais do gosto da pessoa.
-3. **Eficiência:** usar bem o espaço, a bateria e a banda (não trocar tudo todo dia).
+3. **Eficiência:** usar bem o espaço, a bateria e, principalmente, o **tempo de transferência por Bluetooth**: tudo chega pelo celular, e cada MB custa segundos (não trocar tudo todo dia).
 
 Além disso, ela gera **playlists por contexto** (treino, foco, relaxar), **explica** as escolhas e, na v2, atende **pedidos em linguagem natural**.
 
@@ -127,12 +127,14 @@ pontuação = 0,40 × similaridade_com_o_modo
 
 **Evolução:** com algumas semanas de telemetria própria, trocar os pesos manuais por um modelo aprendido (ex.: *gradient boosting*) treinado **só com dados de primeira mão**. Rótulo: "tocado por ≥ 50% da duração em até 7 dias após a sincronização".
 
-## 9. Seleção sob restrição de armazenamento
+## 9. Seleção sob restrição de armazenamento e de transferência
 
-É uma variação do **problema da mochila**: maximizar a utilidade esperada com um limite de bytes. Como os itens têm tamanhos parecidos, uma estratégia gulosa por "pontuação por MB" com histerese resolve bem.
+É uma variação do **problema da mochila** com **duas** restrições: o espaço da cota no cartão e o **orçamento de transferência** da próxima noite (quantos MB o Bluetooth consegue levar). Como os itens têm tamanhos parecidos, uma estratégia gulosa por "pontuação por MB" com histerese resolve bem.
 
 ```text
 cota_auto  = armazenamento_total × auto_quota_pct
+orçamento  = min(vazão_mediana_medida × tempo_típico_de_conexão, max_transfer_mb_per_sync)
+             # ex.: 60 KB/s × 60 min ≈ 215 MB ≈ 70 músicas em Opus
 protegidos = fixados + manuais + arquivos próprios + podcasts + lápides   # nunca mexer
 atuais     = itens de origem ai_auto no dispositivo
 
@@ -140,7 +142,8 @@ atuais     = itens de origem ai_auto no dispositivo
    utilidade = pontuação × frescor − penalidade_por_pulos
    (itens que chegaram há mais de 21 dias e nunca tocaram perdem frescor)
 2. Ordenar os candidatos por pontuação ÷ tamanho, aplicando MMR.
-3. Para cada candidato, enquanto a rotação do dia < max_daily_rotation_pct:
+3. Para cada candidato, enquanto a rotação do dia < max_daily_rotation_pct
+   e os bytes escolhidos < orçamento (menos o que já está reservado para itens manuais e podcasts):
      se couber no espaço livre da cota → adicionar
      senão, se for ≥ 15% melhor que o atual de menor utilidade → trocar (histerese)
      senão → parar
@@ -148,14 +151,14 @@ atuais     = itens de origem ai_auto no dispositivo
 5. Propor o resultado ao módulo de Biblioteca, que aplica as regras e gera a nova versão.
 ```
 
-A histerese e o limite de rotação evitam que a biblioteca "mude demais" e economizam bateria e banda.
+A histerese, o limite de rotação e o orçamento evitam que a biblioteca "mude demais" e que a transferência noturna não termine. Os itens escolhidos já chegam ao app **em ordem de prioridade**: se a noite acabar antes, o que ficou para trás é o menos importante.
 
 ## 10. Podcasts e audiolivros
 
 - **Assinaturas:** cada episódio novo vira um item desejado (`origin = 'podcast'`) até `max_episodes` por podcast. Os mais antigos e não ouvidos saem quando o limite estoura.
 - **Concluídos** saem após N dias (RN-09), exceto se fixados.
 - Podcasts **não** usam a cota da IA. Ficam no espaço gerenciado pelo usuário, com limites por assinatura.
-- **Download direto do publicador** (sem re-hospedar), preservando as estatísticas dele.
+- **O celular baixa direto do publicador** (sem re-hospedar), preservando as estatísticas dele. Quando possível, o app **recomprime para voz** (ex.: Opus 32–48 kbps mono) antes de transferir, o que reduz o tempo de Bluetooth em 2 a 4 vezes.
 - **Audiolivros (v2):** capítulos como itens, com posição de retomada; manter no dispositivo os próximos N capítulos.
 - **Recomendar podcasts novos:** v2, a partir de tags e da semelhança de descrições.
 
@@ -220,7 +223,7 @@ Cada item selecionado guarda os motivos estruturados (`recommendation_items.reas
 ## 14. Partida a frio
 
 - **Dia 0:** o quiz (3–5 gêneros, 3–10 artistas, nível de descoberta) cria modos iniciais a partir dos centróides das tags e da similaridade de artistas.
-- **Exploração maior no início**, com a **primeira sincronização menor** (ex.: ~150 itens), para aprender mais rápido e baixar menos coisa errada.
+- **Exploração maior no início**, com a **primeira carga feita em etapas** (ex.: ~70 itens por noite, os de maior chance primeiro), para aprender mais rápido e transferir menos coisa errada.
 - **Importações** aceleram: escutas que casam com o catálogo viram afinidade direta; as demais viram sementes de artista.
 - Em uma a duas semanas de uso, os dados de primeira mão dominam o perfil.
 
@@ -238,7 +241,7 @@ Cada item selecionado guarda os motivos estruturados (`recommendation_items.reas
 | Remoções de itens da IA | % dos itens automáticos removidos pelo usuário | ≤ 5% |
 | Diversidade | Artistas distintos a cada 100 itens automáticos | ≥ 40 |
 | Descoberta útil | % dos itens de exploração curtidos ou concluídos | ≥ 30% |
-| Eficiência | MB baixados por item efetivamente tocado | Tendência de queda |
+| Eficiência | MB transferidos por item efetivamente tocado | Tendência de queda |
 
 **Testes A/B:** divisão por usuário, duração de pelo menos 2 semanas, métrica principal = taxa de acerto da sincronização.
 

@@ -10,9 +10,9 @@
 |---|---|---|---|
 | **Banco da nuvem** | Nuvem | **Fonte da verdade:** contas, catálogo, estado desejado, perfis de gosto, telemetria | PostgreSQL 16 + pgvector |
 | **Índice local do dispositivo** | microSD | O que está no cartão, playlists, mudanças pendentes, estado da sincronização | SQLite |
-| **Cache local do app** | Celular | Cópia para uso offline + **outbox** de ações pendentes | SQLite (Drift) |
+| **Banco local do app** | Celular | Cópia para uso offline, **outbox** de ações pendentes, **cache de mídia** e **fila de transferência** (o app é a ponte) | SQLite (Drift) |
 
-Arquivos de áudio, firmware e exportações **não** ficam no banco: ficam no **armazenamento de objetos** (compatível com S3), e o banco guarda só a chave, o tamanho e o hash.
+Arquivos de áudio, firmware e exportações **não** ficam no banco: ficam no **armazenamento de objetos** (compatível com S3), e o banco guarda só a chave, o tamanho e o hash. Como o dispositivo só tem Bluetooth, **todo dado entre a nuvem e o dispositivo passa pelo app**.
 
 ```mermaid
 flowchart LR
@@ -21,16 +21,17 @@ flowchart LR
     obj[("Armazenamento de objetos<br/>áudio, firmware, exportações")]
   end
   subgraph cel["Celular"]
-    appdb[("SQLite do app<br/>cache + outbox")]
+    appdb[("SQLite do app<br/>fila, outbox, relatórios pendentes")]
+    pcache[("Cache de mídia")]
   end
   subgraph dev["Dispositivo"]
     devdb[("SQLite no microSD<br/>índice local")]
     files[("Arquivos de áudio")]
   end
-  pg <-->|"API REST"| appdb
-  pg <-->|"manifesto e relatórios"| devdb
-  obj -->|"download via CDN"| files
-  appdb <-->|"BLE: comandos e listagens"| devdb
+  pg <-->|"API REST: manifestos e relatórios"| appdb
+  obj -->|"download via CDN"| pcache
+  appdb <-->|"BLE: comandos, manifesto e relatórios"| devdb
+  pcache -->|"BLE: transferência em blocos"| files
 ```
 
 **Por que PostgreSQL + pgvector?** Um único banco resolve dados relacionais (contas, estado desejado), JSON (explicações, regras) e **busca vetorial** (similaridade de áudio para a IA). Isso evita operar um banco vetorial separado no MVP ([ADR-006](13-decisoes-de-arquitetura.md#adr-006--postgresql--pgvector-como-banco-principal)).
@@ -43,7 +44,7 @@ Cada módulo do monólito tem o seu **schema** e é o único que escreve nele. C
 |---|---|---|
 | `identity` | Identidade e privacidade | `users`, `consents`, `push_tokens`, `privacy_requests` |
 | `catalog` | Catálogo e mídia | `media_items`, `artists`, `albums`, `podcasts`, `media_item_artists`, `media_sources`, `media_files`, `audio_features`, `media_embeddings`, `tags`, `media_item_tags`, `content_providers`, `media_profiles` |
-| `device` | Dispositivos | `devices`, `settings`, `credentials`, `firmware_releases`, `firmware_updates` |
+| `device` | Dispositivos | `devices`, `settings`, `firmware_releases`, `firmware_updates` |
 | `library` | Biblioteca e sincronização | `desired_items`, `device_inventory`, `item_changes`, `sync_sessions`, `playlists`, `playlist_items`, `podcast_subscriptions` |
 | `taste` | Gosto e recomendação | `user_preferences`, `linked_accounts`, `import_jobs`, `signals`, `item_feedback`, `artist_rules`, `item_stats`, `profiles`, `profile_clusters`, `recommendation_runs`, `recommendation_items`, `assistant_requests` |
 | `telemetry` | Telemetria | `playback_events`, `device_health` (particionadas por mês) |
@@ -121,11 +122,12 @@ erDiagram
   devices {
     uuid id PK
     text serial_number UK
-    bytea factory_public_key "prova de posse"
+    bytea factory_public_key "verifica claim e relatórios"
     uuid owner_user_id FK
     text media_profile FK
     bigint desired_version
     bigint applied_version
+    bigint last_report_counter "anti-repetição"
     bigint storage_free_bytes
     text status
   }
@@ -135,13 +137,7 @@ erDiagram
     time sync_window_start
     smallint auto_quota_pct "cota da IA"
     smallint max_daily_rotation_pct
-  }
-  credentials {
-    uuid id PK
-    uuid device_id FK
-    text kind
-    bytea secret_hash "nunca em claro"
-    timestamptz revoked_at
+    integer max_transfer_mb_per_sync "orçamento por noite"
   }
   firmware_releases {
     uuid id PK
@@ -161,7 +157,6 @@ erDiagram
   users ||--o{ push_tokens : ""
   users ||--o{ devices : "possui"
   devices ||--|| settings : ""
-  devices ||--o{ credentials : ""
   devices ||--o{ firmware_updates : ""
   firmware_releases ||--o{ firmware_updates : ""
 ```
@@ -220,7 +215,7 @@ erDiagram
     text attribution_text
   }
   media_profiles {
-    text code PK "ex.: mp3-192-44k"
+    text code PK "ex.: opus-96-48k"
     text codec
     smallint bitrate_kbps
     integer sample_rate_hz
@@ -321,8 +316,11 @@ erDiagram
     uuid device_id FK
     bigint from_version
     bigint to_version
+    text relay_platform "android ou ios"
+    text transport "ble_l2cap, ble_gatt, bt_spp"
     text status
-    bigint bytes_downloaded
+    bigint bytes_transferred
+    integer avg_throughput_bps "alimenta o orçamento"
   }
   playlists {
     uuid id PK
@@ -551,7 +549,7 @@ LIMIT 200;
 
 ## 6. Banco local do dispositivo (SQLite)
 
-Fica em `/pish/db/library.db` no microSD. É **reconstruível** a partir de `manifest/current.json` + varredura dos arquivos.
+Fica em `/pish/db/library.db` no microSD. É **reconstruível** a partir de `manifest/current.cbor` + varredura dos arquivos.
 
 ```sql
 -- Itens presentes no cartão
@@ -600,18 +598,18 @@ CREATE TABLE pending_changes (
   occurred_at  INTEGER NOT NULL
 );
 
--- Downloads em andamento (retomada via HTTP Range)
-CREATE TABLE downloads (
-  item_id        TEXT PRIMARY KEY,
-  url            TEXT NOT NULL,
-  expected_size  INTEGER,
-  sha256         BLOB,
-  bytes_done     INTEGER NOT NULL DEFAULT 0,
-  attempts       INTEGER NOT NULL DEFAULT 0,
-  last_error     TEXT
+-- Transferências recebidas do celular em andamento (retomada pelo último bloco confirmado)
+CREATE TABLE transfers (
+  item_id         TEXT PRIMARY KEY,
+  kind            TEXT NOT NULL,     -- media | local | firmware
+  expected_size   INTEGER NOT NULL,
+  sha256          BLOB NOT NULL,
+  bytes_received  INTEGER NOT NULL DEFAULT 0,
+  attempts        INTEGER NOT NULL DEFAULT 0,
+  last_error      TEXT
 );
 
--- Chave/valor: applied_version, last_sync_at, inventory_digest, device_seq
+-- Chave/valor: applied_version, last_sync_at, inventory_digest, device_seq, report_counter
 CREATE TABLE sync_state (
   key    TEXT PRIMARY KEY,
   value  TEXT NOT NULL
@@ -621,11 +619,12 @@ CREATE TABLE sync_state (
 **Decisões:**
 
 - **Eventos de reprodução não vão para o SQLite:** são gravados em arquivos *append-only* (`/pish/events/`), o que é mais barato e mais resistente a queda de energia, e apagados após o envio.
-- **Configurações e credenciais ficam na NVS criptografada da flash**, não no cartão. Os pareamentos Bluetooth ficam na pilha do Bluedroid.
-- `PRAGMA journal_mode=TRUNCATE` e `PRAGMA synchronous=FULL`: o modo WAL normalmente não é suportado no sistema de arquivos do ESP-IDF.
+- **Configurações e chaves ficam no armazenamento seguro da flash do chip** (ex.: NVS criptografada no ESP32), não no cartão. Os pareamentos Bluetooth ficam na pilha Bluetooth.
+- `PRAGMA journal_mode=TRUNCATE` e `PRAGMA synchronous=FULL`: o modo WAL normalmente não é suportado nos sistemas de arquivos de microcontroladores.
+- O manifesto só é aplicado depois de a assinatura da nuvem ser conferida; o relatório gerado ao fim leva o contador `report_counter`, que só cresce.
 - Migrações via `PRAGMA user_version`, com scripts embutidos no firmware.
 
-## 7. Cache local do app (SQLite)
+## 7. Banco local do app (SQLite)
 
 ```sql
 CREATE TABLE cached_devices (
@@ -662,12 +661,36 @@ CREATE TABLE outbox (
   last_error      TEXT
 );
 
-CREATE TABLE local_transfer_queue (
-  file_uri    TEXT PRIMARY KEY,
+-- Arquivos pré-baixados no celular, aguardando transferência (o app é a ponte)
+CREATE TABLE media_cache (
+  media_item_id  TEXT PRIMARY KEY,   -- ou 'local:<sha256>' / 'fw:<versão>'
+  file_path      TEXT NOT NULL,
+  source         TEXT NOT NULL,      -- cdn | publisher | local | firmware
+  size_bytes     INTEGER NOT NULL,
+  sha256         TEXT,
+  status         TEXT NOT NULL,      -- downloading | ready | transferred
+  fetched_at     INTEGER
+);
+
+-- Fila de transferência para cada dispositivo
+CREATE TABLE transfer_queue (
+  device_id      TEXT NOT NULL,
+  media_item_id  TEXT NOT NULL REFERENCES media_cache (media_item_id),
+  priority       REAL NOT NULL DEFAULT 0,
+  bytes_sent     INTEGER NOT NULL DEFAULT 0,  -- último bloco confirmado pelo dispositivo
+  status         TEXT NOT NULL,      -- queued | sending | done | failed
+  attempts       INTEGER NOT NULL DEFAULT 0,
+  last_error     TEXT,
+  PRIMARY KEY (device_id, media_item_id)
+);
+
+-- Relatórios e eventos assinados pelo dispositivo, repassados à nuvem sem alteração
+CREATE TABLE pending_uploads (
+  id          TEXT PRIMARY KEY,
   device_id   TEXT NOT NULL,
-  sha256      TEXT NOT NULL,
-  size_bytes  INTEGER NOT NULL,
-  status      TEXT NOT NULL          -- queued | sending | done | failed
+  kind        TEXT NOT NULL,         -- report | events
+  payload     BLOB NOT NULL,         -- blob assinado (CBOR)
+  created_at  INTEGER NOT NULL
 );
 ```
 
@@ -687,6 +710,8 @@ Prazos sugeridos, **a validar juridicamente** ([11](11-seguranca-privacidade-leg
 | Tokens de terceiros | `taste.linked_accounts` | Até desconectar |
 | Arquivos de exportação LGPD | Armazenamento de objetos | 7 dias |
 | Log de auditoria | `ops.audit_log` | 5 anos, pseudonimizado |
+| Cache de mídia no celular | App (`media_cache`) | Até a transferência ser confirmada (limite de tamanho configurável) |
+| Relatórios e eventos pendentes no celular | App (`pending_uploads`) | Até a nuvem confirmar o recebimento |
 
 Um **job diário** cria as partições do mês seguinte, descarta as vencidas e apaga os registros expirados (`expires_at`).
 

@@ -10,9 +10,9 @@
 |---|---|---|---|
 | 1 | Baixar as músicas das playlists do Spotify | O Spotify não fornece áudio para terceiros, e os termos proíbem capturar o conteúdo | **Separar "sinal de gosto" de "fonte de áudio".** O áudio vem de provedores que permitem uso offline |
 | 2 | IA lê as playlists do Spotify via API | API restrita (5 usuários no modo dev) e termos proíbem alimentar IA com dados da plataforma | Gosto aprendido com **o uso no próprio dispositivo** + importações que não dependem da API (arquivo de dados, Last.fm, ListenBrainz, quiz) |
-| 3 | Transferir músicas por Bluetooth | BLE é lento demais para arquivos de áudio | **Wi-Fi para dados** (download direto da nuvem), **BLE só para controle** |
-| 4 | "Parecido com smartwatch" | Chips populares (ESP32-S3/C3) **não têm Bluetooth Clássico**, e o A2DP depende dele | Protótipo com **ESP32 clássico (WROVER)**; LE Audio como evolução |
-| 5 | Baixar automaticamente | Rádio único 2,4 GHz e bateria pequena | **Sincronizar enquanto carrega**, pausar downloads durante a reprodução |
+| 3 | Transferir músicas por Bluetooth (**decisão da equipe, inegociável**) | O BLE é mais lento que Wi-Fi, e o iPhone só permite BLE para apps comuns | **Manter tudo por Bluetooth e tornar isso viável:** o celular vira a ponte com a nuvem, os arquivos ficam menores (Opus), o canal é otimizado (LE 2M PHY + L2CAP) e a transferência acontece à noite |
+| 4 | "Parecido com smartwatch" | O chip precisa de Bluetooth Clássico (fones) **e** de BLE rápido (celular). ESP32-S3/C3 não têm Clássico; o ESP32 clássico não tem LE 2M PHY | **Chip Bluetooth dual-mode 5.x** (candidato: Infineon CYW20721), escolhido por **medição** contra o ESP32 clássico |
+| 5 | Baixar automaticamente | Transferência limitada pela vazão do Bluetooth e pelo tempo que celular e dispositivo passam juntos | O celular **pré-baixa** o conteúdo e o transfere quando os dois estão perto, com o dispositivo **carregando e sem tocar** |
 | 6 | App baixa e remove músicas | Conflitos: a IA pode baixar de novo o que o usuário apagou | **Sincronização declarativa** (estado desejado × real) com regras de prioridade, itens fixados e "lápides" |
 | 7 | (não previsto) | Dados de escuta são dados pessoais; produto de rádio precisa de homologação | **LGPD e Anatel** tratadas desde o início |
 
@@ -23,6 +23,7 @@
 - **microSD:** armazenamento barato, grande e substituível.
 - **App como painel de controle:** o dispositivo fica simples, e a complexidade vai para o celular e a nuvem.
 - **Escopo claro para um MVP:** tocar, sincronizar, controlar.
+- **Tudo por Bluetooth:** sem Wi-Fi no dispositivo, não há rede para configurar, o hardware fica mais simples e barato, a superfície de ataque é menor e o consumo cai.
 
 ## 3. Problemas encontrados e melhorias
 
@@ -82,9 +83,9 @@ O Spotify pode, no máximo, contribuir com o sinal de gosto. A parceria oficial 
 
 | Provedor | Conteúdo | Uso offline | Custo | Observações |
 |---|---|---|---|---|
-| **Arquivos do próprio usuário** | Músicas compradas sem DRM (ex.: Bandcamp), CDs próprios | Sim (uso pessoal) | 0 | Faixas com DRM (Apple Music etc.) não podem ser exportadas. No MVP, vão direto do celular para o dispositivo, sem passar pela nuvem |
+| **Arquivos do próprio usuário** | Músicas compradas sem DRM (ex.: Bandcamp), CDs próprios | Sim (uso pessoal) | 0 | Faixas com DRM (Apple Music etc.) não podem ser exportadas. No MVP, vão direto do celular para o dispositivo via Bluetooth, sem passar pela nuvem |
 | **Jamendo** | Música Creative Commons | Sim, conforme a licença de cada faixa | API grátis para uso **não comercial** (até 35 mil requisições/mês). Uso comercial exige licença paga | Cada faixa tem sua licença CC (algumas NC). Atribuição obrigatória, exibida no app |
-| **Podcasts** (RSS + Podcast Index) | Episódios | Sim, é o uso previsto do RSS | API grátis (chave) | Baixar direto da URL do publicador para preservar as estatísticas de download dele |
+| **Podcasts** (RSS + Podcast Index) | Episódios | Sim, é o uso previsto do RSS | API grátis (chave) | O celular baixa direto da URL do publicador (preservando as estatísticas dele) e repassa ao dispositivo |
 | **LibriVox / Internet Archive** | Audiolivros em domínio público | Sim | 0 | Domínio público **nos EUA**: é preciso conferir, obra por obra, se também está em domínio público no Brasil (vida do autor + 70 anos). Qualidade de gravação variável |
 | **Catálogo licenciado** (futuro) | Música de gravadoras via plataforma B2B (ex.: Tuned Global) | Sim, com DRM e contrato | Taxa por usuário + mínimos garantidos | Exige empresa constituída e negociação |
 
@@ -110,50 +111,80 @@ flowchart LR
   g1 & g2 & g3 & g4 --> ia["IA de recomendação"]
   cat --> ia
   ia --> man["Manifesto do dispositivo"]
-  man --> dev["Dispositivo PISH"]
-  p1 -.->|"Wi-Fi local, sem nuvem"| dev
+  man --> app["App no celular<br/>ponte com a nuvem"]
+  p1 -.->|"direto do celular, sem nuvem"| app
+  app -->|"Bluetooth"| dev["Dispositivo PISH"]
 ```
 
-### 3.5 BLE é lento demais para transferir músicas
+### 3.5 Transferência só por Bluetooth: como tornar viável
 
-**Problema.** Na prática, uma conexão BLE entre celular e microcontrolador rende da **ordem de dezenas de kB/s**. O valor depende do celular, do MTU, do PHY 2M e do intervalo de conexão. O Wi-Fi do ESP32 alcança da **ordem de centenas de kB/s a alguns MB/s**, limitado por TLS e pela velocidade do cartão.
+**Decisão da equipe (inegociável):** todo o áudio chega ao dispositivo **por Bluetooth**, vindo do celular. O dispositivo **não tem Wi-Fi** ([ADR-003](13-decisoes-de-arquitetura.md#adr-003--tudo-por-bluetooth-o-celular-é-a-ponte)).
 
-| Transferência (estimativa) | BLE a ~50 kB/s | Wi-Fi a ~1 MB/s |
-|---|---|---|
-| 1 música (~5 MB) | ~1 min 40 s | ~5 s |
-| 200 músicas (~1 GB) | ~5 h 30 min | ~17 min |
+**O desafio.** A vazão do Bluetooth depende do celular, do chip e do canal usado:
 
-**Proposta.**
+- **iPhone:** apps comuns só podem usar **BLE**. O Bluetooth Clássico serial (SPP) exige o programa MFi da Apple. Testes publicados chegam a ~300–400 kbps com PHY de 1M e a ~400–700 kbps com **LE 2M PHY**, ou seja, **~40–85 KB/s**.
+- **Android:** BLE com 2M PHY pode passar de 1 Mbps em aparelhos bons (varia muito de modelo para modelo). O Android também permite **Bluetooth Clássico (SPP)**, que no ESP32 chega a ~1,4–1,6 Mbps.
+- **Chip:** sem LE 2M PHY (caso do ESP32 clássico, que tem BLE 4.2), o teto do BLE cai pela metade.
 
-- **Wi-Fi para dados:** o dispositivo baixa direto da nuvem (CDN) com URLs assinadas e temporárias.
-- **BLE para controle:** comandos, status, listagem da biblioteca, configuração de Wi-Fi.
-- **Wi-Fi local para arquivos do celular:** app e dispositivo na mesma rede, com upload HTTP autorizado por um token de sessão entregue via BLE.
-- Medir as taxas reais no protótipo (Fase 0 do [roadmap](12-roadmap-e-riscos.md)).
+Estimativa com o perfil padrão proposto (Opus ~96 kbps, **~2,9 MB por música de 4 min**):
 
-### 3.6 Escolha do chip: A2DP exige Bluetooth Clássico
+| Caminho | Vazão útil (estimativa) | 1 música | 50 músicas (~145 MB) | 1 GB |
+|---|---|---|---|---|
+| iPhone, BLE 1M PHY | ~37 KB/s | ~1 min 20 s | ~65 min | ~7,5 h |
+| iPhone, BLE 2M PHY + L2CAP | ~60 KB/s | ~48 s | ~40 min | ~4,6 h |
+| Android, BLE 2M PHY | ~125 KB/s | ~23 s | ~19 min | ~2,2 h |
+| Android, Bluetooth Clássico (SPP) | ~175 KB/s | ~17 s | ~14 min | ~1,6 h |
 
-**Problema.** Todo fone Bluetooth comum recebe áudio pelo perfil **A2DP**, que é **Bluetooth Clássico (BR/EDR)**. Na família Espressif, **só o ESP32 "clássico"** tem BR/EDR. **ESP32-S3, C3, C6 e H2 são apenas BLE** e não conseguem transmitir para fones comuns. Esse é um erro comum, porque o S3 é o chip mais popular em placas com tela redonda.
+**Proposta para tornar o Bluetooth viável:**
 
-**Proposta.**
+1. **O celular é a ponte:** o app baixa o conteúdo da nuvem (ou pega do próprio celular) **com antecedência**, guarda num cache e transfere quando o dispositivo está perto. O dispositivo nunca acessa a internet.
+2. **Chip certo:** Bluetooth dual-mode 5.x com LE 2M PHY, com Clássico para o fone e BLE rápido para o celular (§3.6).
+3. **Canal otimizado:** L2CAP CoC (iOS 11+, Android 10+) em vez de GATT quando possível, MTU grande, pacotes de 251 bytes (DLE), 2M PHY e intervalo de conexão curto durante a transferência. No Android, Bluetooth Clássico (SPP) como via rápida opcional.
+4. **Arquivos menores:** perfil padrão **Opus ~96 kbps**, ~25% menor que MP3 de 128 kbps e livre de royalties. Podcasts recomprimidos para voz quando possível. O A2DP recodifica tudo em SBC, então bitrates maiores quase não trazem ganho audível.
+5. **Transferir na hora certa:** à noite, com o dispositivo **carregando e sem tocar**, e o celular carregando ao lado. Durante a reprodução, pausar ou reduzir a transferência, porque áudio (Clássico) e dados (BLE) dividem o mesmo rádio.
+6. **Orçamento de transferência:** a IA escolhe o que entra respeitando quantos MB cabem na janela noturna. Ex.: 60 KB/s × 1 h ≈ 215 MB ≈ 70 músicas ([09 §9](09-ia-e-recomendacao.md#9-seleção-sob-restrição-de-armazenamento-e-de-transferência)).
+7. **Primeira carga em etapas:** a biblioteca inicial é preenchida ao longo das primeiras noites, começando pelo que tem mais chance de ser ouvido. O app mostra o progresso.
+8. **Retomada e integridade:** transferência em blocos confirmados, retomada do ponto em que parou e SHA-256 por arquivo.
 
-- **Protótipo:** ESP32-WROVER-E (ESP32 clássico, Wi-Fi + BT Clássico + BLE, com PSRAM). Existem projetos abertos de player A2DP lendo MP3 do microSD com ESP32 que servem de referência (ex.: [ESP32MP3](https://github.com/GiacoBot/ESP32MP3), com a biblioteca ESP32-A2DP).
-- **Evolução:** avaliar **LE Audio** (codec LC3, ex.: nRF5340), mais eficiente mas ainda não suportado por todos os fones, ou SoCs de áudio Bluetooth dedicados, na fase de produto.
-- Detalhes em [05 — Dispositivo](05-dispositivo.md).
+> Medir as taxas reais na Fase 0 ([roadmap](12-roadmap-e-riscos.md)), com iPhone e Android, em cada chip candidato.
 
-### 3.7 Bateria e coexistência Wi-Fi + Bluetooth
+### 3.6 O chip precisa de dois Bluetooth: Clássico (fone) e BLE rápido (celular)
 
 **Problema.**
 
-- Transmitindo Bluetooth, o ESP32 consome algo como **~130 mA (TX a 0 dBm) e ~95–100 mA (RX)**. Em streaming A2DP contínuo, a estimativa é de **80–130 mA** em média. Com baterias de relógio (300–500 mAh), isso dá **~3–5 h** de reprodução. *É uma estimativa: precisa ser medida.*
-- O ESP32 tem **um único rádio 2,4 GHz** compartilhado entre Wi-Fi e Bluetooth (coexistência por divisão de tempo). Baixar arquivos enquanto toca pode causar **falhas no áudio**.
+- Todo fone Bluetooth comum recebe áudio pelo perfil **A2DP**, que é **Bluetooth Clássico (BR/EDR)**. **ESP32-S3, C3, C6 e H2 são apenas BLE** e não transmitem para fones comuns. É um erro comum, porque o S3 é o chip mais popular em placas com tela redonda.
+- O **ESP32 clássico** tem Clássico + BLE, mas seu BLE é 4.2, **sem LE 2M PHY**: as transferências ficam mais lentas, principalmente no iPhone. O consumo também é alto.
+- O ideal é um chip **Bluetooth dual-mode 5.x**: Clássico para o fone e BLE com 2M PHY para o celular.
+
+**Proposta** (detalhes em [05 §3](05-dispositivo.md#3-plataforma-escolha-do-microcontrolador)):
+
+| Candidato | Bluetooth | Prós | Contras |
+|---|---|---|---|
+| **Infineon AIROC CYW20721** (favorito no papel) | Dual-mode 5.x, com LE 2M PHY | Feito para áudio e baixo consumo; SDK público; app de referência "Watch" com A2DP Source, AVRCP e BLE | Comunidade menor; 448 KB de RAM e Cortex-M4 de 96 MHz (validar decodificação e microSD via SPI) |
+| **ESP32 clássico (WROVER)** (base de comparação) | Dual-mode 4.2, sem LE 2M PHY | O mais fácil e barato, com comunidade enorme; SPP rápido no Android | BLE mais lento (sobretudo no iPhone); consumo alto; o Wi-Fi do chip fica desligado |
+| **Raspberry Pi Pico 2 W** | Dual-mode 5.2 (CYW43439) | Documentação excelente; licença comercial do BTstack incluída | Há relato de limitação de DLE no CYW43439, que reduz a vazão BLE; medir |
+| SoC de áudio dedicado (Qualcomm, Airoha, BES, Realtek) | Dual-mode 5.x | Menor consumo; é o que os fones TWS usam | NDA e volume mínimo; só na fase de produto |
+
+- **Decisão por medição (Fase 0):** comprar placas de avaliação de 2 ou 3 candidatos e medir a vazão com iPhone e Android, a estabilidade do A2DP e o consumo. Fica o que atingir as metas (ex.: ≥ 60 KB/s no iPhone, ≥ 100 KB/s no Android, ≥ 5 h de reprodução).
+- **Futuro:** quando a maioria dos fones tiver **LE Audio** (codec LC3), um chip só-BLE (ex.: nRF5340) poderá cuidar do áudio e dos dados.
+
+### 3.7 Bateria e divisão do rádio Bluetooth
+
+**Problema.**
+
+- Com o ESP32 clássico, o streaming A2DP custa algo como **80–130 mA**, o que dá **~3–5 h** com bateria de relógio (300–500 mAh).
+- SoCs de áudio dedicados costumam consumir **bem menos**. Isso pode tornar o formato relógio viável, mas precisa ser medido.
+- Áudio (Clássico) e transferência (BLE) **dividem o mesmo rádio**. Transferir enquanto toca reduz a vazão e pode causar falhas no áudio.
+
+*Os números de consumo são estimativas e precisam ser medidos.*
 
 **Proposta.**
 
-1. **Sincronizar principalmente enquanto carrega**, como os relógios com música já fazem.
-2. **Pausar ou limitar downloads** durante a reprodução.
-3. **Medir o consumo real na Fase 0**, antes de fechar o formato do produto.
-4. Considerar um **formato "clip/pingente"** no MVP, com bateria maior e sem pulseira, deixando o relógio como v2.
-5. Tela desligada na maior parte do tempo, regulador buck-boost eficiente e carregador com *power-path* (permite sincronizar durante a carga).
+1. **Transferir principalmente com o dispositivo carregando e sem tocar.**
+2. Durante a reprodução, pausar a transferência ou mandar só itens pequenos e urgentes.
+3. **Medir consumo e vazão na Fase 0**, antes de fechar o chip e o formato.
+4. Se a autonomia medida for baixa, adotar o **formato "clip/pingente"** no MVP (bateria maior) e deixar o relógio para a v2.
+5. Tela apagada quase sempre, regulador buck-boost eficiente e carregador com *power-path* (permite transferir durante a carga).
 
 ### 3.8 Armazenamento precisa de gestão, não só de espaço
 
@@ -161,15 +192,18 @@ flowchart LR
 
 - **Cotas:** o usuário define quanto do cartão a IA pode usar (ex.: 70%). O restante fica para downloads manuais e arquivos próprios.
 - **Fixar:** itens fixados nunca são removidos automaticamente.
-- **Rotação com limite:** a IA troca no máximo X% da cota por dia, o que economiza bateria e banda e evita que a biblioteca "mude demais".
-- **Perfil de arquivo único:** a nuvem transcodifica tudo para **um formato do dispositivo** (ex.: MP3 ou AAC-LC, 44,1 kHz, estéreo, ~160–192 kbps) e normaliza o volume. O A2DP recodifica em SBC de qualquer forma, então bitrates maiores quase não trazem ganho audível.
-- **Integridade:** SHA-256 por arquivo, download para arquivo temporário e renomeação atômica, retomada via HTTP Range, nomes de arquivo por ID (evita problemas de caracteres e de nomes longos em FAT32/exFAT).
+- **Rotação com limite:** a IA troca no máximo X% da cota por dia, respeitando o orçamento de transferência. Isso economiza bateria e tempo e evita que a biblioteca "mude demais".
+- **Perfil de arquivo único:** a nuvem converte tudo para **um formato do dispositivo** (padrão: Opus ~96 kbps; alternativa: MP3 128 kbps) e normaliza o volume. Como cada MB custa tempo de transferência, arquivos menores são melhores.
+- **Integridade:** transferência para arquivo temporário e renomeação atômica, retomada a partir do último bloco confirmado, SHA-256 por arquivo e nomes de arquivo por ID (evita problemas de caracteres e de nomes longos em FAT32/exFAT).
 
-| Bitrate (música de 4 min) | Tamanho | Músicas em 32 GB (~29 GB úteis) |
-|---|---|---|
-| 128 kbps | ~3,8 MB | ~7.500 |
-| 192 kbps | ~5,8 MB | ~5.000 |
-| 320 kbps | ~9,6 MB | ~3.000 |
+| Formato (música de 4 min) | Tamanho | Músicas em 32 GB (~29 GB úteis) | Transferência a 60 KB/s |
+|---|---|---|---|
+| Opus 96 kbps | ~2,9 MB | ~10.000 | ~48 s |
+| MP3 128 kbps | ~3,8 MB | ~7.500 | ~1 min 4 s |
+| MP3 192 kbps | ~5,8 MB | ~5.000 | ~1 min 36 s |
+| MP3 320 kbps | ~9,6 MB | ~3.000 | ~2 min 40 s |
+
+> Com transferência só por Bluetooth, **o limite prático é o tempo de transferência, não o cartão**. Um microSD de 8–16 GB já sobra.
 
 ### 3.9 Conflitos entre app, IA e dispositivo
 
@@ -198,31 +232,32 @@ Detalhes em [04 §6](04-arquitetura.md#6-modelo-de-sincronização).
 
 **Problema.** Histórico de escuta é **dado pessoal** e pode revelar **dados sensíveis**: convicção religiosa (música religiosa), saúde (se houver sensor cardíaco no modo treino), além de envolver **crianças** (persona Carla).
 
-**Proposta.** Consentimento granular por finalidade, minimização (ex.: credenciais de Wi-Fi ficam só no dispositivo), retenção definida, exportação e exclusão self-service, criptografia, preferência por região de nuvem no Brasil e um Relatório de Impacto (RIPD). Ver [11](11-seguranca-privacidade-legal.md).
+**Proposta.** Consentimento granular por finalidade, minimização (ex.: arquivos próprios não vão para a nuvem; o dispositivo não tem Wi-Fi nem acesso direto à internet), retenção definida, exportação e exclusão self-service, criptografia, preferência por região de nuvem no Brasil e um Relatório de Impacto (RIPD). Ver [11](11-seguranca-privacidade-legal.md).
 
 ### 3.12 Homologação e segurança do hardware
 
 **Proposta.**
 
-- Produtos com Wi-Fi/Bluetooth precisam de **homologação da Anatel** para serem comercializados no Brasil (Resolução nº 715/2019). Usar um **módulo de rádio já homologado** permite reaproveitar a homologação do módulo, desde que se respeitem os requisitos de antena e integração.
+- Produtos com Bluetooth precisam de **homologação da Anatel** para serem comercializados no Brasil (Resolução nº 715/2019). Usar um **módulo de rádio já homologado** permite reaproveitar a homologação do módulo, desde que se respeitem os requisitos de antena e integração.
 - Baterias de lítio: circuito de proteção, controle de temperatura na carga e atenção às normas de segurança (ex.: IEC 62133) e de transporte (UN 38.3).
 
 ### 3.13 O custo de nuvem é dominado pelo tráfego de áudio
 
-**Problema.** Cada usuário ativo baixa algo como 1,5 GB/mês de áudio. Na CDN da AWS, o primeiro 1 TB/mês é gratuito, e o excedente na América do Sul custa ~US$ 0,11/GB:
+**Problema.** Mesmo com o celular como ponte, o áudio sai da nuvem: cada usuário ativo baixa algo como 1 GB/mês em Opus. Na CDN da AWS, o primeiro 1 TB/mês é gratuito, e o excedente na América do Sul custa ~US$ 0,11/GB:
 
 | Usuários ativos | Tráfego/mês | Custo só de tráfego (CloudFront, América do Sul) |
 |---|---|---|
-| 1.000 | 1,5 TB | ~US$ 55 |
-| 10.000 | 15 TB | **~US$ 1.500** |
+| 1.000 | 1 TB | ~US$ 0 (dentro da cota gratuita) |
+| 10.000 | 10 TB | **~US$ 1.000** |
 
 O tráfego cresce linearmente com os usuários e vira o maior custo variável da nuvem.
 
 **Proposta.**
 
 - Usar armazenamento de objetos **sem cobrança de saída** (ex.: Cloudflare R2: ~US$ 0,015/GB-mês de armazenamento e egress gratuito) atrás de uma CDN.
-- Evitar re-downloads (hash, retomada) e limitar a rotação diária.
-- Podcasts são baixados direto do publicador e não passam pela nuvem.
+- Evitar re-downloads (hash, retomada, cache no celular) e limitar a rotação diária.
+- Podcasts são baixados pelo celular direto do publicador e não passam pela nuvem.
+- Por padrão, o app só baixa quando o celular está no Wi-Fi (configurável), para não consumir o plano de dados do usuário.
 
 Estimativas completas em [08 §8](08-servicos-de-nuvem.md#8-estimativa-de-custos).
 
@@ -234,7 +269,7 @@ Estimativas completas em [08 §8](08-servicos-de-nuvem.md#8-estimativa-de-custos
 
 ### 3.15 O dispositivo deve funcionar 100% offline
 
-**Proposta.** A IA roda na nuvem, e o dispositivo **executa** o manifesto. Tudo o que é necessário para tocar fica no cartão: índice local, playlists e pontuações para um "aleatório inteligente". Os eventos de uso são gravados localmente e enviados na próxima sincronização. A nuvem pode ficar fora do ar por dias sem afetar a reprodução.
+**Proposta.** A IA roda na nuvem, e o dispositivo **executa** o manifesto que o celular entrega. Tudo o que é necessário para tocar fica no cartão: índice local, playlists e pontuações para um "aleatório inteligente". Os eventos de uso são gravados localmente e enviados na próxima sincronização. A nuvem pode ficar fora do ar por dias sem afetar a reprodução.
 
 ## 4. Três caminhos estratégicos para o conteúdo
 
@@ -272,8 +307,9 @@ quadrantChart
   quadrant-3 Se sobrar tempo
   quadrant-4 Deixar para depois
   Fontes plugáveis: [0.35, 0.93]
-  ESP32 clássico: [0.15, 0.80]
-  Wi-Fi para dados: [0.30, 0.85]
+  Chip dual-mode BT 5: [0.45, 0.80]
+  Canal BLE otimizado: [0.30, 0.86]
+  Arquivos Opus: [0.20, 0.64]
   Sync declarativa: [0.50, 0.90]
   Sync na carga: [0.20, 0.72]
   IA com uso real: [0.62, 0.84]
@@ -299,5 +335,8 @@ Consultadas em set/2026. Reconfira antes de decidir, porque termos e preços mud
 - Referência de protótipo: [ESP32MP3](https://github.com/GiacoBot/ESP32MP3)
 - Conteúdo: [Termos da API Jamendo](https://devportal.jamendo.com/api_terms_of_use) · [Podcast Index API](https://api.podcastindex.org/developer_docs) · [ListenBrainz](https://listenbrainz.org/add-data/) · [Termos da API Last.fm](https://www.last.fm/api/tos) · [Tuned Global](https://www.tunedglobal.com/streaming-services/white-label-music)
 - Precedente de mercado: [Mighty Vibe (Gear Patrol)](https://www.gearpatrol.com/tech/a537347/mighty-vibe-review/)
+- Vazão Bluetooth: [ESP-FAQ — BLE](https://docs.espressif.com/projects/esp-faq/en/latest/software-framework/bt/ble.html) · [BLE com iPhone (JimmyIoT)](https://jimmywongiot.com/2021/05/28/video-clips-of-ble-high-throughput-demo-on-nrf52-series/) · [nRF52 e iOS com L2CAP (Nordic DevZone)](https://devzone.nordicsemi.com/f/nordic-q-a/40597/maximizing-nrf52-ios-ble-throughput-in-both-directions) · [SPP no iOS exige MFi (Apple Developer Forums)](https://developer.apple.com/forums/thread/734537)
+- Chips dual-mode: [CYW20721 (SDK)](https://github.com/Infineon/20721B2) · [App de referência "Watch" (Infineon)](https://github.com/Infineon/mtb-example-btsdk-audio-watch) · [LE 2M PHY no CYW20719/CYW20721 (comunidade Infineon)](https://community.infineon.com/t5/Studio-Bluetooth/LE-2M-PHY-of-perpherial-device-CYW20719/td-p/184414) · [Bluetooth no Pico W e licença do BTstack](https://www.raspberrypi.com/news/new-functionality-bluetooth-for-pico-w/) · [Limitação de DLE no CYW43439 (pico-sdk #1465)](https://github.com/raspberrypi/pico-sdk/issues/1465)
+- Transferência em segundo plano: [Android — BLE em segundo plano](https://developer.android.com/develop/connectivity/bluetooth/ble/background) · [Apple — Core Bluetooth em segundo plano](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html)
 - Anatel: [Reaproveitamento de homologação de módulos](https://yescert.com.br/blog/anatel/modulos-iot-2026-wifi-bluetooth-zigbee-lora-reaproveitamento/)
 - Custos: [Cloudflare R2 — preços](https://developers.cloudflare.com/r2/pricing/) · [Amazon CloudFront — preços](https://aws.amazon.com/cloudfront/pricing/) · [AWS: 1 TB/mês gratuito no CloudFront](https://aws.amazon.com/blogs/aws/aws-free-tier-data-transfer-expansion-100-gb-from-regions-and-1-tb-from-amazon-cloudfront-per-month)

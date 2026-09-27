@@ -2,16 +2,17 @@
 
 > **Status:** proposta para discussão · **Última revisão:** set/2026
 >
-> Contratos entre app, dispositivo e nuvem. Os exemplos usam o domínio reservado `pish.example` e IDs encurtados com "…".
+> Contratos entre app, dispositivo e nuvem. **O dispositivo só fala Bluetooth**: tudo entre ele e a nuvem passa pelo app, em mensagens assinadas ponta a ponta. Os exemplos usam o domínio reservado `pish.example` e IDs encurtados com "…".
 
 ## 1. Convenções da API REST
 
 | Tema | Convenção |
 |---|---|
 | Base | `https://api.pish.example/v1` |
+| Quem chama | **Somente o app.** O que é do dispositivo (relatórios, inventário, eventos) vai dentro do JSON como *blob* assinado pelo dispositivo |
 | Formato | JSON UTF-8, campos em `snake_case`, datas ISO 8601 em UTC |
-| Autenticação do app | `Authorization: Bearer <JWT do provedor de identidade>` |
-| Autenticação do dispositivo | `Authorization: Bearer <token do dispositivo>` (curto, ~1 h), obtido em `/v1/device/auth/token` |
+| Autenticação | `Authorization: Bearer <JWT do provedor de identidade>` |
+| Blobs do dispositivo e da nuvem | CBOR em envelope **COSE_Sign1** (RFC 9052) com ECDSA P-256 (ES256), codificado em base64 dentro do JSON |
 | Idempotência | Ações sobre itens levam `change_id` (UUID) no corpo; criações aceitam o cabeçalho `Idempotency-Key` |
 | Paginação | Por cursor: `?limit=50&cursor=…` → `next_cursor` |
 | Erros | `application/problem+json` (RFC 9457) com um `code` estável ([§8](#8-códigos-de-erro)) |
@@ -40,7 +41,11 @@
 | `PATCH` | `/v1/devices/{id}/items/{item_id}` | Fixar ou desafixar | RF-34 |
 | `DELETE` | `/v1/devices/{id}/items/{item_id}` | Remover (gera lápide; `?block=true` também bloqueia) | RF-33, RF-36 |
 | `GET` | `/v1/devices/{id}/storage` | Uso por origem, cota da IA, espaço livre | RF-31 |
-| `POST` | `/v1/devices/{id}/sync-requests` | Pedir sincronização na próxima oportunidade | RF-43 |
+| `POST` | `/v1/devices/{id}/sync` | **Em nome do dispositivo:** envia o último relatório assinado e recebe o manifesto assinado + downloads | RF-40, RF-41, RF-45 |
+| `POST` | `/v1/devices/{id}/sync/{session_id}/report` | Entrega o relatório assinado ao fim da sessão | RF-42 |
+| `POST` | `/v1/devices/{id}/inventory` | Entrega o inventário completo assinado (quando pedido) | RF-41 |
+| `POST` | `/v1/devices/{id}/events` | Entrega lotes de eventos assinados | RF-24 |
+| `GET` | `/v1/devices/{id}/firmware/latest` | Versão nova, URL, tamanho, hash e assinatura da imagem | RF-70 |
 | `GET` | `/v1/devices/{id}/sync-sessions` | Histórico de sincronizações | RF-40 |
 | `GET` | `/v1/recommendations/preview?device_id=` | O que entra e o que sai na próxima sincronização | RF-53 |
 | `POST` | `/v1/feedback` | Curtir, não gostei, bloquear | RF-36 |
@@ -70,7 +75,8 @@ Resposta `202 Accepted`:
 {
   "state": "pending",
   "desired_version": 42,
-  "estimated_bytes": 5760000,
+  "estimated_bytes": 2881000,
+  "estimated_transfer_s": 48,
   "free_bytes_after": 1203456000
 }
 ```
@@ -99,23 +105,27 @@ Resposta `409 Conflict` (sem espaço):
 - UUID do serviço PISH no pacote de anúncio.
 - *Manufacturer data*: versão do protocolo + se o dispositivo já tem dono (para o app mostrar "novo dispositivo").
 
-### 3.2 Serviços e características
+### 3.2 Serviços, características e canais
 
 | Serviço | UUID | Características |
 |---|---|---|
 | Device Information (padrão) | `0x180A` | Fabricante, modelo, serial, versão de firmware |
 | Battery (padrão) | `0x180F` | Nível de bateria (leitura + notificação) |
-| **PISH Controle** | `b2e20001-ecb6-44da-9abd-d03dc86add1c` | Ver abaixo |
-| Provisionamento de Wi-Fi | Protocolo de provisionamento da Espressif | Criptografia com prova de posse (código exibido no dispositivo) |
+| **PISH** | `b2e20001-ecb6-44da-9abd-d03dc86add1c` | Ver abaixo |
 
-| Característica (PISH Controle) | UUID | Propriedades | Uso |
+| Característica / canal | UUID ou identificador | Propriedades | Uso |
 |---|---|---|---|
-| `Command` | `b2e20002-…` | Escrita com resposta, **exige link criptografado** | App → dispositivo: comandos |
-| `Response/Event` | `b2e20003-…` | Notificação, **exige link criptografado** | Respostas (pelo `seq`) e eventos assíncronos |
-| `Bulk` | `b2e20004-…` | Notificação, **exige link criptografado** | Páginas de listagens grandes |
-| `Info` | `b2e20005-…` | Leitura, aberta | Versão do protocolo, capacidades, estado do *claim* |
+| `Command` | `b2e20002-…` | Escrita com resposta, **link criptografado** | App → dispositivo: comandos |
+| `Response/Event` | `b2e20003-…` | Notificação, **link criptografado** | Respostas (pelo `seq`), eventos e confirmações de transferência |
+| `Bulk` | `b2e20004-…` | Notificação, **link criptografado** | Dispositivo → app: listagens, relatórios e lotes de eventos |
+| `Info` | `b2e20005-…` | Leitura, aberta | Versão do protocolo, capacidades, estado do *claim*, **PSM do canal L2CAP** e bloco máximo |
+| `Data` | `b2e20006-…` | Escrita sem resposta, **link criptografado** | App → dispositivo: blocos de dados quando não houver L2CAP |
+| **Canal L2CAP CoC** | PSM dinâmico (lido em `Info`) | Canal orientado a conexão, **link criptografado** | App → dispositivo: blocos de dados (**caminho preferido**, sem o custo do GATT) |
+| SPP (opcional, só Android) | RFCOMM | Bluetooth Clássico | Via rápida de dados, se o chip tiver Clássico e o app estiver no Android |
 
-### 3.3 Quadro de mensagem
+### 3.3 Quadros
+
+**Mensagens de controle** (característica `Command`, `Response/Event` e `Bulk`):
 
 | Campo | Tamanho | Descrição |
 |---|---|---|
@@ -124,108 +134,173 @@ Resposta `409 Conflict` (sem espaço):
 | `seq` | 2 bytes | Número de sequência (a resposta repete o `seq` do comando) |
 | `flags` | 1 byte | bit 0 = há mais fragmentos |
 | `length` | 2 bytes | Tamanho do payload |
-| `payload` | N bytes | Mapa **CBOR** (compacto e fácil de gerar no ESP32) |
+| `payload` | N bytes | Mapa **CBOR** (compacto e fácil de gerar em microcontroladores) |
 
-Mensagens maiores que o MTU negociado são fragmentadas.
+**Blocos de dados** (canal L2CAP, característica `Data` ou SPP):
+
+| Campo | Tamanho | Descrição |
+|---|---|---|
+| `transfer_id` | 2 bytes | Identifica a transferência aberta por `XFER_BEGIN` |
+| `offset` | 4 bytes | Posição do bloco no arquivo |
+| `payload` | N bytes | Até o bloco máximo negociado (ex.: 4 KB no L2CAP; MTU − 9 bytes no GATT) |
 
 ### 3.4 Comandos
 
 | Opcode | Comando | Payload | Resposta |
 |---|---|---|---|
-| `0x01` | `GET_STATUS` | — | Bateria, carga, armazenamento, faixa atual, versão aplicada, estado da sincronização |
+| `0x01` | `GET_STATUS` | — | Bateria, carga, reprodução, armazenamento, versão aplicada, estado da transferência |
 | `0x02` | `PLAYBACK` | `action` (play, pause, next, prev, volume), `value` | `ok` |
 | `0x03` | `PLAY_ITEM` | `item_id` | `ok` / `not_found` |
 | `0x10` | `LIST_ITEMS` | `cursor`, `limit`, `filter` | Páginas pela característica `Bulk` |
 | `0x11` | `DELETE_ITEM` | `item_id`, `change_id` | `ok` / `not_found` |
 | `0x12` | `SET_PIN` | `item_id`, `pinned`, `change_id` | `ok` |
 | `0x13` | `FEEDBACK` | `item_id`, `kind` (like, dislike), `change_id` | `ok` |
-| `0x20` | `SYNC_NOW` | — | `ok` / `no_wifi` / `low_battery` |
+| `0x20` | `SET_LINK_MODE` | `mode` (transfer, economy) | `ok`; o dispositivo pede os parâmetros de conexão do modo |
+| `0x21` | `XFER_BEGIN` | `transfer_id`, `kind` (manifest, media, local, firmware), `item_id`, `size`, `sha256`, metadados (se `local`) | `ok` + `resume_offset` + `chunk_max` / `storage_full` / `not_in_manifest` |
+| `0x22` | `XFER_END` | `transfer_id` | `ok` / `hash_mismatch`. Para `manifest`: `bad_signature` ou lista de itens ainda necessários |
+| `0x23` | `XFER_ABORT` | `transfer_id` | `ok` |
+| `0x24` | `XFER_STATUS` | `item_id` | `bytes_received` (para retomar) |
+| `0x25` | `GET_REPORT` | — | Relatório assinado pela característica `Bulk` |
+| `0x26` | `GET_EVENTS` | `after_seq`, `max` | Lote de eventos assinado pela característica `Bulk` |
+| `0x27` | `EVENTS_ACK` | `max_seq` | `ok`; o dispositivo apaga os eventos já entregues |
 | `0x30` | `BT_SCAN_HEADPHONES` | `duration_s` | `ok` + eventos `HEADPHONE_FOUND` |
 | `0x31` | `BT_PAIR_HEADPHONE` | `address` | `ok` / `failed` |
 | `0x32` | `BT_FORGET_HEADPHONE` | `address` | `ok` |
 | `0x40` | `SET_TIME` | `epoch_ms`, `tz` | `ok` |
 | `0x41` | `SET_SETTINGS` | Mapa de configurações locais | `ok` |
-| `0x50` | `LOCAL_TRANSFER_BEGIN` | — | `ip`, `port`, `token`, `expires_s` |
-| `0x51` | `LOCAL_TRANSFER_END` | — | `ok` |
 | `0x60` | `CLAIM_GET_NONCE` | — | `serial`, `nonce`, `signature` |
-| `0x61` | `CLAIM_COMPLETE` | `device_id`, `activation_token` | `ok` |
+| `0x61` | `CLAIM_COMPLETE` | Vínculo assinado pela nuvem (`device_id`, dono, data) | `ok` / `bad_signature` |
 | `0x70` | `FIND_DEVICE` | `seconds` | Vibra ou apita |
+| `0x71` | `OTA_APPLY` | `transfer_id` da imagem já recebida e verificada | `ok` e reinicia |
 | `0x7F` | `FACTORY_RESET` | — | Exige confirmação **física** no dispositivo |
 
 | Evento | Código | Payload |
 |---|---|---|
 | `STATUS_CHANGED` | `0x81` | Campos alterados |
 | `NOW_PLAYING` | `0x82` | `item_id`, posição, estado |
-| `SYNC_PROGRESS` | `0x83` | `done`, `total`, `bytes` |
 | `STORAGE_CHANGED` | `0x84` | `free_bytes` |
 | `HEADPHONE_FOUND` | `0x85` | `name`, `address`, `rssi` |
 | `BATTERY_LOW` | `0x86` | `pct` |
 | `ITEM_REMOVED` | `0x87` | `item_id`, `change_id` |
+| `SYNC_REQUESTED` | `0x88` | — (usuário apertou "sincronizar agora" no dispositivo) |
+| `XFER_ACK` | `0x89` | `transfer_id`, `offset` confirmado (gravado no cartão) |
+| `XFER_PAUSED` | `0x8A` | `transfer_id`, motivo (`playing`, `low_battery`) |
 
-**Códigos de status:** `ok`, `invalid`, `not_found`, `busy`, `unauthorized`, `no_wifi`, `low_battery`, `storage_full`, `unsupported`.
+**Códigos de status:** `ok`, `invalid`, `not_found`, `busy`, `unauthorized`, `low_battery`, `storage_full`, `unsupported`, `bad_signature`, `hash_mismatch`, `not_in_manifest`, `transfer_unknown`.
+
+### 3.5 Transferência em blocos
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant A as App
   participant D as Dispositivo
-  A->>D: Command, seq 7, DELETE_ITEM com change_id
-  D->>D: Valida, apaga o arquivo e grava pending_change
-  D-->>A: Response, seq 7, ok
-  D-->>A: Event ITEM_REMOVED
-  D-->>A: Event STORAGE_CHANGED
-  Note over A,D: Sem resposta em 2 s, o app reenvia com o mesmo seq e change_id, e o dispositivo responde ok sem repetir o efeito
+  A->>D: SET_LINK_MODE transfer (2M PHY, intervalo curto)
+  A->>D: XFER_BEGIN tipo media, item, tamanho e SHA-256
+  D-->>A: OK, retomar do byte 0, bloco máximo de 4 KB
+  loop Até o fim do arquivo
+    A->>D: Blocos de dados pelo canal L2CAP (ou característica Data)
+    D-->>A: XFER_ACK a cada 32 KB gravados no cartão
+  end
+  A->>D: XFER_END
+  D->>D: Confere o SHA-256 e renomeia de forma atômica
+  D-->>A: OK
+  A->>D: SET_LINK_MODE economy ao terminar a fila
+  Note over A,D: Se a conexão cair, o app chama XFER_STATUS e continua do último XFER_ACK
 ```
 
-### 3.5 Segurança do BLE
+- **Janela:** o app mantém até 64 KB "em voo" além do último `XFER_ACK`. O dispositivo só confirma o que já gravou no cartão.
+- **Ordem da sessão:** 1) `XFER_BEGIN` do tipo `manifest` com o manifesto assinado; 2) o dispositivo confere a assinatura, aplica as remoções e responde com os itens que ainda precisa; 3) os arquivos, na ordem de prioridade; 4) `GET_REPORT` e `GET_EVENTS`.
+- **Durante a reprodução:** o dispositivo envia `XFER_PAUSED` (política padrão) ou reduz a janela, para não prejudicar o A2DP.
+
+### 3.6 Segurança do BLE
 
 - Antes do pareamento, só o anúncio e a característica `Info` ficam acessíveis.
 - Pareamento **LE Secure Connections** com proteção contra intermediário: comparação numérica (código na tela) ou confirmação por botão nos modelos sem tela.
 - O pareamento só é aceito em **modo de pareamento**, ativado pelo usuário no dispositivo. No máximo 3 celulares vinculados.
-- Comandos sensíveis (`FACTORY_RESET`, `CLAIM_*`) exigem vínculo **e** confirmação física.
+- **Tudo que transporta dados exige link criptografado**, inclusive o canal L2CAP.
+- O dispositivo só aceita **mídia listada num manifesto assinado pela nuvem** (e com o hash que o manifesto indica). A exceção são os arquivos do tipo `local`, enviados pelo usuário numa sessão vinculada.
+- Comandos sensíveis (`FACTORY_RESET`, `CLAIM_*`, `OTA_APPLY`) exigem vínculo **e**, no caso do reset, confirmação física.
 
 ## 4. Protocolo de sincronização (dispositivo ↔ nuvem)
 
-### 4.1 Autenticação do dispositivo
+O dispositivo e a nuvem **não se falam diretamente**. O app transporta *blobs* assinados sem alterá-los:
 
-1. **Ativação** (uma vez, após o *claim*): `POST /v1/device/auth/activate` com o token de ativação recebido via BLE → a nuvem registra a credencial permanente do dispositivo.
-2. **Sessão:** `POST /v1/device/auth/token` com `serial`, `timestamp`, `nonce` e uma assinatura (HMAC com o segredo do dispositivo no MVP; ECDSA com chave do dispositivo no produto) → `access_token` válido por ~1 h.
+```mermaid
+sequenceDiagram
+  autonumber
+  participant D as Dispositivo
+  participant A as App (ponte)
+  participant N as Nuvem
+  D-->>A: Relatório assinado pelo dispositivo (GET_REPORT)
+  A->>N: POST /v1/devices/{id}/sync com o relatório
+  N->>N: Verifica a assinatura e o contador, aplica mudanças e calcula o delta
+  N-->>A: Manifesto assinado pela nuvem + lista de downloads
+  A->>A: Baixa os arquivos para o cache
+  A->>D: Manifesto (XFER tipo manifest) e depois os arquivos
+  D->>D: Verifica a assinatura, remove, recebe, confere hashes
+  D-->>A: Novo relatório assinado
+  A->>N: POST /v1/devices/{id}/sync/{sessão}/report
+```
 
-### 4.2 Início da sincronização
+### 4.1 Chaves e assinaturas
 
-`POST /v1/device/sync`
+| Chave | Onde fica | Assina | Quem verifica |
+|---|---|---|---|
+| **Chave de fábrica do dispositivo** (ECDSA P-256) | Armazenamento seguro do chip; a pública fica em `devices.factory_public_key` | *Claim*, relatórios, inventário e lotes de eventos (com contador crescente) | Nuvem |
+| **Chave de manifesto da nuvem** (ECDSA P-256) | KMS | Vínculos (*claim*) e manifestos | Dispositivo (a chave pública vai no firmware e pode ser trocada por OTA) |
+| **Chave de firmware** | Ambiente de build protegido | Imagens de firmware | Bootloader do dispositivo (boot seguro) |
+
+### 4.2 Pedido do manifesto (app → nuvem)
+
+`POST /v1/devices/{id}/sync`
 
 ```json
 {
-  "applied_version": 41,
-  "inventory_digest": "sha256:9f2c…",
-  "storage": { "total_bytes": 31268536320, "free_bytes": 8123456789, "local_bytes": 512000000 },
-  "battery_pct": 87,
-  "charging": true,
-  "firmware_version": "0.4.2",
-  "trigger": "schedule",
-  "local_changes": [
-    {
-      "change_id": "0192f7b0-…",
-      "action": "remove",
-      "item_id": "0192f79b-…",
-      "actor": "device_ui",
-      "occurred_at": "2026-10-05T21:14:03Z"
-    }
-  ],
-  "resume_positions": [
-    { "item_id": "0192f6c3-…", "resume_ms": 1834000 }
-  ]
+  "device_report": "<base64 do relatório COSE_Sign1 assinado pelo dispositivo>",
+  "relay": { "platform": "ios", "app_version": "1.3.0", "transport": "ble_l2cap" },
+  "cache": { "ready_item_ids": ["0192f7a9-…"], "free_bytes": 1500000000 }
 }
 ```
 
-Resposta: **manifesto delta**
+Resposta:
 
 ```json
 {
   "session_id": "0192f7c1-…",
   "version": 42,
   "full_inventory_required": false,
+  "manifest": "<base64 do manifesto COSE_Sign1 assinado pela nuvem>",
+  "downloads": [
+    {
+      "item_id": "0192f7a9-…",
+      "url": "https://cdn.pish.example/m/0192f7a9….opus?exp=…&sig=…",
+      "size_bytes": 2881000,
+      "sha256": "4be1…"
+    },
+    {
+      "item_id": "0192f7aa-…",
+      "url": "https://publicador.example/ep128.mp3",
+      "size_bytes": 48211000,
+      "sha256": null,
+      "recompress": "voice"
+    }
+  ],
+  "transfer_budget_bytes": 215000000,
+  "next_check_after": "2026-10-06T12:00:00Z"
+}
+```
+
+### 4.3 Conteúdo do manifesto
+
+Dentro do envelope assinado (mostrado em JSON para leitura; no fio é CBOR):
+
+```json
+{
+  "device_id": "0192f6e1-…",
+  "version": 42,
+  "base_version": 41,
+  "issued_at": "2026-10-05T15:02:00Z",
   "remove": ["0192f79b-…"],
   "add": [
     {
@@ -240,19 +315,16 @@ Resposta: **manifesto delta**
       "score": 0.81,
       "gain_db": -3.2,
       "bpm": 128.0,
-      "size_bytes": 5136000,
-      "sha256": "4be1…",
-      "url": "https://cdn.pish.example/m/0192f7a9….mp3?exp=…&sig=…",
-      "url_expires_at": "2026-10-05T23:30:00Z"
+      "codec": "opus",
+      "size_bytes": 2881000,
+      "sha256": "4be1…"
     },
     {
       "item_id": "0192f7aa-…",
       "kind": "podcast_episode",
       "title": "Episódio 128",
       "origin": "podcast",
-      "size_bytes": 48211000,
-      "sha256": null,
-      "url": "https://publicador.example/ep128.mp3"
+      "sha256": null
     }
   ],
   "update": [
@@ -261,67 +333,76 @@ Resposta: **manifesto delta**
   "playlists": [
     { "id": "0192f5e2-…", "name": "Treino", "kind": "ai_context", "items": ["0192f7a9-…", "0192f6d0-…"] }
   ],
-  "policy": {
-    "max_download_bytes": 800000000,
-    "pause_when_playing": true,
-    "min_battery_pct": 30
-  },
-  "next_sync_after": "2026-10-06T22:00:00Z"
+  "policy": { "only_when_charging": true, "pause_when_playing": true, "min_battery_pct": 30 }
 }
 ```
 
-### 4.3 Relatório final
+### 4.4 Relatório do dispositivo
 
-`POST /v1/device/sync/{session_id}/report`
+Dentro do envelope assinado pelo dispositivo:
 
 ```json
 {
+  "device_id": "0192f6e1-…",
+  "counter": 1088,
   "applied_version": 42,
   "added": ["0192f7a9-…"],
   "removed": ["0192f79b-…"],
   "failed": [
-    { "item_id": "0192f7aa-…", "error": "size_mismatch", "attempts": 3 }
+    { "item_id": "0192f7aa-…", "error": "hash_mismatch", "attempts": 3 }
   ],
-  "bytes_downloaded": 612334000,
   "inventory_digest": "sha256:1c7e…",
-  "battery_end_pct": 91
+  "storage": { "total_bytes": 15931539456, "free_bytes": 8123456789, "local_bytes": 512000000 },
+  "battery_pct": 91,
+  "charging": true,
+  "firmware_version": "0.4.2",
+  "local_changes": [
+    {
+      "change_id": "0192f7b0-…",
+      "action": "remove",
+      "item_id": "0192f6c9-…",
+      "actor": "device_ui",
+      "occurred_at": "2026-10-05T21:14:03Z"
+    }
+  ],
+  "resume_positions": [
+    { "item_id": "0192f6c3-…", "resume_ms": 1834000 }
+  ],
+  "transfer_stats": { "bytes": 145000000, "seconds": 2410 }
 }
 ```
 
-### 4.4 Regras do protocolo
+### 4.5 Regras do protocolo
 
-- **Delta por versão:** a nuvem envia só o que mudou desde `applied_version`. Se as versões divergirem ou o `inventory_digest` não bater, ela devolve `full_inventory_required: true`, e o dispositivo envia o inventário completo (paginado) em `POST /v1/device/inventory`.
+- **Delta por versão:** o manifesto traz `base_version`. Se ela não for a versão aplicada no dispositivo, ele recusa, e o app pede um manifesto novo. Se o `inventory_digest` não bater, a nuvem devolve `full_inventory_required: true`, e o app busca o inventário assinado e o envia em `POST /v1/devices/{id}/inventory`.
 - **`inventory_digest`** = SHA-256 da lista ordenada de linhas `item_id:sha256` dos itens presentes.
 - **A versão só avança depois do relatório.** Um manifesto aplicado pela metade é reenviado, e as operações são idempotentes: adicionar um item já presente ou remover um ausente não tem efeito.
-- **URLs assinadas expiram** (~2 h). Se expirarem no meio da sincronização, o dispositivo simplesmente pede um novo manifesto.
-- **Podcasts:** `sha256` é nulo (desconhecido antes do download). A validação é pelo tamanho, quando informado, e por uma verificação de decodificação dos primeiros quadros.
-- **Arquivos próprios** sem consentimento de metadados entram só como total em `storage.local_bytes`.
+- **Contador contra repetição:** cada relatório leva um `counter` maior que o anterior. A nuvem rejeita valores repetidos ou menores (`replayed_report`).
+- **URLs expiram** (~2 h). Se expirarem antes do download, o app pede um manifesto novo.
+- **Podcasts:** a nuvem não conhece o hash do arquivo final (o app pode recomprimir). O app calcula o hash e o envia no `XFER_BEGIN`, e o dispositivo confere a integridade da transferência.
+- **Orçamento:** `transfer_budget_bytes` limita o que o app tenta transferir na sessão. Os itens vêm em ordem de prioridade.
 
-## 5. Transferência local (Wi-Fi)
+## 5. Arquivos próprios
 
-Usada para enviar os arquivos próprios do celular ([04 §5.8](04-arquitetura.md#58-transferência-de-arquivos-próprios)).
+Os arquivos do celular usam a **mesma transferência em blocos** ([§3.5](#35-transferência-em-blocos)), com `kind = local`:
 
-| Endpoint no dispositivo | Descrição |
-|---|---|
-| `PUT /local/files/{sha256}?name=…&size=…` | Corpo = arquivo. Cabeçalho `Authorization: Bearer <token da sessão>` |
-| `GET /local/status` | Espaço livre, formatos aceitos |
-
-| Código | Significado |
-|---|---|
-| `201` | Arquivo gravado e indexado |
-| `409` | O arquivo já existe (mesmo hash) |
-| `413` | Sem espaço |
-| `415` | Formato não suportado |
-| `401` | Token inválido ou expirado |
-
-**Segurança:** o servidor só existe durante a sessão aberta via BLE, aceita apenas IPs de rede privada, usa um token aleatório de 128 bits válido por 10 min e confere o formato pelos primeiros bytes do arquivo. Não há TLS na rede local, um risco aceito: o token protege a escrita, e o conteúdo é do próprio usuário.
+- O `XFER_BEGIN` leva título, artista, álbum, duração, codec, tamanho e SHA-256.
+- Formatos aceitos pelo dispositivo: **Opus** e **MP3**. O app converte os demais antes de enviar (ex.: com a libopus embutida).
+- O dispositivo indexa o item com `origin = local` e o inclui no próximo relatório. A nuvem só recebe os metadados com o consentimento `local_files_metadata`; sem ele, só o total de bytes.
+- Os arquivos **não passam pela nuvem** ([ADR-010](13-decisoes-de-arquitetura.md#adr-010--arquivos-próprios-não-passam-pela-nuvem-no-mvp)).
 
 ## 6. Telemetria
 
-`POST /v1/device/events` (enviado durante a sincronização)
+1. O app pede `GET_EVENTS` com `after_seq`; o dispositivo devolve um **lote assinado**.
+2. O app envia o lote em `POST /v1/devices/{id}/events` (`{ "batch": "<base64 COSE_Sign1>" }`).
+3. A nuvem responde `{ "accepted": 3, "duplicates": 0, "max_seq": 10233 }`.
+4. O app envia `EVENTS_ACK` com `max_seq`, e o dispositivo apaga o log local até lá.
+
+Conteúdo do lote (dentro do envelope assinado):
 
 ```json
 {
+  "device_id": "0192f6e1-…",
   "boot_id": 57,
   "events": [
     { "seq": 10231, "t": "2026-10-05T07:02:11Z", "type": "play_start", "item_id": "0192f7a9-…", "ctx": "shuffle" },
@@ -331,10 +412,8 @@ Usada para enviar os arquivos próprios do celular ([04 §5.8](04-arquitetura.md
 }
 ```
 
-Resposta: `{ "accepted": 3, "duplicates": 0, "max_seq": 10233 }`. O dispositivo apaga o log local até `max_seq`.
-
 - `seq` é um contador **monotônico persistido** no dispositivo; `(device_id, seq)` descarta reenvios.
-- Sem o consentimento de telemetria, os eventos ficam só no dispositivo (usados localmente) e não são enviados.
+- Sem o consentimento de telemetria, os eventos ficam só no dispositivo (usados localmente) e o app não os busca.
 
 ## 7. Integrações externas
 
@@ -348,7 +427,7 @@ Resposta: `{ "accepted": 3, "duplicates": 0, "max_seq": 10233 }`. O dispositivo 
 | MusicBrainz | `User-Agent` identificável, ~1 requisição/s | Identidade de artistas e gravações | Para volume, usar os *dumps* públicos |
 | AcoustID | Chave de API | Identificar pela impressão digital acústica | |
 | LLM (v2) | Chave em cofre | Intenção estruturada | [09 §12](09-ia-e-recomendacao.md#12-assistente-em-linguagem-natural-llm) |
-| FCM | Conta de serviço | Push | Entrega também no iOS (via APNs) |
+| FCM | Conta de serviço | Push (inclusive silencioso, para o app pré-baixar) | Entrega também no iOS (via APNs) |
 
 ## 8. Códigos de erro
 
@@ -358,7 +437,8 @@ Resposta: `{ "accepted": 3, "duplicates": 0, "max_seq": 10233 }`. O dispositivo 
 | `license_not_allowed` | 422 | O item não pode ser usado offline ou comercialmente |
 | `device_not_owned` | 403 | O dispositivo não pertence ao usuário |
 | `claim_already_done` | 409 | Dispositivo já vinculado a outra conta |
-| `invalid_signature` | 401 | Assinatura do dispositivo inválida |
+| `invalid_device_signature` | 422 | Relatório, inventário ou lote com assinatura inválida |
+| `replayed_report` | 409 | Contador do relatório repetido ou menor que o anterior |
 | `version_conflict` | 409 | O estado mudou; recarregar e tentar de novo |
 | `source_not_connected` | 409 | Fonte de gosto não conectada ou com token expirado |
 | `rate_limited` | 429 | Limite de requisições excedido |

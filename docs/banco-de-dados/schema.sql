@@ -101,7 +101,7 @@ CREATE INDEX privacy_requests_user_idx ON identity.privacy_requests (user_id, re
 
 -- Perfis de arquivo entregues aos dispositivos (a nuvem transcodifica para eles)
 CREATE TABLE catalog.media_profiles (
-  code            text PRIMARY KEY,                    -- ex.: 'mp3-192-44k'
+  code            text PRIMARY KEY,                    -- ex.: 'opus-96-48k'
   codec           text NOT NULL CHECK (codec IN ('mp3', 'aac', 'opus', 'flac')),
   bitrate_kbps    smallint NOT NULL CHECK (bitrate_kbps > 0),
   sample_rate_hz  integer NOT NULL CHECK (sample_rate_hz > 0),
@@ -202,7 +202,7 @@ CREATE TABLE catalog.media_sources (
   media_item_id      uuid NOT NULL REFERENCES catalog.media_items (id) ON DELETE CASCADE,
   provider_code      text NOT NULL REFERENCES catalog.content_providers (code),
   external_id        text NOT NULL,
-  source_url         text,            -- ex.: URL do arquivo do episódio no feed (download direto)
+  source_url         text,            -- ex.: URL do episódio no feed (o celular baixa direto)
   expected_size      bigint,          -- tamanho informado pela origem (quando existir)
   license_code       text,            -- ex.: 'CC-BY-SA-4.0'
   license_url        text,
@@ -277,7 +277,7 @@ CREATE TABLE device.devices (
   id                        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   serial_number             text NOT NULL UNIQUE,
   hardware_revision         text NOT NULL,
-  factory_public_key        bytea NOT NULL,     -- gravada na fabricação; prova de posse no claim
+  factory_public_key        bytea NOT NULL,     -- gravada na fabricação; verifica o claim e os relatórios assinados
   owner_user_id             uuid REFERENCES identity.users (id) ON DELETE SET NULL,
   name                      text,
   media_profile             text NOT NULL REFERENCES catalog.media_profiles (code),
@@ -285,6 +285,7 @@ CREATE TABLE device.devices (
   desired_version           bigint NOT NULL DEFAULT 0,  -- versão atual do estado desejado
   applied_version           bigint NOT NULL DEFAULT 0,  -- última versão que o dispositivo aplicou
   inventory_digest          text,                        -- hash do inventário relatado
+  last_report_counter       bigint NOT NULL DEFAULT 0,   -- contador do último relatório assinado (anti-repetição)
   storage_total_bytes       bigint,
   storage_free_bytes        bigint,
   storage_local_bytes       bigint,                      -- arquivos próprios sem metadados na nuvem
@@ -311,23 +312,11 @@ CREATE TABLE device.settings (
   auto_quota_pct           smallint NOT NULL DEFAULT 70 CHECK (auto_quota_pct BETWEEN 0 AND 95),
   max_daily_rotation_pct   smallint NOT NULL DEFAULT 20 CHECK (max_daily_rotation_pct BETWEEN 0 AND 100),
   podcast_keep_days        smallint NOT NULL DEFAULT 7 CHECK (podcast_keep_days >= 0),
+  max_transfer_mb_per_sync integer NOT NULL DEFAULT 300 CHECK (max_transfer_mb_per_sync > 0), -- orçamento por noite
   updated_at               timestamptz NOT NULL DEFAULT now()
 );
 CREATE TRIGGER settings_updated_at BEFORE UPDATE ON device.settings
   FOR EACH ROW EXECUTE FUNCTION ops.set_updated_at();
-
-CREATE TABLE device.credentials (
-  id                       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  device_id                uuid NOT NULL REFERENCES device.devices (id) ON DELETE CASCADE,
-  kind                     text NOT NULL CHECK (kind IN ('activation_token', 'device_secret', 'certificate')),
-  secret_hash              bytea,          -- apenas o hash; o segredo nunca é guardado em claro
-  certificate_fingerprint  text,
-  expires_at               timestamptz,
-  revoked_at               timestamptz,
-  created_at               timestamptz NOT NULL DEFAULT now(),
-  CHECK (secret_hash IS NOT NULL OR certificate_fingerprint IS NOT NULL)
-);
-CREATE INDEX credentials_active_idx ON device.credentials (device_id) WHERE revoked_at IS NULL;
 
 CREATE TABLE device.firmware_releases (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -439,14 +428,18 @@ CREATE INDEX item_changes_device_idx ON library.item_changes (device_id, occurre
 CREATE TABLE library.sync_sessions (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   device_id          uuid NOT NULL REFERENCES device.devices (id) ON DELETE CASCADE,
-  trigger            text NOT NULL CHECK (trigger IN ('schedule', 'user_request', 'ble_command', 'boot')),
+  trigger            text NOT NULL CHECK (trigger IN ('scheduled', 'user_request', 'app_opened', 'device_nearby')),
+  relay_platform     text NOT NULL CHECK (relay_platform IN ('android', 'ios')),   -- celular que fez a ponte
+  transport          text NOT NULL CHECK (transport IN ('ble_l2cap', 'ble_gatt', 'bt_spp')),
   from_version       bigint NOT NULL,
   to_version         bigint NOT NULL,
   status             text NOT NULL DEFAULT 'started' CHECK (status IN ('started', 'completed', 'partial', 'failed')),
   items_added        integer NOT NULL DEFAULT 0,
   items_removed      integer NOT NULL DEFAULT 0,
   items_failed       integer NOT NULL DEFAULT 0,
-  bytes_downloaded   bigint NOT NULL DEFAULT 0,
+  bytes_transferred  bigint NOT NULL DEFAULT 0,
+  avg_throughput_bps integer CHECK (avg_throughput_bps >= 0),   -- vazão medida (alimenta o orçamento)
+  connected_s        integer CHECK (connected_s >= 0),          -- tempo conectado na sessão
   battery_start_pct  smallint,
   battery_end_pct    smallint,
   error_code         text,
@@ -688,13 +681,14 @@ CREATE INDEX audit_log_created_idx ON ops.audit_log (created_at);
 -- Dados de referência
 -- =============================================================================
 
+-- Perfis pequenos, porque tudo chega ao dispositivo por Bluetooth
 INSERT INTO catalog.media_profiles (code, codec, bitrate_kbps, sample_rate_hz, channels) VALUES
-  ('mp3-192-44k', 'mp3', 192, 44100, 2),
-  ('aac-160-44k', 'aac', 160, 44100, 2);
+  ('opus-96-48k', 'opus', 96, 48000, 2),   -- padrão do catálogo
+  ('mp3-128-44k', 'mp3', 128, 44100, 2);   -- compatibilidade
 
 -- ATENÇÃO: valores iniciais a CONFIRMAR nos termos de cada provedor antes do uso real.
 --   jamendo: API gratuita só para uso não comercial; cada faixa tem a própria licença CC.
---   podcast_rss: o dispositivo baixa direto do publicador (sem re-hospedar).
+--   podcast_rss: o celular baixa direto do publicador (sem re-hospedar) e repassa via Bluetooth.
 --   librivox: domínio público nos EUA; conferir a situação da obra no Brasil (vida do autor + 70 anos).
 INSERT INTO catalog.content_providers
   (code, name, kind, allows_offline, allows_commercial, rehost_allowed, terms_url) VALUES
