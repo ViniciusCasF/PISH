@@ -64,7 +64,7 @@ flowchart TB
 |---|---|
 | **Responsabilidade** | Terminar TLS; validar tokens (JWT do app, token do dispositivo); limitar taxa por usuário e por dispositivo; versionar a API (`/v1`); gerar ID de requisição para rastreamento; WAF básico |
 | **Tecnologia** | Proxy do provedor (Cloudflare/ALB) + middleware no FastAPI |
-| **Observação** | **Só o app fala com a nuvem**: o dispositivo não tem internet. O que é do dispositivo (relatórios, inventário, eventos) chega **assinado por ele** e repassado pelo app, e a nuvem verifica a assinatura antes de aceitar |
+| **Observação** | O app e o dispositivo usam superfícies diferentes: `/v1/...` (app) e `/v1/device/...` (dispositivo), com credenciais e limites próprios |
 
 ### 3.2 Identidade e privacidade
 
@@ -81,8 +81,8 @@ flowchart TB
 
 | Item | Descrição |
 |---|---|
-| **Responsabilidade** | Registro de fábrica (serial + chave pública); *claim* com prova de posse; **verificação das assinaturas** dos relatórios (com contador contra repetição); assinatura dos vínculos e manifestos com a chave da nuvem (guardada em KMS); configurações; status e saúde; versões de firmware e liberação gradual |
-| **Endpoints** | `POST /v1/devices/claim`, `GET/PATCH/DELETE /v1/devices/{id}`, `GET /v1/devices/{id}/firmware/latest` (o app baixa a imagem assinada e a transfere via Bluetooth) |
+| **Responsabilidade** | Registro de fábrica (serial + chave pública); *claim* com prova de posse; emissão e rotação de credenciais; configurações; status e saúde; versões de firmware e liberação gradual |
+| **Endpoints** | `POST /v1/devices/claim`, `GET/PATCH/DELETE /v1/devices/{id}`, `POST /v1/device/auth/activate`, `POST /v1/device/auth/token`, `GET /v1/device/firmware/latest` |
 | **Dados** | `device.*` |
 | **Eventos** | Publica `device.claimed`, `device.unclaimed`, `device.settings_changed`, `firmware.released` |
 | **Jobs** | Avaliador de *rollout* (a cada hora): aumenta o percentual se a taxa de falha de instalação ficar abaixo do limite, ou pausa a liberação |
@@ -112,11 +112,11 @@ flowchart TB
 
 | Item | Descrição |
 |---|---|
-| **Responsabilidade** | Baixar o original do provedor; **transcodificar** para os perfis dos dispositivos (padrão: **Opus 96 kbps, 48 kHz**, pequeno porque tudo chega por Bluetooth; alternativa: MP3 128 kbps); medir loudness (EBU R128) e calcular o ganho; gerar a impressão digital acústica (Chromaprint); extrair **features** (BPM, tom, energia, humor com Essentia) e **embeddings** (CLAP); publicar no armazenamento de objetos |
+| **Responsabilidade** | Baixar o original do provedor; **transcodificar** para os perfis dos dispositivos (ex.: MP3 192 kbps, 44,1 kHz); medir loudness (EBU R128) e calcular o ganho; gerar a impressão digital acústica (Chromaprint); extrair **features** (BPM, tom, energia, humor com Essentia) e **embeddings** (CLAP); publicar no armazenamento de objetos |
 | **Dados** | `catalog.media_files`, `catalog.audio_features`, `catalog.media_embeddings` |
 | **Eventos** | Consome `catalog.item_ingested`. Publica `media.processed` |
 | **Computação** | Workers de CPU (FFmpeg, Essentia). GPU opcional para embeddings em grande volume. Processa uma vez por item e reprocessa só quando um modelo muda |
-| **Observação** | Episódios de podcast **não** passam por aqui no MVP: o celular baixa direto do publicador e pode recomprimi-los para voz antes de transferir |
+| **Observação** | Episódios de podcast **não** passam por aqui no MVP: o dispositivo baixa direto do publicador |
 
 ### 3.7 Recomendação (IA)
 
@@ -147,8 +147,7 @@ flowchart TB
 |---|---|
 | **Responsabilidade** | Manter o **estado desejado** (regras RN-01 a RN-12); receber ações idempotentes (`change_id`); materializar assinaturas de podcasts; gerar o **manifesto delta** por versão; assinar URLs; receber relatórios e o inventário; reconciliar |
 | **Endpoints (app)** | `GET /v1/devices/{id}/items`, `POST /v1/devices/{id}/items`, `PATCH/DELETE /v1/devices/{id}/items/{item_id}`, `GET /v1/devices/{id}/storage`, `POST /v1/devices/{id}/sync-requests`, `GET /v1/devices/{id}/sync-sessions`, `/v1/playlists/...` |
-| **Endpoints (app, em nome do dispositivo)** | `POST /v1/devices/{id}/sync`, `POST /v1/devices/{id}/sync/{session_id}/report`, `POST /v1/devices/{id}/inventory` |
-| **Assinatura e orçamento** | Assina o manifesto para o dispositivo, gera URLs de download para o celular e calcula o **orçamento de transferência** a partir da vazão medida nas sessões anteriores ([04 §6.5](04-arquitetura.md#65-orçamento-de-transferência)) |
+| **Endpoints (dispositivo)** | `POST /v1/device/sync`, `POST /v1/device/sync/{session_id}/report` |
 | **Dados** | `library.*` |
 | **Eventos** | Publica `library.item_added`, `library.item_removed`, `sync.manifest_changed`, `sync.session_completed` |
 | **Detalhes** | Algoritmo em [04 §6](04-arquitetura.md#6-modelo-de-sincronização); contratos em [10 §4](10-interfaces-e-protocolos.md#4-protocolo-de-sincronização-dispositivo--nuvem) |
@@ -158,7 +157,7 @@ flowchart TB
 | Item | Descrição |
 |---|---|
 | **Responsabilidade** | Receber lotes de eventos do dispositivo (validar, deduplicar, gravar nas partições); agregar em `taste.item_stats`; calcular métricas de produto (acerto da sincronização, pulos, conclusão) e de saúde da frota |
-| **Endpoints** | `POST /v1/devices/{id}/events` (lote assinado pelo dispositivo, repassado pelo app) |
+| **Endpoints** | `POST /v1/device/events` |
 | **Dados** | `telemetry.*`, `taste.item_stats` |
 | **Eventos** | Publica `telemetry.batch_received` |
 | **Jobs** | Agregação a cada hora; manutenção das partições (diária) |
@@ -177,7 +176,7 @@ flowchart TB
 | Item | Descrição |
 |---|---|
 | **Logs** | JSON estruturado, com ID de requisição, de usuário (pseudonimizado) e de dispositivo |
-| **Métricas** | Latência e erros da API; taxa de sucesso das sincronizações; **vazão Bluetooth medida por plataforma (iOS/Android) e por canal (L2CAP, GATT, SPP)**; dias sem sincronizar; bytes por sincronização; falhas de hash e de assinatura; fila (tamanho e idade); custo de LLM por dia |
+| **Métricas** | Latência e erros da API; taxa de sucesso das sincronizações; bytes por sincronização; falhas de hash; fila (tamanho e idade); custo de LLM por dia |
 | **Rastreamento** | OpenTelemetry da borda até os workers |
 | **Alertas** | Taxa de sucesso das sincronizações < 95%; fila parada há mais de 15 min; aumento de falhas de OTA; erros 5xx > 1% |
 | **Operação** | Painel administrativo (suporte: status de um dispositivo, reenvio de manifesto, liberação de firmware); *feature flags* |
@@ -197,7 +196,7 @@ flowchart TB
 | `media.processed` | Processamento de mídia | Recomendação | `media_item_id`, perfis gerados |
 | `podcast.new_episode` | Catálogo | Biblioteca, Notificações | `podcast_id`, `media_item_id` |
 | `library.item_removed` | Biblioteca | Recomendação | `device_id`, `media_item_id`, ator |
-| `sync.manifest_changed` | Biblioteca | Notificações (push silencioso para o app pré-baixar) | `device_id`, versão |
+| `sync.manifest_changed` | Biblioteca | (painel/app) | `device_id`, versão |
 | `sync.session_completed` | Biblioteca | Notificações, Telemetria | resumo da sessão |
 | `telemetry.batch_received` | Telemetria | Recomendação | `device_id`, período |
 | `firmware.released` | Dispositivos | Notificações | versão, canal |
@@ -230,7 +229,6 @@ flowchart TB
 | Agendador | Cron da plataforma de contêineres | EventBridge Scheduler | Cloud Scheduler | Container Apps Jobs |
 | Identidade | Supabase Auth ou Firebase Auth | Cognito | Identity Platform | Entra External ID |
 | Segredos e chaves | Cofre da plataforma (ex.: Doppler, Infisical) | Secrets Manager + KMS | Secret Manager + Cloud KMS | Key Vault |
-| Chave que assina os manifestos (ECDSA P-256) | KMS de um provedor (ex.: AWS KMS) | AWS KMS | Cloud KMS | Key Vault |
 | Push | FCM | FCM | FCM | FCM |
 | Observabilidade | Sentry + Grafana Cloud | CloudWatch + X-Ray | Cloud Logging, Monitoring e Trace | Azure Monitor + Application Insights |
 | LLM (v2) | API da Anthropic (Claude) | Amazon Bedrock (Claude) | Vertex AI (Claude) | Microsoft Foundry (Claude) |
@@ -244,10 +242,10 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-  subgraph clientes["Celular"]
-    app["App mobile<br/>ponte do dispositivo"]
+  subgraph clientes["Clientes"]
+    app["App mobile"]
+    dev["Dispositivo PISH"]
   end
-  dev["Dispositivo PISH<br/>só Bluetooth"]
   subgraph cf["Cloudflare"]
     dns["DNS + WAF"]
     cdn["CDN"]
@@ -269,10 +267,10 @@ flowchart LR
     obs["Sentry e Grafana Cloud"]
   end
   app --> dns
+  dev --> dns
   dns --> api
-  app -->|"URL assinada"| cdn
+  dev -->|"URL assinada"| cdn
   cdn --> r2
-  app <-->|"Bluetooth"| dev
   api --> pg
   api --> redis
   cron --> redis
@@ -290,7 +288,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  cli["App no celular<br/>ponte dos dispositivos"] --> r53["Route 53"]
+  cli["App e dispositivos"] --> r53["Route 53"]
   r53 --> waf["WAF"]
   cli -->|"download de áudio"| cfr["CloudFront"]
   subgraph aws["AWS sa-east-1 - São Paulo"]
@@ -330,21 +328,21 @@ flowchart TB
 
 ## 8. Estimativa de custos
 
-**Premissas:** cada usuário ativo recebe ~1 GB/mês de áudio em Opus (~10 músicas novas por dia; podcasts vêm direto dos publicadores); catálogo de 10 mil faixas no piloto, 50 mil depois e 200 mil em escala; ~40 eventos/usuário/dia; stack enxuta ([§6](#6-mapeamento-para-provedores)).
+**Premissas:** cada usuário ativo sincroniza ~1,5 GB/mês; catálogo de 10 mil faixas no piloto e 50 mil (~300 GB) depois; ~40 eventos/usuário/dia; stack enxuta ([§6](#6-mapeamento-para-provedores)).
 
 | Item (US$/mês) | 50 usuários (piloto) | 1.000 usuários | 10.000 usuários |
 |---|---|---|---|
 | Contêineres (API + workers) | 10–30 | 50–150 | 300–800 |
 | PostgreSQL gerenciado | 0–25 | 25–100 | 200–600 |
 | Fila (Redis) | 0–10 | 10–30 | 50–150 |
-| Armazenamento de áudio (R2, US$ 0,015/GB) | < 1 (~30 GB) | ~2 (~145 GB) | ~9 (~580 GB) |
+| Armazenamento de áudio (R2, US$ 0,015/GB) | ~1 (60 GB) | ~5 (300 GB) | ~15 (1 TB) |
 | Tráfego de saída (R2) | 0 | 0 | 0 |
 | Observabilidade | 0 (planos gratuitos) | 0–50 | 100–300 |
 | Push (FCM) | 0 | 0 | 0 |
-| **Total sem LLM** | **~10–70** | **~90–330** | **~660–1.860** |
-| **Por usuário** | — | **~0,09–0,33** | **~0,07–0,19** |
+| **Total sem LLM** | **~10–70** | **~90–340** | **~670–1.870** |
+| **Por usuário** | — | **~0,09–0,34** | **~0,07–0,19** |
 
-**Se o áudio saísse pela CDN da AWS:** +~US$ 0 no piloto e com 1.000 usuários (dentro do 1 TB gratuito) e +~US$ 1.000 por mês com 10.000 usuários. É por isso que o armazenamento sem custo de saída importa na escala. Os arquivos Opus, menores, também reduzem esse custo.
+**Se o áudio saísse pela CDN da AWS:** +~US$ 0 (piloto, dentro do 1 TB gratuito), +~US$ 55 (1.000 usuários) e +~US$ 1.500 (10.000 usuários) por mês. É por isso que o armazenamento sem custo de saída importa.
 
 ### Custo do assistente (LLM, v2)
 

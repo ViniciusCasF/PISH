@@ -8,21 +8,21 @@
 
 | Ameaça | Exemplo no PISH | Controle principal |
 |---|---|---|
-| **Falsificação** | Um app ou celular comprometido forja relatórios do dispositivo | Chave de fábrica + *claim* com prova de posse; relatórios e eventos **assinados pelo dispositivo**, com contador contra repetição |
-| **Adulteração** | Firmware modificado; manifesto ou arquivo alterado no caminho (inclusive pelo celular que faz a ponte) | Boot seguro + firmware assinado; manifestos **assinados pela nuvem**; hash de cada arquivo no manifesto; TLS entre app e nuvem |
+| **Falsificação** | Alguém se passa pelo dispositivo para baixar conteúdo ou ler dados | Chave de fábrica + *claim* com prova de posse; credencial por dispositivo; tokens curtos |
+| **Adulteração** | Firmware modificado; manifesto alterado no caminho | *Secure Boot V2* + OTA assinado; TLS em tudo; hash de cada arquivo |
 | **Repúdio** | "Não fui eu que apaguei minha conta" | `ops.audit_log` com ator, ação e horário |
 | **Vazamento de informação** | Cartão lido num computador; tokens de terceiros vazados | Log de eventos criptografado; nenhum segredo no cartão; tokens criptografados com KMS |
-| **Negação de serviço** | Abuso da API ou de URLs assinadas; excesso de conexões BLE | Limites de taxa por usuário e dispositivo; URLs com expiração; WAF; pareamento só em modo de pareamento |
+| **Negação de serviço** | Abuso da API ou de URLs assinadas | Limites de taxa por usuário e dispositivo; URLs com expiração; WAF |
 | **Elevação de privilégio** | Acessar o dispositivo de outra pessoa (IDOR) | Autorização por posse em **toda** rota `/devices/{id}`; testes automatizados de autorização |
 
 ## 2. Controles por camada
 
 | Camada | Controles |
 |---|---|
-| **Dispositivo** | Boot seguro, flash protegida, depuração desligada em produção, firmware assinado com rollback, só aceita mídia de manifesto assinado; **sem Wi-Fi, não tem acesso direto à internet** ([05 §9](05-dispositivo.md#9-segurança-do-dispositivo)) |
-| **BLE** | LE Secure Connections com proteção contra intermediário, pareamento só em modo de pareamento, características e canal L2CAP só com link criptografado, comandos sensíveis com confirmação física ([10 §3.6](10-interfaces-e-protocolos.md#36-segurança-do-ble)) |
-| **App** | Tokens no armazenamento seguro do sistema (Keychain/Keystore), *certificate pinning* opcional, sem dados sensíveis em logs, ofuscação no build de produção. Mesmo comprometido, o app **não consegue forjar** manifestos nem relatórios (assinaturas ponta a ponta) |
-| **API** | TLS 1.2+, JWT validado na borda, autorização por recurso, **verificação das assinaturas e dos contadores dos dispositivos**, validação de entrada, limites de taxa, cabeçalhos de segurança, OWASP ASVS nível 1 |
+| **Dispositivo** | *Secure Boot V2*, criptografia da flash, NVS criptografado, JTAG desligado em produção, OTA assinado com rollback, servidor local só durante a transferência ([05 §9](05-dispositivo.md#9-segurança-do-dispositivo)) |
+| **BLE** | LE Secure Connections com proteção contra intermediário, pareamento só em modo de pareamento, características criptografadas, comandos sensíveis com confirmação física ([10 §3.5](10-interfaces-e-protocolos.md#35-segurança-do-ble)) |
+| **App** | Tokens no armazenamento seguro do sistema (Keychain/Keystore), *certificate pinning* opcional, sem dados sensíveis em logs, ofuscação no build de produção |
+| **API** | TLS 1.2+, JWT validado na borda, autorização por recurso, validação de entrada, limites de taxa, cabeçalhos de segurança, OWASP ASVS nível 1 |
 | **Dados** | Criptografia em repouso, colunas sensíveis com envelope KMS, privilégio mínimo por módulo, backups criptografados, retenção aplicada por job |
 | **Cadeia de suprimentos** | Dependências fixadas e escaneadas (Dependabot), imagens mínimas, chave de assinatura de firmware fora do CI comum, revisão de código obrigatória |
 | **Operação** | Segredos em cofre, MFA para acesso administrativo, trilha de auditoria, plano de resposta a incidentes |
@@ -55,6 +55,7 @@
 |---|---|---|---|
 | E-mail, nome | `identity.users` + provedor de identidade | Conta | Enquanto a conta existir |
 | Consentimentos | `identity.consents` | Prova de consentimento | Enquanto a conta existir + prazo de defesa |
+| Credenciais de Wi-Fi | **Só no dispositivo** (NVS criptografada) | Conectar à rede | Até o usuário apagar |
 | Fones pareados | **Só no dispositivo** | Reconectar | Até o usuário apagar |
 | Biblioteca do dispositivo | `library.*` | Sincronização | Enquanto o dispositivo estiver vinculado |
 | Eventos de reprodução | `telemetry.playback_events` | Personalização, métricas | 13 meses |
@@ -62,8 +63,7 @@
 | Histórico importado | `taste.signals` | Personalização | Até desconectar a fonte ou 24 meses |
 | Tokens de terceiros | `taste.linked_accounts` (criptografados) | Importação | Até desconectar |
 | Pedidos ao assistente | `taste.assistant_requests` | Atender o pedido, melhorar o assistente | 90 dias |
-| Arquivos próprios | **Só no celular e no dispositivo** (MVP) | Tocar | Até o usuário apagar |
-| Cache de mídia e relatórios pendentes | **Só no celular** (app) | Ponte de sincronização | Até a transferência ou a entrega ser confirmada |
+| Arquivos próprios | **Só no dispositivo** (MVP) | Tocar | Até o usuário apagar |
 | Metadados de arquivos próprios | `catalog.media_items` (privados) | Personalização | Só com consentimento, enquanto a conta existir |
 
 ### 3.4 Direitos do titular (art. 18) e como atendê-los
@@ -108,7 +108,7 @@
 
 | Tema | O que observar |
 |---|---|
-| **Anatel** | Produtos com Bluetooth exigem homologação para serem vendidos no Brasil (Resolução nº 715/2019). Usar módulo já homologado permite reaproveitar a homologação dele, respeitando os requisitos de integração e antena. Sem Wi-Fi, há uma tecnologia de rádio a menos para ensaiar |
+| **Anatel** | Produtos com Wi-Fi/Bluetooth exigem homologação para serem vendidos no Brasil (Resolução nº 715/2019). Usar módulo já homologado permite reaproveitar a homologação dele, respeitando os requisitos de integração e antena |
 | **Baterias de lítio** | Circuito de proteção, controle de temperatura na carga, normas de segurança (ex.: IEC 62133) e de transporte (UN 38.3) |
 | **Descarte** | Política Nacional de Resíduos Sólidos (Lei nº 12.305/2010): logística reversa de eletroeletrônicos e baterias |
 | **Protótipos acadêmicos** | Não são vendidos, mas convém seguir desde já as práticas de segurança elétrica e de bateria |
@@ -123,6 +123,5 @@
 - [ ] Autorização por posse testada em todas as rotas de dispositivo
 - [ ] Pareamento BLE seguro e modo de pareamento funcionando
 - [ ] OTA assinado com rollback testado
-- [ ] Assinaturas de manifestos e relatórios testadas, inclusive a rejeição de relatório repetido e de manifesto adulterado
 - [ ] Licença e atribuição exibidas para cada item Creative Commons
 - [ ] RIPD rascunhado e plano de resposta a incidentes definido
