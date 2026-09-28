@@ -3,6 +3,8 @@
 > **Status:** proposta para discussão · **Última revisão:** set/2026
 >
 > **Esquema de referência:** [`banco-de-dados/schema.sql`](banco-de-dados/schema.sql), validado num PostgreSQL 16 real com pgvector (criação de todas as tabelas, consultas desta página, índice vetorial, partições e restrições).
+>
+> **Versão MySQL, para diagramas e apresentação:** [`banco-de-dados/schema-mysql.sql`](banco-de-dados/schema-mysql.sql), validada num MySQL 8.0 real (44 tabelas, 58 chaves estrangeiras). O diagrama foi gerado a partir desse banco: [tabelas principais](banco-de-dados/diagrama-mysql-principal.png) e [modelo completo](banco-de-dados/diagrama-mysql-completo.pdf). O banco da nuvem continua sendo o PostgreSQL, porque o MySQL 8.0 não tem tipo vetor para os embeddings da IA.
 
 ## 1. Visão geral: três bancos, papéis diferentes
 

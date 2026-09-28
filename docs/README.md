@@ -25,7 +25,7 @@
 | [04 — Arquitetura do sistema](04-arquitetura.md) | Diagramas de contexto e containers, fluxos (sequência), modelo de sincronização, falhas |
 | [05 — Dispositivo](05-dispositivo.md) | Hardware, energia, organização do cartão, firmware, estados, OTA, prototipagem |
 | [06 — App mobile](06-app-mobile.md) | Telas, navegação, BLE, funcionamento offline |
-| [07 — Banco de dados](07-banco-de-dados.md) | Modelo ER, tabelas, consultas, bancos locais, retenção, volumetria + [`schema.sql`](banco-de-dados/schema.sql) |
+| [07 — Banco de dados](07-banco-de-dados.md) | Modelo ER, tabelas, consultas, bancos locais, retenção, volumetria + [`schema.sql`](banco-de-dados/schema.sql) e a [versão MySQL](banco-de-dados/schema-mysql.sql) com [diagrama](banco-de-dados/diagrama-mysql-principal.png) |
 | [08 — Serviços de nuvem](08-servicos-de-nuvem.md) | Módulos, eventos, jobs, mapeamento AWS/GCP/Azure, implantação, **custos** |
 | [09 — IA e recomendação](09-ia-e-recomendacao.md) | Sinais, perfil de gosto, ranqueamento, seleção por espaço, assistente, métricas |
 | [10 — Interfaces e protocolos](10-interfaces-e-protocolos.md) | API REST, protocolo BLE, sincronização, **API local do modo de download**, telemetria |
