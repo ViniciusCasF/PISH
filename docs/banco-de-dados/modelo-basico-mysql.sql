@@ -10,6 +10,14 @@
 -- As "músicas avulsas" do app não precisam de tabela: são as músicas da
 -- pulseira que não estão em nenhuma playlist (ver a view no fim do arquivo).
 --
+-- Assinatura do app: plano (o que é vendido e o valor mensal), assinatura (quem
+-- assinou e quando vence a próxima cobrança) e pagamento (uma cobrança por mês).
+-- O procedimento gerar_cobrancas_do_dia, chamado todo dia por um evento do
+-- MySQL, cria a cobrança do mês e marca os atrasos; confirmar_pagamento é
+-- chamado quando a loja do celular ou o meio de pagamento confirma a cobrança.
+-- Quem recebe a pulseira pela academia não tem assinatura aqui: o plano da
+-- academia já inclui o app.
+--
 -- O modelo completo do sistema está em schema.sql (PostgreSQL) e em
 -- schema-mysql.sql (versão MySQL). Ver docs/07-banco-de-dados.md.
 -- =============================================================================
@@ -59,6 +67,55 @@ CREATE TABLE usuario (
   CONSTRAINT fk_usuario_unidade FOREIGN KEY (id_unidade)
     REFERENCES unidade_academia (id_unidade) ON DELETE SET NULL
 ) ENGINE=InnoDB COMMENT='[usuario] Usuários do app';
+
+-- Planos de assinatura do app (ex.: Mensal)
+CREATE TABLE plano (
+  id_plano      INT          NOT NULL AUTO_INCREMENT,
+  nome          VARCHAR(60)  NOT NULL,
+  valor_mensal  DECIMAL(8,2) NOT NULL,
+  ativo         BOOLEAN      NOT NULL DEFAULT TRUE,              -- ainda está à venda?
+  PRIMARY KEY (id_plano),
+  CONSTRAINT ck_plano_valor CHECK (valor_mensal >= 0)
+) ENGINE=InnoDB COMMENT='[assinatura] Planos de assinatura do app';
+
+-- Assinatura de um usuário. proxima_cobranca avança um mês a cada cobrança gerada.
+-- Cada usuário tem no máximo uma assinatura não cancelada (regra da aplicação).
+CREATE TABLE assinatura (
+  id_assinatura      INT         NOT NULL AUTO_INCREMENT,
+  id_usuario         INT         NOT NULL,
+  id_plano           INT         NOT NULL,
+  status             VARCHAR(10) NOT NULL DEFAULT 'ativa',
+  data_inicio        DATE        NOT NULL,
+  proxima_cobranca   DATE        NOT NULL,
+  data_cancelamento  DATE        NULL,
+  PRIMARY KEY (id_assinatura),
+  KEY ix_assinatura_usuario (id_usuario),
+  KEY ix_assinatura_plano (id_plano),
+  KEY ix_assinatura_cobranca (status, proxima_cobranca),
+  CONSTRAINT fk_assinatura_usuario FOREIGN KEY (id_usuario)
+    REFERENCES usuario (id_usuario) ON DELETE CASCADE,
+  CONSTRAINT fk_assinatura_plano FOREIGN KEY (id_plano)
+    REFERENCES plano (id_plano),
+  CONSTRAINT ck_assinatura_status CHECK (status IN ('ativa', 'atrasada', 'cancelada'))
+) ENGINE=InnoDB COMMENT='[assinatura] Assinaturas dos usuários';
+
+-- Uma cobrança por mês de cada assinatura: a chave única impede cobrar o mesmo mês duas vezes
+CREATE TABLE pagamento (
+  id_pagamento     INT          NOT NULL AUTO_INCREMENT,
+  id_assinatura    INT          NOT NULL,
+  mes_referencia   DATE         NOT NULL,                        -- primeiro dia do mês cobrado
+  valor            DECIMAL(8,2) NOT NULL,
+  data_vencimento  DATE         NOT NULL,
+  data_pagamento   DATETIME     NULL,                            -- preenchida quando o pagamento é confirmado
+  status           VARCHAR(10)  NOT NULL DEFAULT 'pendente',
+  forma_pagamento  VARCHAR(12)  NULL,
+  PRIMARY KEY (id_pagamento),
+  UNIQUE KEY uq_pagamento_mes (id_assinatura, mes_referencia),
+  CONSTRAINT fk_pagamento_assinatura FOREIGN KEY (id_assinatura)
+    REFERENCES assinatura (id_assinatura) ON DELETE CASCADE,
+  CONSTRAINT ck_pagamento_status CHECK (status IN ('pendente', 'pago', 'atrasado', 'cancelado')),
+  CONSTRAINT ck_pagamento_forma CHECK (forma_pagamento IN ('cartao', 'pix', 'boleto', 'app_store', 'google_play'))
+) ENGINE=InnoDB COMMENT='[assinatura] Cobranças mensais';
 
 -- A pulseira. id_usuario é nulo enquanto ela ainda não foi vinculada a ninguém.
 CREATE TABLE pulseira (
@@ -149,6 +206,77 @@ WHERE NOT EXISTS (
 );
 
 -- =============================================================================
+-- Cobrança mensal da assinatura
+-- =============================================================================
+
+DELIMITER //
+
+-- Roda uma vez por dia. Gera a cobrança do mês de cada assinatura que chegou à
+-- data da próxima cobrança, avança essa data em um mês e marca como atrasado o
+-- que venceu há mais de 5 dias sem pagamento.
+CREATE PROCEDURE gerar_cobrancas_do_dia()
+BEGIN
+  START TRANSACTION;
+
+  INSERT INTO pagamento (id_assinatura, mes_referencia, valor, data_vencimento)
+  SELECT a.id_assinatura, DATE_FORMAT(a.proxima_cobranca, '%Y-%m-01'), p.valor_mensal, a.proxima_cobranca
+  FROM assinatura a
+  JOIN plano p ON p.id_plano = a.id_plano
+  WHERE a.status <> 'cancelada'
+    AND a.proxima_cobranca <= CURDATE()
+    AND NOT EXISTS (
+      SELECT 1 FROM pagamento pg
+      WHERE pg.id_assinatura = a.id_assinatura
+        AND pg.mes_referencia = DATE_FORMAT(a.proxima_cobranca, '%Y-%m-01'));
+
+  UPDATE assinatura
+  SET proxima_cobranca = DATE_ADD(proxima_cobranca, INTERVAL 1 MONTH)
+  WHERE status <> 'cancelada' AND proxima_cobranca <= CURDATE();
+
+  UPDATE pagamento
+  SET status = 'atrasado'
+  WHERE status = 'pendente' AND data_vencimento < CURDATE() - INTERVAL 5 DAY;
+
+  UPDATE assinatura a
+  SET a.status = 'atrasada'
+  WHERE a.status = 'ativa'
+    AND EXISTS (SELECT 1 FROM pagamento pg WHERE pg.id_assinatura = a.id_assinatura AND pg.status = 'atrasado');
+
+  COMMIT;
+END //
+
+-- Chamado quando a loja do celular (App Store ou Google Play) ou o meio de
+-- pagamento (cartão, Pix, boleto) confirma a cobrança. Sem nada em atraso,
+-- a assinatura volta a ficar ativa.
+CREATE PROCEDURE confirmar_pagamento(IN p_id_pagamento INT, IN p_forma VARCHAR(12))
+BEGIN
+  DECLARE v_assinatura INT;
+  START TRANSACTION;
+
+  UPDATE pagamento
+  SET status = 'pago', data_pagamento = NOW(), forma_pagamento = p_forma
+  WHERE id_pagamento = p_id_pagamento;
+
+  SELECT id_assinatura INTO v_assinatura FROM pagamento WHERE id_pagamento = p_id_pagamento;
+
+  UPDATE assinatura
+  SET status = 'ativa'
+  WHERE id_assinatura = v_assinatura
+    AND status = 'atrasada'
+    AND NOT EXISTS (SELECT 1 FROM pagamento WHERE id_assinatura = v_assinatura AND status = 'atrasado');
+
+  COMMIT;
+END //
+
+DELIMITER ;
+
+-- O próprio MySQL chama a cobrança todo dia às 3h (o event_scheduler vem ligado no MySQL 8.0)
+CREATE EVENT ev_cobranca_diaria
+  ON SCHEDULE EVERY 1 DAY
+  STARTS (CURRENT_DATE + INTERVAL 1 DAY + INTERVAL 3 HOUR)
+  DO CALL gerar_cobrancas_do_dia();
+
+-- =============================================================================
 -- Dados de exemplo (nomes genéricos, como nas telas do app)
 -- =============================================================================
 
@@ -187,3 +315,18 @@ INSERT INTO playlist_musica (id_playlist, id_musica, posicao) VALUES
 -- A Música 4 está na pulseira, mas em nenhuma playlist: aparece em musicas_avulsas
 INSERT INTO pulseira_musica (id_pulseira, id_musica) VALUES
   (1, 1), (1, 2), (1, 3), (1, 4);
+
+-- Assinatura: o Usuário 1 treina na Academia 1 (o plano da academia já inclui o app);
+-- o Usuário 2 comprou a pulseira direto e assina o app há um mês.
+INSERT INTO plano (nome, valor_mensal) VALUES
+  ('Mensal', 19.90);                                             -- valor de exemplo
+
+INSERT INTO assinatura (id_usuario, id_plano, data_inicio, proxima_cobranca) VALUES
+  (2, 1, CURDATE() - INTERVAL 1 MONTH, CURDATE());
+
+INSERT INTO pagamento (id_assinatura, mes_referencia, valor, data_vencimento, data_pagamento, status, forma_pagamento) VALUES
+  (1, DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01'), 19.90, CURDATE() - INTERVAL 1 MONTH,
+   NOW() - INTERVAL 1 MONTH, 'pago', 'pix');
+
+-- Gera a cobrança deste mês, como o evento faz todo dia
+CALL gerar_cobrancas_do_dia();
