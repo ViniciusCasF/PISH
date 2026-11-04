@@ -6,7 +6,7 @@ Player de música **vestível** (formato relógio ou clip) que toca **sem o celu
 - recebe músicas novas no **modo de download**: com o PISH e o celular na mesma rede Wi-Fi, ele abre uma porta na rede e o app envia o conteúdo escolhido por uma **IA que aprende o seu gosto**;
 - é controlado por um **app mobile**: baixar e remover itens, fixar favoritos e ver o que está no dispositivo, inclusive sem internet.
 
-> **Status:** fase de concepção. Esta branch contém a documentação de arquitetura; ainda não há código.
+> **Status:** desenvolvimento do hardware. Esta branch contém a documentação de arquitetura e o começo do [firmware](firmware/README.md), feito por partes conforme a [documentação oficial do hardware](docs/hardware/README.md).
 
 ## Documentação
 

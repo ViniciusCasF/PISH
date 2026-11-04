@@ -1,0 +1,21 @@
+# Configuração base do firmware (Parte 0). Valores que não estão aqui
+# ficam no padrão do ESP-IDF. Depois de mudar este arquivo, rode um
+# "Full Clean" para o sdkconfig ser gerado de novo.
+
+CONFIG_IDF_TARGET="esp32"
+
+# Memória flash de 4 MB e partição de app grande, sem OTA (subparte 0.3)
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# Bluetooth Clássico com A2DP, pela pilha Bluedroid (subparte 0.3).
+# O BLE fica desligado até o canal com o app entrar no plano.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_BLUEDROID_ENABLED=y
+CONFIG_BTDM_CTRL_MODE_BR_EDR_ONLY=y
+CONFIG_BT_CLASSIC_ENABLED=y
+CONFIG_BT_A2DP_ENABLE=y
+# CONFIG_BT_BLE_ENABLED is not set
+
+# Console no terminal pela UART do USB (subparte 0.4)
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y

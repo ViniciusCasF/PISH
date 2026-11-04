@@ -1,0 +1,35 @@
+// Ponto de entrada do firmware da pulseira SoundWatch.
+// Cada parte do plano é um componente em components/; aqui só se
+// inicializa o sistema e se liga o console de testes.
+
+#include "esp_err.h"
+#include "esp_log.h"
+#include "esp_system.h"
+#include "nvs_flash.h"
+
+#include "dev_console.h"
+
+static const char *TAG = "main";
+
+// A NVS guarda configurações, como o fone pareado (Parte 1).
+static void init_nvs(void)
+{
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        err = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(err);
+}
+
+void app_main(void)
+{
+    init_nvs();
+
+    ESP_LOGI(TAG, "SoundWatch iniciando (ESP-IDF %s)", esp_get_idf_version());
+
+    ESP_ERROR_CHECK(dev_console_init());
+    // As próximas partes registram os comandos de teste aqui,
+    // antes de o console começar a ler o terminal.
+    ESP_ERROR_CHECK(dev_console_start());
+}

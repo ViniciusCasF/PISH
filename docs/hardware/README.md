@@ -2,7 +2,7 @@
 
 > **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
 >
-> **Última atualização:** 04/11/2026 · **Fase atual:** preparação (Parte 0)
+> **Última atualização:** 04/11/2026 · **Fase atual:** Parte 0 em andamento
 
 ## 1. Regras de uso
 
@@ -123,7 +123,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 
 | Componente (nome provisório) | Responsabilidade | Parte |
 |---|---|---|
-| `console` | Comandos de teste no terminal | 0 |
+| `dev_console` | Comandos de teste no terminal | 0 |
 | `bt_audio` | Busca, pareamento, conexão A2DP e envio do áudio | 1 |
 | `storage` | Cartão SD, arquivos e lista de músicas | 2 |
 | `player` | Decodificação do MP3, fila, tocar, pausar e volume | 2 |
@@ -137,7 +137,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 
 | Parte | Tema | Status | Concluída em |
 |---|---|---|---|
-| 0 | Ambiente e base | Não iniciada | — |
+| 0 | Ambiente e base | Em andamento (0.2 e 0.3 feitas) | — |
 | 1 | Conexão com o fone | Não iniciada | — |
 | 2 | Música do cartão no fone (MP3) | Não iniciada | — |
 | 3 | Tela, botões e botão giratório | Em andamento (3.1 feita) | — |
@@ -150,9 +150,9 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 Todo mundo da equipe compila e grava o mesmo projeto.
 
 - [ ] 0.1 Instalar o ESP-IDF e fixar a mesma versão para toda a equipe (registrar em Decisões).
-- [ ] 0.2 Criar o projeto em `firmware/`, com a pasta `components/` e um componente por parte.
-- [ ] 0.3 Ativar o Bluetooth Clássico com A2DP (Bluedroid) e uma partição de app grande.
-- [ ] 0.4 Console no terminal para os comandos de teste.
+- [x] 0.2 Criar o projeto em `firmware/`, com a pasta `components/` e um componente por parte (feito em 04/11/2026).
+- [x] 0.3 Ativar o Bluetooth Clássico com A2DP (Bluedroid) e uma partição de app grande, no `sdkconfig.defaults` (feito em 04/11/2026).
+- [ ] 0.4 Console no terminal para os comandos de teste. O código está pronto (componente `dev_console`, comandos `help`, `info`, `mem` e `restart`); falta testar na placa.
 
 **Pronto quando:** o projeto compila, grava no DevKit e responde a um comando no terminal.
 
@@ -273,6 +273,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | out/2026 | Cartão microSD por SPI, com módulo de 3,3 V (Adafruit 4682) | Sem regulador nem conversor de nível, não trava o MISO. SPI basta para MP3. O SDIO de 4 bits fica de fora porque usa o GPIO 12 |
 | out/2026 | Liga/desliga pelo botão, com sono profundo | Os botões de silicone são mais confortáveis que uma chave. O desligamento de verdade pelo pino EN do TPS63020 fica para a versão final |
 | 04/11/2026 | ESP-IDF como framework | Escolha da equipe |
+| 04/11/2026 | Componente do console com o nome `dev_console` | O ESP-IDF já tem um componente chamado `console` |
 | 04/11/2026 | Desligar a tela cortando o VCC por um transistor (GPIO 25) | A tela não tem pino BLK, e a luz de fundo fica acesa enquanto houver VCC. Um pino do ESP32 não aguenta a corrente da tela sozinho |
 | 04/11/2026 | Música em MP3 | É o formato do Jamendo e o mais simples de decodificar |
 | 04/11/2026 | Energia por último; apresentação pelo cabo USB | Não arriscar as baterias na apresentação |
@@ -284,7 +285,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | P-01 | ~~Confirmar que o DevKit tem o módulo ESP32-WROOM-32~~ Resolvida em 04/11/2026: é o ESP32-WROOM-32 | — |
 | P-02 | ~~Identificar os pinos do botão giratório~~ Resolvida em 04/11/2026: EC11 com clique, ver a [tabela de pinos](#42-pinos) | — |
 | P-03 | ~~Confirmar o controlador da tela e o pino BLK~~ Resolvida em 04/11/2026: controlador GC9A01, sem pino BLK | — |
-| P-04 | Definir e fixar a versão do ESP-IDF | Parte 0 |
+| P-04 | Definir e fixar a versão do ESP-IDF. O comando `info` mostra a versão instalada na extensão do VS Code. O código da Parte 0 foi conferido contra o ESP-IDF v5.5.6, mas ainda não foi compilado | Parte 0 |
 | P-05 | Revisar a licença do `esp_audio_codec` (licença própria da Espressif) ou escolher outro decodificador | Parte 2 |
 | P-06 | Definir o que será mostrado na apresentação do hardware | Marco |
 | P-07 | Ver se o módulo TPS63020 tem o pino EN | Parte 6 |
@@ -296,3 +297,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 04/11/2026 | Criação: componentes, alimentação, pinos, base do firmware, plano em 7 partes (energia por último), requisitos RH-01 a RH-16, decisões e pendências |
 | 04/11/2026 | ESP32-WROOM-32 confirmado (P-01). Pinos do botão giratório identificados (P-02, subparte 3.1). Tela sem pino BLK: GPIO 25 passa a desligar a tela por um transistor na Parte 6 |
 | 04/11/2026 | Controlador da tela confirmado: GC9A01 (P-03) |
+| 04/11/2026 | Parte 0: projeto ESP-IDF em `firmware/`, `sdkconfig.defaults` e componente `dev_console` (subpartes 0.2 e 0.3 feitas; 0.4 falta testar na placa) |
