@@ -25,7 +25,7 @@
 | Componente | Modelo | Função | Ligação | Situação |
 |---|---|---|---|---|
 | Microcontrolador | ESP32 DevKit (USB-C, CH340C), módulo ESP32-WROOM-32 (confirmado) | Bluetooth Clássico para o fone, Wi-Fi e controle de tudo | USB do computador nas Partes 0 a 5 | Comprado |
-| Tela | LCD TFT redonda 1,28", 240 × 240, controlador GC9A01 ([P-03](#9-pendências)). Pinos: RST, CS, DC, SDA, SCL, GND e VCC. Sem pino BLK: a luz de fundo fica acesa enquanto houver VCC | Interface | SPI (HSPI), 3,3 V | Comprado |
+| Tela | LCD TFT redonda 1,28", 240 × 240, controlador GC9A01 (confirmado). Pinos: RST, CS, DC, SDA, SCL, GND e VCC. Sem pino BLK: a luz de fundo fica acesa enquanto houver VCC | Interface | SPI (HSPI), 3,3 V | Comprado |
 | Cartão | Breakout microSD 3V (Adafruit 4682 ou compatível) | Guardar as músicas | SPI (VSPI), 3,3 V | Comprado |
 | Botões | Push buttons de silicone, toque suave | Próxima, anterior e playlist | GPIO com pull-up interno | Comprado |
 | Botão giratório | Encoder EC11 com clique: 3 pinos de um lado (A, comum, B), 2 do outro (clique) e 2 abas de metal só para fixar | Volume; o clique toca, pausa e liga ou desliga | GPIO com pull-up interno | Comprado |
@@ -283,7 +283,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 |---|---|---|
 | P-01 | ~~Confirmar que o DevKit tem o módulo ESP32-WROOM-32~~ Resolvida em 04/11/2026: é o ESP32-WROOM-32 | — |
 | P-02 | ~~Identificar os pinos do botão giratório~~ Resolvida em 04/11/2026: EC11 com clique, ver a [tabela de pinos](#42-pinos) | — |
-| P-03 | Confirmar que o controlador da tela é o GC9A01 (anúncio ou verso da placa). O pino BLK já foi respondido: a tela não tem | Parte 3 |
+| P-03 | ~~Confirmar o controlador da tela e o pino BLK~~ Resolvida em 04/11/2026: controlador GC9A01, sem pino BLK | — |
 | P-04 | Definir e fixar a versão do ESP-IDF | Parte 0 |
 | P-05 | Revisar a licença do `esp_audio_codec` (licença própria da Espressif) ou escolher outro decodificador | Parte 2 |
 | P-06 | Definir o que será mostrado na apresentação do hardware | Marco |
@@ -295,3 +295,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 |---|---|
 | 04/11/2026 | Criação: componentes, alimentação, pinos, base do firmware, plano em 7 partes (energia por último), requisitos RH-01 a RH-16, decisões e pendências |
 | 04/11/2026 | ESP32-WROOM-32 confirmado (P-01). Pinos do botão giratório identificados (P-02, subparte 3.1). Tela sem pino BLK: GPIO 25 passa a desligar a tela por um transistor na Parte 6 |
+| 04/11/2026 | Controlador da tela confirmado: GC9A01 (P-03) |
