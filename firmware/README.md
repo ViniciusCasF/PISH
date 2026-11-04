@@ -22,7 +22,7 @@ Cada parte do plano vira um componente em `components/`, com o próprio cabeçal
 3. Pela paleta de comandos (Ctrl+Shift+P):
    - **ESP-IDF: Set Espressif Device Target** → `esp32`;
    - **ESP-IDF: Select Port to Use** → a porta COM do CH340.
-4. Rode **ESP-IDF: Build, Flash and Monitor** (ou o ícone de chama na barra de baixo). A primeira compilação demora alguns minutos.
+4. Rode **ESP-IDF: Build, Flash and Monitor** (ou o ícone de chama na barra de baixo). A primeira compilação demora alguns minutos. Quando a extensão perguntar o método de gravação ("Select flash method"), escolha **UART**: o DevKit grava pelo chip USB-serial CH340.
 5. No monitor, aparece `soundwatch>`. Digite `help`, `info` e `mem`.
 
 - Se a gravação mostrar "Failed to connect", segure o botão **BOOT** da placa enquanto aparecer "Connecting...".
