@@ -1,3 +1,3 @@
 idf_component_register(SRCS "main.c"
                        INCLUDE_DIRS "."
-                       REQUIRES dev_console nvs_flash)
+                       REQUIRES bt_audio dev_console nvs_flash)

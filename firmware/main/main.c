@@ -7,6 +7,7 @@
 #include "esp_system.h"
 #include "nvs_flash.h"
 
+#include "bt_audio.h"
 #include "dev_console.h"
 
 static const char *TAG = "main";
@@ -29,6 +30,15 @@ void app_main(void)
     ESP_LOGI(TAG, "SoundWatch iniciando (ESP-IDF %s)", esp_get_idf_version());
 
     ESP_ERROR_CHECK(dev_console_init());
+
+    // Parte 1: conexão com o fone. Se o Bluetooth falhar, o console continua
+    // funcionando para o diagnóstico.
+    esp_err_t err = bt_audio_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "O Bluetooth não iniciou: %s", esp_err_to_name(err));
+    }
+    ESP_ERROR_CHECK(bt_audio_register_commands());
+
     // As próximas partes registram os comandos de teste aqui,
     // antes de o console começar a ler o terminal.
     ESP_ERROR_CHECK(dev_console_start());

@@ -138,7 +138,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | Parte | Tema | Status | Concluída em |
 |---|---|---|---|
 | 0 | Ambiente e base | Concluída | 04/11/2026 |
-| 1 | Conexão com o fone | Em andamento | — |
+| 1 | Conexão com o fone | Em andamento (código pronto, falta testar na placa) | — |
 | 2 | Música do cartão no fone (MP3) | Não iniciada | — |
 | 3 | Tela, botões e botão giratório | Em andamento (3.1 feita) | — |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
@@ -167,6 +167,8 @@ O ESP32 encontra, conecta e manda áudio para um fone Bluetooth comum. Requisito
 - [ ] 1.5 Opcional: receber os botões do fone (AVRCP).
 
 **Pronto quando:** o tom toca no fone escolhido e a conexão volta sozinha depois de reiniciar a placa.
+
+Código das subpartes 1.1 a 1.4: componente `bt_audio` (04/11/2026), com os comandos `bt_scan`, `bt_connect`, `bt_status`, `bt_tone`, `bt_disconnect` e `bt_forget`. As caixas são marcadas depois do teste na placa, pelo roteiro do [README do firmware](../../firmware/README.md#testar-a-parte-1).
 
 ### Parte 2 · Música do cartão no fone (MP3)
 
@@ -279,6 +281,10 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 04/11/2026 | Desligar a tela cortando o VCC por um transistor (GPIO 25) | A tela não tem pino BLK, e a luz de fundo fica acesa enquanto houver VCC. Um pino do ESP32 não aguenta a corrente da tela sozinho |
 | 04/11/2026 | Música em MP3 | É o formato do Jamendo e o mais simples de decodificar |
 | 04/11/2026 | Energia por último; apresentação pelo cabo USB | Não arriscar as baterias na apresentação |
+| 04/11/2026 | A pulseira é quem inicia as conexões Bluetooth: fica invisível para outros aparelhos e não aceita conexões de fora | Evita conexões não pedidas e deixa o estado da conexão previsível. A reconexão ao fone salvo é feita pela própria pulseira, a cada 10 s |
+| 04/11/2026 | Pareamento sem confirmação (SSP "Just Works") e senha 0000 no pareamento antigo | Os fones não têm tela nem teclado para confirmar uma senha |
+| 04/11/2026 | Só o último fone conectado fica salvo na NVS. O `bt_disconnect` pausa a reconexão até o próximo `bt_connect` ou até reiniciar | Basta um fone por pulseira, e a pausa permite testar sem a reconexão atrapalhar |
+| 04/11/2026 | Codificação SBC feita pela própria pilha Bluedroid (codec interno), com a fonte de áudio em PCM | É o caminho mais simples, e o MP3 da Parte 2 já sai do decodificador em PCM. A Espressif avisa que o codec interno vai sair numa versão futura do ESP-IDF ([P-08](#9-pendências)) |
 
 ## 9. Pendências
 
@@ -291,6 +297,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | P-05 | Revisar a licença do `esp_audio_codec` (licença própria da Espressif) ou escolher outro decodificador | Parte 2 |
 | P-06 | Definir o que será mostrado na apresentação do hardware | Marco |
 | P-07 | Ver se o módulo TPS63020 tem o pino EN | Parte 6 |
+| P-08 | Antes de trocar a versão do ESP-IDF, ver se o codec SBC interno do A2DP continua lá. Se tiver saído, passar para o codec externo (`CONFIG_BT_A2DP_USE_EXTERNAL_CODEC`, ver o exemplo `a2dp_source_aac` do v6.1) | Troca de versão do ESP-IDF |
 
 ## 10. Histórico
 
@@ -302,3 +309,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 04/11/2026 | Parte 0: projeto ESP-IDF em `firmware/`, `sdkconfig.defaults` e componente `dev_console` (subpartes 0.2 e 0.3 feitas; 0.4 falta testar na placa) |
 | 04/11/2026 | ESP-IDF fixado em v6.1.0 (P-04, subparte 0.1). Regra: repositório numa pasta sem acento nem espaço |
 | 04/11/2026 | **Parte 0 concluída.** Compilou e gravou no DevKit (ESP32 revisão v3.1, flash de 4 MB, ESP-IDF v6.1), e o comando `info` respondeu no terminal |
+| 04/11/2026 | Parte 1: componente `bt_audio` (busca, pareamento e conexão A2DP, tom de teste, fone salvo na NVS e reconexão automática) e os comandos de teste no console. A lógica de conexão foi testada numa simulação no computador; falta testar na placa. Decisões da conexão Bluetooth e pendência P-08 (codec interno do A2DP) |
