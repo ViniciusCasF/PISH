@@ -1,0 +1,292 @@
+# Hardware e firmware · documentação oficial
+
+> **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
+>
+> **Última atualização:** 04/11/2026 · **Fase atual:** preparação (Parte 0)
+
+## 1. Regras de uso
+
+1. Antes de desenvolver qualquer parte, leia este documento: os requisitos, as decisões, os pinos e o critério de "pronto" da parte.
+2. Todo requisito novo entra na [tabela de requisitos](#7-requisitos) com o próximo ID (RH-xx), a data, a parte e a origem.
+3. Toda decisão nova entra na [tabela de decisões](#8-decisões), com o motivo.
+4. Use só os pinos da [tabela de pinos](#42-pinos). Para mudar um pino, atualize a tabela antes do código.
+5. Até a Parte 6, tudo funciona pelo cabo USB. A bateria, o TP4056 e o TPS63020 ficam desconectados.
+6. Uma parte só está concluída quando cumpre o "pronto quando". Marque a data no [quadro de status](#6-plano-de-desenvolvimento).
+7. Toda mudança neste documento entra no [histórico](#10-histórico).
+
+## 2. Marcos
+
+| Marco | Quando | O que vale |
+|---|---|---|
+| Apresentação do hardware | Semana de 9/11/2026 | Alimentação pelo cabo USB, sem baterias. O que será mostrado ainda está em aberto ([P-06](#9-pendências)). |
+
+## 3. Componentes
+
+| Componente | Modelo | Função | Ligação | Situação |
+|---|---|---|---|---|
+| Microcontrolador | ESP32 DevKit (USB-C, CH340C), módulo ESP32-WROOM-32 ([P-01](#9-pendências)) | Bluetooth Clássico para o fone, Wi-Fi e controle de tudo | USB do computador nas Partes 0 a 5 | Comprado |
+| Tela | LCD TFT redonda 1,28", 240 × 240, controlador GC9A01 ([P-03](#9-pendências)) | Interface | SPI (HSPI), 3,3 V | Comprado |
+| Cartão | Breakout microSD 3V (Adafruit 4682 ou compatível) | Guardar as músicas | SPI (VSPI), 3,3 V | Comprado |
+| Botões | Push buttons de silicone, toque suave | Próxima, anterior e playlist | GPIO com pull-up interno | Comprado |
+| Botão giratório | Encoder com 6 pinos e 2 abas laterais ([P-02](#9-pendências)) | Volume; o clique toca, pausa e liga ou desliga | GPIO com pull-up interno | Comprado |
+| Regulador | TPS63020, saída de 3,3 V (buck-boost) | Bateria para 3,3 V | Pino 3V3 do DevKit | Comprado · só na Parte 6 |
+| Carregador | TP4056 com proteção, USB-C | Carregar e proteger a bateria | B+/B− na bateria, OUT+/OUT− na carga | Comprado · só na Parte 6 |
+| Bateria | 2 × 18650 iguais, em paralelo | Energia | TP4056 | Planejado · Parte 6 |
+
+**Para ter à mão durante o desenvolvimento**
+
+- Cartão microSD de 16 a 32 GB, em FAT32.
+- Um fone Bluetooth qualquer.
+- Cabo USB de dados (cabo só de carga não grava o código).
+- Protoboard e jumpers macho-fêmea.
+- Ferro de solda e estanho.
+- Para a Parte 6: suporte de 2 × 18650 ligado em paralelo, capacitor eletrolítico de 220 µF (10 V), 2 resistores de 100 kΩ e multímetro.
+- Opcional, para a vibração: motor de vibração tipo moeda, transistor NPN (BC337 ou 2N2222), diodo 1N4148 e resistor de 1 kΩ.
+
+## 4. Alimentação e pinos
+
+### 4.1 Alimentação
+
+**Partes 0 a 5 (fase atual):** o USB do computador alimenta o DevKit, e o regulador da própria placa gera os 3,3 V da tela e do cartão.
+
+```mermaid
+flowchart LR
+  pc["Computador (USB)"] --> esp["ESP32 DevKit<br/>regulador 3,3 V da placa"]
+  esp -->|"SPI (VSPI)"| sd["Breakout microSD 3V"]
+  esp -->|"SPI (HSPI)"| tela["Tela redonda 1,28 pol."]
+  bot["Botões de silicone"] --> esp
+  enc["Botão giratório"] --> esp
+  esp -.->|"Bluetooth Clássico (A2DP)"| fone["Fone Bluetooth"]
+```
+
+**Parte 6 (por último):** a bateria entra no lugar do USB.
+
+```mermaid
+flowchart LR
+  bat["2 × 18650 em paralelo"] -->|"B+ / B−"| tp["TP4056 com proteção"]
+  tp -->|"OUT+ / OUT−"| tps["TPS63020 3,3 V"]
+  tps -->|"3,3 V e capacitor de 220 µF"| esp["Pino 3V3 do DevKit"]
+  bat -.->|"divisor 100k / 100k"| adc["GPIO 35 (ADC)"]
+```
+
+- As duas pilhas precisam ser iguais e estar com a mesma tensão antes de ligar (diferença de até 0,1 V).
+- Confira o suporte com o multímetro: precisa dar uns 3,7 V. Se der 7,4 V, ele está em série.
+- Ligue a carga no OUT+/OUT− do TP4056, para a proteção cortar a energia quando a bateria esvaziar.
+- Meça a saída do TPS63020 antes de ligar na placa: precisa dar 3,3 V.
+- Enquanto o USB estiver ligado, deixe a bateria desconectada (tire o fio do OUT+). A ligação das duas fontes juntas fica para a placa final.
+
+### 4.2 Pinos
+
+Proposta, a confirmar na montagem.
+
+| Função | Sinal | GPIO | Observação |
+|---|---|---|---|
+| Cartão SD (VSPI) | SCK | 18 | |
+| | MISO (DO) | 19 | |
+| | MOSI (DI) | 23 | |
+| | CS | 5 | |
+| | DET | 39 | Opcional; só entrada, o módulo já tem o resistor |
+| Tela (HSPI) | SCL | 14 | |
+| | SDA | 13 | |
+| | CS | 15 | |
+| | DC | 27 | |
+| | RST | 26 | |
+| | BLK | 25 | Luz de fundo, com PWM |
+| Botão giratório | A | 32 | Pull-up interno |
+| | B | 33 | Pull-up interno |
+| | Clique | 4 | Tocar/pausar; segurar = liga/desliga. Acorda do sono profundo |
+| Botões | Próxima | 21 | Pull-up interno |
+| | Anterior | 22 | Pull-up interno |
+| | Playlist | 16 | Pull-up interno |
+| Vibração | Transistor | 17 | Opcional |
+| Bateria | Divisor de tensão | 35 | Parte 6. ADC1, que funciona com o Wi-Fi ligado |
+
+- **Não usar:** 0, 2 e 12 (o ESP32 lê esses pinos ao ligar), 6 a 11 (memória flash da placa), 1 e 3 (serial do USB).
+- **Livres:** 34 e 36, só entrada e sem pull-up interno.
+- A tela e o cartão ficam em barramentos SPI separados, para um não disputar o barramento com o outro.
+
+## 5. Base do firmware
+
+| Item | Escolha |
+|---|---|
+| Framework | ESP-IDF, com a versão fixada na Parte 0 ([P-04](#9-pendências)); C/C++ com FreeRTOS |
+| Bluetooth | Bluedroid; A2DP como fonte de áudio (SBC, 44,1 kHz, estéreo); AVRCP opcional |
+| Música | MP3, 44,1 kHz, estéreo; decodificador proposto: `esp_audio_codec` ([P-05](#9-pendências)) |
+| Cartão | SPI, FATFS, FAT32, 16 a 32 GB |
+| Memória | Sem PSRAM: nada de buffer da tela inteira (240 × 240 × 2 = 115 KB). Wi-Fi e áudio Bluetooth juntos só a partir da subparte 4.8 |
+| Partições | App grande, sem OTA, até a atualização sem fio entrar no plano |
+
+Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próprio cabeçalho de funções. Cada componente é testado sozinho pelo console, e na integração as partes só chamam as funções umas das outras.
+
+| Componente (nome provisório) | Responsabilidade | Parte |
+|---|---|---|
+| `console` | Comandos de teste no terminal | 0 |
+| `bt_audio` | Busca, pareamento, conexão A2DP e envio do áudio | 1 |
+| `storage` | Cartão SD, arquivos e lista de músicas | 2 |
+| `player` | Decodificação do MP3, fila, tocar, pausar e volume | 2 |
+| `input` | Botões e botão giratório | 3 |
+| `display` | Tela redonda e luz de fundo | 3 |
+| `transfer` | Wi-Fi, mDNS, servidor HTTP e recebimento de arquivos | 4 |
+| `ui` | Interface gráfica e máquina de estados | 5 |
+| `power` | Bateria, medição da carga e sono profundo | 6 |
+
+## 6. Plano de desenvolvimento
+
+| Parte | Tema | Status | Concluída em |
+|---|---|---|---|
+| 0 | Ambiente e base | Não iniciada | — |
+| 1 | Conexão com o fone | Não iniciada | — |
+| 2 | Música do cartão no fone (MP3) | Não iniciada | — |
+| 3 | Tela, botões e botão giratório | Não iniciada | — |
+| 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
+| 5 | Interface e integração | Não iniciada | — |
+| 6 | Energia (por último, depois da apresentação) | Não iniciada | — |
+
+### Parte 0 · Ambiente e base
+
+Todo mundo da equipe compila e grava o mesmo projeto.
+
+- [ ] 0.1 Instalar o ESP-IDF e fixar a mesma versão para toda a equipe (registrar em Decisões).
+- [ ] 0.2 Criar o projeto em `firmware/`, com a pasta `components/` e um componente por parte.
+- [ ] 0.3 Ativar o Bluetooth Clássico com A2DP (Bluedroid) e uma partição de app grande.
+- [ ] 0.4 Console no terminal para os comandos de teste.
+
+**Pronto quando:** o projeto compila, grava no DevKit e responde a um comando no terminal.
+
+### Parte 1 · Conexão com o fone
+
+O ESP32 encontra, conecta e manda áudio para um fone Bluetooth comum. Requisitos: RH-03, RH-12.
+
+- [ ] 1.1 Buscar dispositivos e listar no terminal nome, endereço e sinal (RSSI), mostrando só os de áudio.
+- [ ] 1.2 Escolher o fone pelo número da lista, parear e conectar por A2DP.
+- [ ] 1.3 Tocar um tom de teste gerado pelo próprio ESP32, sem depender do cartão nem do MP3.
+- [ ] 1.4 Salvar o fone na memória (NVS), reconectar sozinho ao ligar e tratar quedas de conexão.
+- [ ] 1.5 Opcional: receber os botões do fone (AVRCP).
+
+**Pronto quando:** o tom toca no fone escolhido e a conexão volta sozinha depois de reiniciar a placa.
+
+### Parte 2 · Música do cartão no fone (MP3)
+
+O ESP32 lê um MP3 do cartão, decodifica e toca no fone. Requisitos: RH-01, RH-02, RH-03, RH-13.
+
+- [ ] 2.1 Montar o cartão por SPI (FAT32), listar os arquivos e medir a velocidade de leitura.
+- [ ] 2.2 Decodificar o `1.mp3` e mostrar no terminal a taxa, os canais e a duração.
+- [ ] 2.3 Ligar o decodificador ao Bluetooth com um buffer, com a leitura e o envio em tarefas separadas.
+- [ ] 2.4 Comandos no terminal: tocar, pausar, próxima, anterior e volume.
+- [ ] 2.5 Casos difíceis: arquivo em 48 kHz, arquivo corrompido e cartão removido.
+- [ ] 2.6 Continuar a música de onde parou depois de reiniciar.
+
+**Pronto quando:** uma playlist de teste toca do começo ao fim sem engasgar.
+
+Arquivos de teste: MP3, 44,1 kHz, estéreo. Dá para converter no Audacity.
+
+### Parte 3 · Tela, botões e botão giratório
+
+Pode ser feita em paralelo com as Partes 1 e 2. Requisito: RH-04.
+
+- [ ] 3.1 Identificar os pinos do botão giratório ([P-02](#9-pendências)).
+- [ ] 3.2 Botões com filtro de ruído e os eventos clique, duplo clique e segurar.
+- [ ] 3.3 Botão giratório pelo contador de pulsos do ESP32 (PCNT): giro e clique.
+- [ ] 3.4 Tela redonda: desenhar texto e formas e controlar a luz de fundo.
+- [ ] 3.5 Ligar os controles ao player da Parte 2.
+
+**Pronto quando:** dá para controlar a música só pelos botões, com a tela mostrando a faixa.
+
+### Parte 4 · Envio de músicas pelo Wi-Fi
+
+O app (por enquanto, um script no computador) envia músicas para o cartão pela rede de casa. Requisitos: RH-06, RH-07, RH-08.
+
+- [ ] 4.1 Conectar ao Wi-Fi de casa. Por enquanto, a senha vai pelo terminal; depois virá do app, por BLE.
+- [ ] 4.2 Aparecer na rede por mDNS (ex.: `soundwatch.local`).
+- [ ] 4.3 Servidor HTTP com o status: espaço livre e lista de músicas (a bateria entra na Parte 6).
+- [ ] 4.4 Receber arquivos em blocos, conferir o SHA-256, gravar e continuar envios interrompidos.
+- [ ] 4.5 Remover músicas e manter a lista do cartão atualizada.
+- [ ] 4.6 Fechar a porta ao terminar ou após 10 min sem uso.
+- [ ] 4.7 Testar do computador com um script (curl ou Python), sem esperar o app.
+- [ ] 4.8 Tocar música enquanto recebe arquivos, com Wi-Fi e Bluetooth juntos.
+
+**Pronto quando:** o script envia 10 músicas, uma queda no meio é retomada, e todas tocam depois.
+
+### Parte 5 · Interface e integração
+
+Requisito: RH-11.
+
+- [ ] 5.1 Máquina de estados: ligando, parado, tocando, modo de download e dormindo.
+- [ ] 5.2 Interface na tela: tocando agora, playlists, volume e bateria.
+- [ ] 5.3 Marca da academia parceira na interface.
+- [ ] 5.4 Juntar tudo e testar o uso completo, do envio das músicas até tocar no fone.
+
+**Pronto quando:** o uso completo funciona sem o terminal, só com os botões e a tela.
+
+### Parte 6 · Energia (por último)
+
+Fica para depois da apresentação, para não arriscar as baterias. Requisitos: RH-10, RH-15.
+
+- [ ] 6.1 Alimentar pela bateria (TP4056, TPS63020 e pino 3V3) e medir o consumo.
+- [ ] 6.2 Medir a carga pelo divisor de tensão no GPIO 35 e calibrar a leitura.
+- [ ] 6.3 Liga/desliga pelo clique do botão giratório, com sono profundo e a luz da tela apagada.
+- [ ] 6.4 Teste de autonomia tocando música.
+- [ ] 6.5 Opcional: desligamento de verdade pelo pino EN do TPS63020 ([P-07](#9-pendências)).
+
+**Pronto quando:** passa de 3 a 4 horas tocando, e desligada gasta o mínimo.
+
+### Depois do plano
+
+- Canal BLE com o app: pareamento e senha do Wi-Fi (RH-05).
+- Conexão com o AWS IoT Core por MQTT (RH-09).
+- Atualização do firmware sem fio (OTA).
+
+## 7. Requisitos
+
+RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
+
+| ID | Data | Requisito | Parte | Origem | Status |
+|---|---|---|---|---|---|
+| RH-01 | out/2026 | Tocar as músicas guardadas no cartão de memória num fone Bluetooth comum, sem o celular por perto | 2 | Documento Sprint 2 | Planejado |
+| RH-02 | out/2026 | Tocar também as músicas copiadas para o cartão pelo computador, para quem usa a pulseira sem o app | 2 | Documento Sprint 2 | Planejado |
+| RH-03 | out/2026 | Reconectar sozinha ao último fone usado e continuar a música de onde parou | 1 e 2 | Documento Sprint 2 | Planejado |
+| RH-04 | out/2026 | Controlar a reprodução (tocar, pausar, próxima, anterior, volume e navegar pelas playlists) pelos botões da pulseira | 3 | Documento Sprint 2 | Planejado |
+| RH-05 | out/2026 | Parear com o celular por Bluetooth e receber dele a senha do Wi-Fi | Depois do plano | Documento Sprint 2 | Planejado |
+| RH-06 | out/2026 | Entrar no modo de download: abrir uma porta na rede Wi-Fi para receber músicas do app e fechá-la ao terminar ou após 10 min sem uso | 4 | Documento Sprint 2 | Planejado |
+| RH-07 | out/2026 | Conferir cada arquivo recebido (hash) e continuar envios interrompidos de onde pararam | 4 | Documento Sprint 2 | Planejado |
+| RH-08 | out/2026 | Informar ao app a bateria, o espaço livre e as músicas guardadas, e apagar as músicas que o usuário remover | 4 e 6 | Documento Sprint 2 | Planejado |
+| RH-09 | out/2026 | Quando estiver no Wi-Fi, enviar à nuvem (AWS IoT Core) a bateria, o espaço livre e o histórico de músicas ouvidas e puladas | Depois do plano | Documento Sprint 2 | Planejado |
+| RH-10 | out/2026 | Ter autonomia de 3 a 4 horas tocando música | 6 | Documento Sprint 2 | Planejado |
+| RH-11 | out/2026 | Levar a marca da academia parceira no software | 5 | Documento Sprint 2 | Planejado |
+| RH-12 | 04/11/2026 | Buscar os dispositivos Bluetooth, listar no terminal os que podem ser conectados e deixar o usuário escolher o fone | 1 | Equipe | Planejado |
+| RH-13 | 04/11/2026 | Tocar músicas em MP3; o primeiro teste usa o arquivo `1.mp3` do cartão | 2 | Equipe | Planejado |
+| RH-14 | 04/11/2026 | Cada parte do firmware é um componente com funções reutilizáveis, testado sozinho antes da integração | Todas | Equipe | Planejado |
+| RH-15 | out/2026 | Ligar e desligar por um botão de silicone, sem chave deslizante, usando o sono profundo | 6 | Equipe | Planejado |
+| RH-16 | 04/11/2026 | A apresentação do hardware funciona pelo cabo USB, sem baterias | Marco | Equipe | Planejado |
+
+## 8. Decisões
+
+| Data | Decisão | Motivo |
+|---|---|---|
+| out/2026 | ESP32 clássico (DevKit com ESP32-WROOM-32) | Só o ESP32 clássico tem o Bluetooth Clássico (A2DP) que toca em fones comuns |
+| out/2026 | Sistema todo em 3,3 V | O ESP32, a tela e o cartão trabalham em 3,3 V, então basta um regulador |
+| out/2026 | Regulador TPS63020 de 3,3 V (buck-boost) | Funciona em toda a faixa da bateria de lítio (3,0 a 4,2 V). O AMS1117 e os step-down comuns (LM2596, MP1584, Mini-360) não funcionam a partir de 3,7 V |
+| out/2026 | Duas 18650 em paralelo | Dobra a capacidade, e o TP4056 carrega uma célula só (1S) |
+| out/2026 | Cartão microSD por SPI, com módulo de 3,3 V (Adafruit 4682) | Sem regulador nem conversor de nível, não trava o MISO. SPI basta para MP3. O SDIO de 4 bits fica de fora porque usa o GPIO 12 |
+| out/2026 | Liga/desliga pelo botão, com sono profundo | Os botões de silicone são mais confortáveis que uma chave. O desligamento de verdade pelo pino EN do TPS63020 fica para a versão final |
+| 04/11/2026 | ESP-IDF como framework | Escolha da equipe |
+| 04/11/2026 | Música em MP3 | É o formato do Jamendo e o mais simples de decodificar |
+| 04/11/2026 | Energia por último; apresentação pelo cabo USB | Não arriscar as baterias na apresentação |
+
+## 9. Pendências
+
+| ID | Pendência | Bloqueia |
+|---|---|---|
+| P-01 | Confirmar que o DevKit tem o módulo ESP32-WROOM-32 | Parte 1 |
+| P-02 | Identificar os 6 pinos do botão giratório (foto ou multímetro) | Parte 3 |
+| P-03 | Confirmar o controlador da tela (GC9A01) e se ela tem o pino BLK | Parte 3 |
+| P-04 | Definir e fixar a versão do ESP-IDF | Parte 0 |
+| P-05 | Revisar a licença do `esp_audio_codec` (licença própria da Espressif) ou escolher outro decodificador | Parte 2 |
+| P-06 | Definir o que será mostrado na apresentação do hardware | Marco |
+| P-07 | Ver se o módulo TPS63020 tem o pino EN | Parte 6 |
+
+## 10. Histórico
+
+| Data | Alteração |
+|---|---|
+| 04/11/2026 | Criação: componentes, alimentação, pinos, base do firmware, plano em 7 partes (energia por último), requisitos RH-01 a RH-16, decisões e pendências |

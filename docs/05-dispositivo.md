@@ -3,6 +3,8 @@
 > **Status:** proposta para discussão · **Última revisão:** set/2026
 >
 > Os valores de consumo e desempenho abaixo são **estimativas** para orientar o projeto e precisam ser medidos no protótipo (Fase 0 do [roadmap](12-roadmap-e-riscos.md)).
+>
+> **Hardware atual:** as peças compradas, os pinos e o plano de desenvolvimento estão na [documentação oficial do hardware](hardware/README.md), que vale sobre este documento em caso de conflito.
 
 ## 1. Objetivos do hardware
 

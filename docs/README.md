@@ -23,7 +23,8 @@
 | [02 — Análise crítica e melhorias](02-analise-e-melhorias.md) | **O que precisa mudar e por quê**; novas funcionalidades; priorização |
 | [03 — Requisitos](03-requisitos.md) | Requisitos funcionais e não funcionais, regras de negócio, histórias com critérios de aceite |
 | [04 — Arquitetura do sistema](04-arquitetura.md) | Diagramas de contexto e containers, fluxos (sequência), modelo de sincronização, falhas |
-| [05 — Dispositivo](05-dispositivo.md) | Hardware, energia, organização do cartão, firmware, estados, OTA, prototipagem |
+| [05 — Dispositivo](05-dispositivo.md) | Hardware, energia, organização do cartão, firmware, estados, OTA, prototipagem (proposta inicial) |
+| [Hardware e firmware — documentação oficial](hardware/README.md) | **Peças compradas, pinos, plano de desenvolvimento por partes, requisitos e decisões.** Vale sobre o 05 em caso de conflito |
 | [06 — App mobile](06-app-mobile.md) | Telas, navegação, BLE, funcionamento offline |
 | [07 — Banco de dados](07-banco-de-dados.md) | Modelo ER, tabelas, consultas, bancos locais, retenção, volumetria + [`schema.sql`](banco-de-dados/schema.sql) e a [versão MySQL](banco-de-dados/schema-mysql.sql) com [diagrama](banco-de-dados/diagrama-mysql-principal.png) |
 | [08 — Serviços de nuvem](08-servicos-de-nuvem.md) | Módulos, eventos, jobs, mapeamento AWS/GCP/Azure, implantação, **custos** |
@@ -36,7 +37,7 @@
 ## Ordem de leitura sugerida
 
 - **Todos:** 01 → 02 → 12 (perguntas em aberto).
-- **Hardware/firmware:** 05 → 04 §5–6 → 10 §3 e §5.
+- **Hardware/firmware:** [documentação oficial](hardware/README.md) primeiro; depois 05 → 04 §5–6 → 10 §3 e §5 como contexto.
 - **App:** 06 → 04 §5 → 10 §2–5.
 - **Backend/nuvem:** 08 → 07 → 04 §6 → 10.
 - **IA:** 09 → 07 §3.5 → 08 §8.
