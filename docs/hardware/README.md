@@ -24,11 +24,11 @@
 
 | Componente | Modelo | Função | Ligação | Situação |
 |---|---|---|---|---|
-| Microcontrolador | ESP32 DevKit (USB-C, CH340C), módulo ESP32-WROOM-32 ([P-01](#9-pendências)) | Bluetooth Clássico para o fone, Wi-Fi e controle de tudo | USB do computador nas Partes 0 a 5 | Comprado |
-| Tela | LCD TFT redonda 1,28", 240 × 240, controlador GC9A01 ([P-03](#9-pendências)) | Interface | SPI (HSPI), 3,3 V | Comprado |
+| Microcontrolador | ESP32 DevKit (USB-C, CH340C), módulo ESP32-WROOM-32 (confirmado) | Bluetooth Clássico para o fone, Wi-Fi e controle de tudo | USB do computador nas Partes 0 a 5 | Comprado |
+| Tela | LCD TFT redonda 1,28", 240 × 240, controlador GC9A01 ([P-03](#9-pendências)). Pinos: RST, CS, DC, SDA, SCL, GND e VCC. Sem pino BLK: a luz de fundo fica acesa enquanto houver VCC | Interface | SPI (HSPI), 3,3 V | Comprado |
 | Cartão | Breakout microSD 3V (Adafruit 4682 ou compatível) | Guardar as músicas | SPI (VSPI), 3,3 V | Comprado |
 | Botões | Push buttons de silicone, toque suave | Próxima, anterior e playlist | GPIO com pull-up interno | Comprado |
-| Botão giratório | Encoder com 6 pinos e 2 abas laterais ([P-02](#9-pendências)) | Volume; o clique toca, pausa e liga ou desliga | GPIO com pull-up interno | Comprado |
+| Botão giratório | Encoder EC11 com clique: 3 pinos de um lado (A, comum, B), 2 do outro (clique) e 2 abas de metal só para fixar | Volume; o clique toca, pausa e liga ou desliga | GPIO com pull-up interno | Comprado |
 | Regulador | TPS63020, saída de 3,3 V (buck-boost) | Bateria para 3,3 V | Pino 3V3 do DevKit | Comprado · só na Parte 6 |
 | Carregador | TP4056 com proteção, USB-C | Carregar e proteger a bateria | B+/B− na bateria, OUT+/OUT− na carga | Comprado · só na Parte 6 |
 | Bateria | 2 × 18650 iguais, em paralelo | Energia | TP4056 | Planejado · Parte 6 |
@@ -41,6 +41,7 @@
 - Protoboard e jumpers macho-fêmea.
 - Ferro de solda e estanho.
 - Para a Parte 6: suporte de 2 × 18650 ligado em paralelo, capacitor eletrolítico de 220 µF (10 V), 2 resistores de 100 kΩ e multímetro.
+- Para desligar a tela na Parte 6: um transistor PNP (BC327) ou um MOSFET canal P (AO3401), um resistor de 1 kΩ e um de 10 kΩ.
 - Opcional, para a vibração: motor de vibração tipo moeda, transistor NPN (BC337 ou 2N2222), diodo 1N4148 e resistor de 1 kΩ.
 
 ## 4. Alimentação e pinos
@@ -91,14 +92,16 @@ Proposta, a confirmar na montagem.
 | | CS | 15 | |
 | | DC | 27 | |
 | | RST | 26 | |
-| | BLK | 25 | Luz de fundo, com PWM |
+| | VCC | 3V3 | Nas Partes 0 a 5, direto no 3V3. Na Parte 6, passa por um transistor ligado no GPIO 25 |
 | Botão giratório | A | 32 | Pull-up interno |
 | | B | 33 | Pull-up interno |
-| | Clique | 4 | Tocar/pausar; segurar = liga/desliga. Acorda do sono profundo |
+| | Comum (pino do meio) | GND | |
+| | Clique | 4 | O outro pino do clique vai no GND. Tocar/pausar; segurar = liga/desliga. Acorda do sono profundo |
 | Botões | Próxima | 21 | Pull-up interno |
 | | Anterior | 22 | Pull-up interno |
 | | Playlist | 16 | Pull-up interno |
 | Vibração | Transistor | 17 | Opcional |
+| Tela | Liga/desliga da tela | 25 | Parte 6. Corta o VCC da tela por um transistor, porque ela não tem pino BLK |
 | Bateria | Divisor de tensão | 35 | Parte 6. ADC1, que funciona com o Wi-Fi ligado |
 
 - **Não usar:** 0, 2 e 12 (o ESP32 lê esses pinos ao ligar), 6 a 11 (memória flash da placa), 1 e 3 (serial do USB).
@@ -125,7 +128,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | `storage` | Cartão SD, arquivos e lista de músicas | 2 |
 | `player` | Decodificação do MP3, fila, tocar, pausar e volume | 2 |
 | `input` | Botões e botão giratório | 3 |
-| `display` | Tela redonda e luz de fundo | 3 |
+| `display` | Tela redonda | 3 |
 | `transfer` | Wi-Fi, mDNS, servidor HTTP e recebimento de arquivos | 4 |
 | `ui` | Interface gráfica e máquina de estados | 5 |
 | `power` | Bateria, medição da carga e sono profundo | 6 |
@@ -137,7 +140,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | 0 | Ambiente e base | Não iniciada | — |
 | 1 | Conexão com o fone | Não iniciada | — |
 | 2 | Música do cartão no fone (MP3) | Não iniciada | — |
-| 3 | Tela, botões e botão giratório | Não iniciada | — |
+| 3 | Tela, botões e botão giratório | Em andamento (3.1 feita) | — |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
 | 5 | Interface e integração | Não iniciada | — |
 | 6 | Energia (por último, depois da apresentação) | Não iniciada | — |
@@ -184,10 +187,10 @@ Arquivos de teste: MP3, 44,1 kHz, estéreo. Dá para converter no Audacity.
 
 Pode ser feita em paralelo com as Partes 1 e 2. Requisito: RH-04.
 
-- [ ] 3.1 Identificar os pinos do botão giratório ([P-02](#9-pendências)).
+- [x] 3.1 Identificar os pinos do botão giratório (feito em 04/11/2026, pela foto). Na montagem, confirmar o clique com o multímetro.
 - [ ] 3.2 Botões com filtro de ruído e os eventos clique, duplo clique e segurar.
 - [ ] 3.3 Botão giratório pelo contador de pulsos do ESP32 (PCNT): giro e clique.
-- [ ] 3.4 Tela redonda: desenhar texto e formas e controlar a luz de fundo.
+- [ ] 3.4 Tela redonda: desenhar texto e formas. Sem pino BLK, a tela só apaga na Parte 6.
 - [ ] 3.5 Ligar os controles ao player da Parte 2.
 
 **Pronto quando:** dá para controlar a música só pelos botões, com a tela mostrando a faixa.
@@ -224,7 +227,7 @@ Fica para depois da apresentação, para não arriscar as baterias. Requisitos: 
 
 - [ ] 6.1 Alimentar pela bateria (TP4056, TPS63020 e pino 3V3) e medir o consumo.
 - [ ] 6.2 Medir a carga pelo divisor de tensão no GPIO 35 e calibrar a leitura.
-- [ ] 6.3 Liga/desliga pelo clique do botão giratório, com sono profundo e a luz da tela apagada.
+- [ ] 6.3 Liga/desliga pelo clique do botão giratório, com sono profundo e a tela desligada pelo transistor no GPIO 25.
 - [ ] 6.4 Teste de autonomia tocando música.
 - [ ] 6.5 Opcional: desligamento de verdade pelo pino EN do TPS63020 ([P-07](#9-pendências)).
 
@@ -270,6 +273,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | out/2026 | Cartão microSD por SPI, com módulo de 3,3 V (Adafruit 4682) | Sem regulador nem conversor de nível, não trava o MISO. SPI basta para MP3. O SDIO de 4 bits fica de fora porque usa o GPIO 12 |
 | out/2026 | Liga/desliga pelo botão, com sono profundo | Os botões de silicone são mais confortáveis que uma chave. O desligamento de verdade pelo pino EN do TPS63020 fica para a versão final |
 | 04/11/2026 | ESP-IDF como framework | Escolha da equipe |
+| 04/11/2026 | Desligar a tela cortando o VCC por um transistor (GPIO 25) | A tela não tem pino BLK, e a luz de fundo fica acesa enquanto houver VCC. Um pino do ESP32 não aguenta a corrente da tela sozinho |
 | 04/11/2026 | Música em MP3 | É o formato do Jamendo e o mais simples de decodificar |
 | 04/11/2026 | Energia por último; apresentação pelo cabo USB | Não arriscar as baterias na apresentação |
 
@@ -277,9 +281,9 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 
 | ID | Pendência | Bloqueia |
 |---|---|---|
-| P-01 | Confirmar que o DevKit tem o módulo ESP32-WROOM-32 | Parte 1 |
-| P-02 | Identificar os 6 pinos do botão giratório (foto ou multímetro) | Parte 3 |
-| P-03 | Confirmar o controlador da tela (GC9A01) e se ela tem o pino BLK | Parte 3 |
+| P-01 | ~~Confirmar que o DevKit tem o módulo ESP32-WROOM-32~~ Resolvida em 04/11/2026: é o ESP32-WROOM-32 | — |
+| P-02 | ~~Identificar os pinos do botão giratório~~ Resolvida em 04/11/2026: EC11 com clique, ver a [tabela de pinos](#42-pinos) | — |
+| P-03 | Confirmar que o controlador da tela é o GC9A01 (anúncio ou verso da placa). O pino BLK já foi respondido: a tela não tem | Parte 3 |
 | P-04 | Definir e fixar a versão do ESP-IDF | Parte 0 |
 | P-05 | Revisar a licença do `esp_audio_codec` (licença própria da Espressif) ou escolher outro decodificador | Parte 2 |
 | P-06 | Definir o que será mostrado na apresentação do hardware | Marco |
@@ -290,3 +294,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | Data | Alteração |
 |---|---|
 | 04/11/2026 | Criação: componentes, alimentação, pinos, base do firmware, plano em 7 partes (energia por último), requisitos RH-01 a RH-16, decisões e pendências |
+| 04/11/2026 | ESP32-WROOM-32 confirmado (P-01). Pinos do botão giratório identificados (P-02, subparte 3.1). Tela sem pino BLK: GPIO 25 passa a desligar a tela por um transistor na Parte 6 |
