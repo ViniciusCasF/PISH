@@ -17,6 +17,10 @@ Cada parte do plano vira um componente em `components/`, com o próprio cabeçal
 
 ## Compilar e gravar no Windows (extensão ESP-IDF do VS Code)
 
+Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
+
+> **O caminho da pasta não pode ter acento nem espaço.** O ESP-IDF no Windows não aceita esses caracteres: com o repositório em `C:\Repositórios\PISH`, a compilação falha logo na configuração, com erros como "Permission denied" e "kconfigs.in not found". Clone o repositório numa pasta como `C:\dev\PISH`.
+
 1. Ligue o DevKit no USB com um cabo de dados. No Gerenciador de Dispositivos, ele aparece em "Portas (COM e LPT)" como **USB-SERIAL CH340 (COMx)**. Se não aparecer, instale o driver CH340.
 2. No VS Code, abra a pasta `firmware` (Arquivo → Abrir Pasta), não a raiz do repositório.
 3. Pela paleta de comandos (Ctrl+Shift+P):
