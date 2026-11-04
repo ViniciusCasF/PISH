@@ -2,7 +2,7 @@
 
 > **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
 >
-> **Última atualização:** 04/11/2026 · **Fase atual:** Parte 0 em andamento
+> **Última atualização:** 04/11/2026 · **Fase atual:** Parte 1 em andamento
 
 ## 1. Regras de uso
 
@@ -137,8 +137,8 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 
 | Parte | Tema | Status | Concluída em |
 |---|---|---|---|
-| 0 | Ambiente e base | Em andamento (0.1, 0.2 e 0.3 feitas) | — |
-| 1 | Conexão com o fone | Não iniciada | — |
+| 0 | Ambiente e base | Concluída | 04/11/2026 |
+| 1 | Conexão com o fone | Em andamento | — |
 | 2 | Música do cartão no fone (MP3) | Não iniciada | — |
 | 3 | Tela, botões e botão giratório | Em andamento (3.1 feita) | — |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
@@ -152,7 +152,7 @@ Todo mundo da equipe compila e grava o mesmo projeto.
 - [x] 0.1 Instalar o ESP-IDF e fixar a mesma versão para toda a equipe: v6.1.0 (feito em 04/11/2026). O repositório fica numa pasta sem acento nem espaço.
 - [x] 0.2 Criar o projeto em `firmware/`, com a pasta `components/` e um componente por parte (feito em 04/11/2026).
 - [x] 0.3 Ativar o Bluetooth Clássico com A2DP (Bluedroid) e uma partição de app grande, no `sdkconfig.defaults` (feito em 04/11/2026).
-- [ ] 0.4 Console no terminal para os comandos de teste. O código está pronto (componente `dev_console`, comandos `help`, `info`, `mem` e `restart`); falta testar na placa.
+- [x] 0.4 Console no terminal para os comandos de teste: componente `dev_console`, com os comandos `help`, `info`, `mem` e `restart` (feito em 04/11/2026).
 
 **Pronto quando:** o projeto compila, grava no DevKit e responde a um comando no terminal.
 
@@ -301,3 +301,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 04/11/2026 | Controlador da tela confirmado: GC9A01 (P-03) |
 | 04/11/2026 | Parte 0: projeto ESP-IDF em `firmware/`, `sdkconfig.defaults` e componente `dev_console` (subpartes 0.2 e 0.3 feitas; 0.4 falta testar na placa) |
 | 04/11/2026 | ESP-IDF fixado em v6.1.0 (P-04, subparte 0.1). Regra: repositório numa pasta sem acento nem espaço |
+| 04/11/2026 | **Parte 0 concluída.** Compilou e gravou no DevKit (ESP32 revisão v3.1, flash de 4 MB, ESP-IDF v6.1), e o comando `info` respondeu no terminal |
