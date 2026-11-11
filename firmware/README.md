@@ -12,6 +12,9 @@ firmware/
   components/
     dev_console/          console de testes no terminal (Parte 0)
     bt_audio/             busca, conexão A2DP e envio do áudio ao fone (Parte 1)
+    storage/              cartão microSD por SPI e lista de músicas (Parte 2)
+    player/               decodificação do MP3, buffer e controles (Parte 2)
+      minimp3/            decodificador de MP3 de terceiros (domínio público), sem alterações
 ```
 
 Cada parte do plano vira um componente em `components/`, com o próprio cabeçalho em `include/`.
@@ -33,7 +36,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 - Se a gravação mostrar "Failed to connect", segure o botão **BOOT** da placa enquanto aparecer "Connecting...".
 - Se o monitor avisar que o terminal não aceita sequências de escape, os comandos funcionam do mesmo jeito.
 - Para sair do monitor, use Ctrl+].
-- Depois de mudar o `sdkconfig.defaults`, rode **ESP-IDF: Full Clean** e compile de novo.
+- Depois de mudar o `sdkconfig.defaults`, apague o arquivo `firmware\sdkconfig` e compile de novo. O **Full Clean** sozinho não basta: ele não apaga esse arquivo, e as opções novas não entram.
 
 ## Comandos do console
 
@@ -49,6 +52,18 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `bt_tone [on\|off]` | Liga ou desliga o tom de teste de 441 Hz no fone |
 | `bt_disconnect` | Desconecta e pausa a reconexão automática até o próximo `bt_connect` ou até reiniciar |
 | `bt_forget` | Esquece o fone salvo e o pareamento |
+| `sd_mount` / `sd_unmount` | Monta o cartão / desmonta antes de tirá-lo |
+| `sd_info` | Mostra o modelo, o tamanho e o espaço livre do cartão |
+| `sd_ls [pasta]` | Lista os arquivos do cartão |
+| `sd_speed <arquivo>` | Lê um arquivo inteiro e mede a velocidade do cartão |
+| `tracks` | Lista as músicas (`.mp3`) do cartão, numeradas |
+| `rescan` | Monta o cartão, se preciso, e atualiza a lista de músicas |
+| `play [n]` | Toca a música `n`. Sem número, continua a pausada ou retoma a última de onde parou |
+| `pause` / `stop` | Pausa / para (o próximo `play` começa a música do início) |
+| `next` / `prev` | Próxima / anterior (depois de 3 s, o `prev` volta ao começo da música atual) |
+| `vol [0-100]` | Mostra ou muda o volume (fica salvo) |
+| `status` | Mostra a música, o tempo, o formato, o buffer, os engasgos e a pilha livre do player |
+| `mp3_info <n> [full]` | Mostra o formato da música `n` e mede a velocidade de decodificação (com `full`, o arquivo inteiro). Só com a música parada |
 
 ## Validar a Parte 0
 
@@ -87,3 +102,57 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
 - [x] 1.2 O `bt_connect` pareia e conecta.
 - [x] 1.3 O tom toca no fone.
 - [x] 1.4 A conexão volta sozinha depois do `restart` e depois de desligar e ligar o fone.
+
+## Testar a Parte 2
+
+### Antes de começar
+
+1. **Desligue o USB** e ligue o módulo microSD no ESP32. Os pinos do módulo podem ter os dois nomes, o de SPI e o de SDIO:
+
+   | Módulo microSD | ESP32 |
+   |---|---|
+   | 3V | 3V3 (nunca no 5V) |
+   | GND | GND |
+   | CLK | GPIO 18 |
+   | DO (ou DAT0) | GPIO 19 |
+   | DI (ou CMD) | GPIO 23 |
+   | CS (ou DAT3) | GPIO 5 |
+
+   Use fios curtos (até uns 15 cm). O DET fica solto por enquanto.
+2. **Prepare o cartão** no computador:
+   - formatado em FAT32 (cartões acima de 32 GB vêm em exFAT e precisam ser formatados);
+   - com o `1.mp3` e mais 2 ou 3 músicas em MP3, 44,1 kHz, estéreo;
+   - para a subparte 2.5: uma música em 48 kHz (dá para exportar no Audacity) e um arquivo estragado, por exemplo um `.txt` renomeado para `ruim.mp3`.
+3. **Apague o arquivo `firmware\sdkconfig`** antes de compilar. Esta parte liga opções novas: CPU a 240 MHz e nomes longos com acento. Se esquecer, a compilação para com a mensagem "Apague o arquivo firmware/sdkconfig".
+4. Compile e grave (**Build, Flash and Monitor**).
+
+### Roteiro
+
+1. No log do começo devem aparecer `Cartão montado em /sdcard` e `N músicas no cartão`.
+2. **2.1:** `sd_info`, `sd_ls` e `sd_speed 1.mp3`. Anote a velocidade: precisa passar de 40 KB/s, e o normal é bem mais.
+3. **2.2:** `tracks` e `mp3_info 1`. Confira a taxa, os canais e a duração. A linha "Decodificou" diz quantas vezes mais rápido que o tempo real o ESP32 decodifica: precisa passar de 2.
+4. **2.3:** conecte o fone (o salvo na Parte 1 conecta sozinho) e rode `play 1`. A música toca no fone. Rode `status` algumas vezes: "Engasgos" deve ficar em 0.
+5. **2.4:** teste `pause`, `play`, `next`, `prev`, `vol 40`, `vol 90` e `stop`.
+6. **2.5:**
+   - a música em 48 kHz toca na velocidade certa (nem lenta nem rápida);
+   - o arquivo estragado é pulado, com o aviso `Pulando ruim.mp3`;
+   - tire o cartão com a música tocando: o log mostra `O cartão parou de responder` e o player para. Recoloque e rode `rescan`.
+7. **2.6:** toque uma música por mais de 15 s e rode `restart`. Depois de ligar, `play` continua perto de onde parou (até 10 s antes).
+8. **Pronto quando:** `play 1` e deixe a lista inteira tocar. No fim, o `status` deve mostrar 0 engasgos.
+9. Me mande o resultado de `sd_speed 1.mp3`, `mp3_info 1`, `status` (com a pilha livre) e `mem`.
+
+### Se der problema
+
+- **"Cartão não encontrado":** confira os fios e se o módulo está no 3V3. Teste fios mais curtos ou outro cartão.
+- **"não está em FAT32":** formate o cartão no computador em FAT32.
+- **Engasgos:** me mande o `status` e o `sd_speed`.
+- **A música toca lenta, rápida ou com chiado:** me mande o `mp3_info` dela.
+
+### Validação
+
+- [ ] 2.1 O cartão monta, o `sd_ls` lista os arquivos e o `sd_speed` mede a velocidade.
+- [ ] 2.2 O `mp3_info` mostra a taxa, os canais e a duração do `1.mp3`.
+- [ ] 2.3 A música toca no fone sem engasgar.
+- [ ] 2.4 `play`, `pause`, `next`, `prev` e `vol` funcionam.
+- [ ] 2.5 A música em 48 kHz toca certa, o arquivo estragado é pulado e a retirada do cartão para o player sem travar.
+- [ ] 2.6 Depois do `restart`, o `play` continua de onde parou.

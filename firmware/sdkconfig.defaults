@@ -1,6 +1,6 @@
-# Configuração base do firmware (Parte 0). Valores que não estão aqui
-# ficam no padrão do ESP-IDF. Depois de mudar este arquivo, rode um
-# "Full Clean" para o sdkconfig ser gerado de novo.
+# Configuração base do firmware. Valores que não estão aqui ficam no padrão
+# do ESP-IDF. Depois de mudar este arquivo, apague o arquivo "sdkconfig"
+# (ao lado deste) e compile: ele é gerado de novo a partir daqui.
 
 CONFIG_IDF_TARGET="esp32"
 
@@ -19,3 +19,10 @@ CONFIG_BT_A2DP_ENABLE=y
 
 # Console no terminal pela UART do USB (subparte 0.4)
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+
+# CPU a 240 MHz: decodificar o MP3 junto com o Bluetooth (Parte 2)
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# Nomes de arquivo longos e com acento no cartão (Parte 2)
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_API_ENCODING_UTF_8=y

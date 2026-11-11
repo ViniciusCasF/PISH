@@ -1,0 +1,821 @@
+// Player de música (Parte 2).
+// Documentação oficial: docs/hardware/README.md, Parte 2.
+//
+// Como funciona:
+// - A tarefa "player" (núcleo 1) recebe os comandos por uma fila, lê e
+//   decodifica o MP3 em blocos de 256 amostras e escreve no buffer circular.
+// - O Bluetooth (núcleo 0) chama player_source() quando precisa de áudio e lê
+//   do buffer. Se o buffer esvaziar tocando, conta um engasgo (underrun).
+// - Quando o buffer enche, a tarefa espera 10 ms pela fila de comandos, então
+//   um comando nunca espera a decodificação.
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "nvs.h"
+#include "sdkconfig.h"
+
+#include "bt_audio.h"
+#include "mp3_stream.h"
+#include "pcm_ring.h"
+#include "player.h"
+#include "storage.h"
+
+#if defined(CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ) && CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ < 240
+#error "Apague o arquivo firmware/sdkconfig e compile de novo: a CPU precisa estar em 240 MHz (sdkconfig.defaults)."
+#endif
+
+static const char *TAG = "player";
+
+#define RING_SIZE        (32 * 1024)   // cerca de 186 ms de áudio
+#define CHUNK_FRAMES     256           // amostras estéreo por bloco
+#define TASK_STACK       (24 * 1024)   // o minimp3 usa uns 16 KB por quadro
+#define TASK_PRIORITY    5
+#define TASK_CORE        1             // o Bluetooth fica no núcleo 0
+#define QUEUE_LEN        8
+#define SAVE_EVERY_MS    10000         // grava a posição na NVS
+#define PREV_RESTART_MS  3000          // "anterior" depois disso volta ao começo
+#define DEFAULT_VOLUME   70
+#define BYTES_PER_MS     (MP3_OUT_RATE * 4 / 1000)
+
+#define NVS_NAMESPACE    "player"
+#define NVS_KEY_PATH     "path"
+#define NVS_KEY_OFFSET   "offset"
+#define NVS_KEY_VOLUME   "volume"
+
+typedef enum {
+    CMD_PLAY,
+    CMD_PAUSE,
+    CMD_TOGGLE,
+    CMD_STOP,
+    CMD_NEXT,
+    CMD_PREV,
+    CMD_LOAD,
+    CMD_INFO,
+} cmd_type_t;
+
+typedef struct {
+    cmd_type_t type;
+    int index;
+    uint32_t decode_ms;
+    player_file_info_t *info;
+} cmd_t;
+
+static TaskHandle_t s_task;
+static QueueHandle_t s_cmds;
+static SemaphoreHandle_t s_lock;   // lista de músicas e dados do status
+static SemaphoreHandle_t s_done;   // fim de um comando que espera resposta
+static esp_err_t s_cmd_result;
+
+static mp3_stream_t s_stream;
+static uint8_t *s_in_buf;
+static pcm_ring_t s_ring;
+
+static int16_t s_chunk[CHUNK_FRAMES * 2];
+static size_t s_chunk_len;          // bytes no bloco
+static size_t s_chunk_pos;          // bytes já escritos no buffer
+static mp3_result_t s_chunk_result; // motivo de o bloco ter vindo incompleto
+
+// Protegidos por s_lock.
+static char **s_tracks;
+static size_t s_track_count;
+static int s_current = -1;
+static char s_name[96];
+static mp3_info_t s_info;
+
+static volatile player_state_t s_state = PLAYER_STOPPED;
+static volatile bool s_draining;    // fim da lista: esperando o buffer esvaziar
+static volatile bool s_primed;      // o buffer já encheu desde o início da música
+static volatile uint32_t s_pos_ms;  // posição da decodificação
+static volatile uint32_t s_underruns;
+static volatile int s_volume = DEFAULT_VOLUME;
+static volatile int32_t s_gain;     // volume em Q15
+
+static bool s_open;                 // há um arquivo aberto
+static uint32_t s_resume_offset;    // de onde continuar a última música
+static char s_saved_path[STORAGE_PATH_MAX];
+static TickType_t s_last_save;
+static TickType_t s_last_yield;
+
+static void lock(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+}
+
+static void unlock(void)
+{
+    xSemaphoreGive(s_lock);
+}
+
+static const char *short_name(const char *path)
+{
+    size_t len = strlen(STORAGE_MOUNT_POINT);
+    if (strncmp(path, STORAGE_MOUNT_POINT, len) == 0 && path[len] == '/') {
+        return path + len + 1;
+    }
+    return path;
+}
+
+static void format_time(uint32_t ms, char *out, size_t size)
+{
+    uint32_t s = ms / 1000;
+    snprintf(out, size, "%lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60));
+}
+
+// ---------------------------------------------------------------------------
+// Volume e posição salvos na NVS
+// ---------------------------------------------------------------------------
+
+static void apply_volume_setting(int volume)
+{
+    if (volume < 0) {
+        volume = 0;
+    } else if (volume > 100) {
+        volume = 100;
+    }
+    s_volume = volume;
+    s_gain = (int32_t)(volume * volume * 32768 / 10000);  // curva quadrática, mais natural ao ouvido
+}
+
+static void load_settings(void)
+{
+    apply_volume_setting(DEFAULT_VOLUME);
+    nvs_handle_t h;
+    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    uint8_t volume;
+    if (nvs_get_u8(h, NVS_KEY_VOLUME, &volume) == ESP_OK) {
+        apply_volume_setting(volume);
+    }
+    size_t len = sizeof(s_saved_path);
+    if (nvs_get_str(h, NVS_KEY_PATH, s_saved_path, &len) != ESP_OK) {
+        s_saved_path[0] = '\0';
+    }
+    uint32_t offset;
+    if (nvs_get_u32(h, NVS_KEY_OFFSET, &offset) == ESP_OK) {
+        s_resume_offset = offset;
+    }
+    nvs_close(h);
+}
+
+static void save_volume(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, NVS_KEY_VOLUME, (uint8_t)s_volume);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+// Grava a música atual e a posição no arquivo, para continuar depois.
+static void save_position(uint32_t offset)
+{
+    s_last_save = xTaskGetTickCount();
+    lock();
+    if (s_current < 0 || (size_t)s_current >= s_track_count) {
+        unlock();
+        return;
+    }
+    snprintf(s_saved_path, sizeof(s_saved_path), "%s", s_tracks[s_current]);
+    unlock();
+
+    nvs_handle_t h;
+    if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_str(h, NVS_KEY_PATH, s_saved_path);
+        nvs_set_u32(h, NVS_KEY_OFFSET, offset);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Fonte de áudio do Bluetooth (roda na tarefa do Bluetooth)
+// ---------------------------------------------------------------------------
+
+static int32_t player_source(uint8_t *buf, int32_t len)
+{
+    size_t want = (size_t)len & ~(size_t)3;  // amostras estéreo inteiras
+    size_t n = pcm_ring_read(&s_ring, buf, want);
+    if (n < want && s_state == PLAYER_PLAYING && s_primed && !s_draining) {
+        s_underruns++;
+    }
+    return (int32_t)n;
+}
+
+// ---------------------------------------------------------------------------
+// Tarefa do player
+// ---------------------------------------------------------------------------
+
+static void handle_cmd(const cmd_t *cmd);
+
+static void wait_cmd(uint32_t ms)
+{
+    cmd_t cmd;
+    if (xQueueReceive(s_cmds, &cmd, pdMS_TO_TICKS(ms)) == pdTRUE) {
+        handle_cmd(&cmd);
+    }
+    s_last_yield = xTaskGetTickCount();
+}
+
+// Cede o núcleo de vez em quando, para o vigia de tarefas (watchdog) não
+// reclamar quando a decodificação fica muito tempo sem esperar.
+static void yield_if_busy(void)
+{
+    if (xTaskGetTickCount() - s_last_yield >= pdMS_TO_TICKS(200)) {
+        vTaskDelay(1);
+        s_last_yield = xTaskGetTickCount();
+    }
+}
+
+static void reset_chunk(void)
+{
+    s_chunk_len = 0;
+    s_chunk_pos = 0;
+    s_chunk_result = MP3_OK;
+}
+
+static void close_track(void)
+{
+    mp3_stream_close(&s_stream);
+    s_open = false;
+    reset_chunk();
+}
+
+static void stop_playback(void)
+{
+    close_track();
+    pcm_ring_reset(&s_ring);
+    s_primed = false;
+    s_draining = false;
+    s_state = PLAYER_STOPPED;
+    s_pos_ms = 0;
+    if (bt_audio_get_source() == player_source) {
+        bt_audio_stop();
+    }
+}
+
+static void clear_tracks(void)
+{
+    lock();
+    char **old = s_tracks;
+    size_t count = s_track_count;
+    s_tracks = NULL;
+    s_track_count = 0;
+    s_current = -1;
+    s_name[0] = '\0';
+    unlock();
+    storage_free_tracks(old, count);
+}
+
+static void card_removed(void)
+{
+    ESP_LOGE(TAG, "O cartão parou de responder (foi removido?). Recoloque e rode: rescan");
+    stop_playback();
+    clear_tracks();
+    storage_unmount();
+}
+
+// Abre a música "index" (ou a próxima que abrir). Com wrap, volta ao começo
+// da lista depois da última. Com flush, descarta o áudio do buffer.
+static bool start_track(int index, uint32_t offset, bool flush, bool wrap)
+{
+    char path[STORAGE_PATH_MAX];
+    size_t count = s_track_count;
+
+    for (size_t tries = 0; tries < count; tries++) {
+        int i = index + (int)tries;
+        if (i >= (int)count) {
+            if (!wrap) {
+                break;
+            }
+            i %= (int)count;
+        }
+        lock();
+        snprintf(path, sizeof(path), "%s", s_tracks[i]);
+        unlock();
+
+        close_track();
+        mp3_result_t r = mp3_stream_open(&s_stream, path, tries == 0 ? offset : 0, s_in_buf);
+        if (r == MP3_OK) {
+            if (flush) {
+                pcm_ring_reset(&s_ring);
+                s_primed = false;
+            }
+            s_open = true;
+            s_pos_ms = mp3_stream_position_ms(&s_stream);
+            lock();
+            s_current = i;
+            s_info = s_stream.info;
+            snprintf(s_name, sizeof(s_name), "%s", short_name(path));
+            unlock();
+
+            char dur[16];
+            format_time(s_info.duration_ms, dur, sizeof(dur));
+            ESP_LOGI(TAG, "Tocando %d/%u: %s (%s, %lu Hz, %s, %u kbps%s)", i + 1, (unsigned)count,
+                     s_name, dur, (unsigned long)s_info.sample_rate,
+                     s_info.channels == 1 ? "mono" : "estéreo", (unsigned)s_info.bitrate_kbps,
+                     s_info.vbr ? " VBR" : "");
+            save_position(s_stream.frame_offset);
+            return true;
+        }
+        if (r == MP3_ERR_IO && !storage_card_ok()) {
+            card_removed();
+            return false;
+        }
+        ESP_LOGW(TAG, "Pulando %s: %s.", short_name(path),
+                 r == MP3_ERR_FORMAT ? "não é um MP3 válido" : "erro de leitura");
+    }
+    return false;
+}
+
+static void begin_playback(int index, uint32_t offset)
+{
+    s_draining = false;
+    if (!start_track(index, offset, true, true)) {
+        if (s_track_count > 0) {
+            ESP_LOGE(TAG, "Nenhuma música da lista pôde ser aberta.");
+        }
+        stop_playback();
+        return;
+    }
+    s_state = PLAYER_PLAYING;
+    bt_audio_set_source(player_source);
+    if (bt_audio_start() != ESP_OK) {
+        ESP_LOGW(TAG, "O Bluetooth está desligado: a música não vai sair no fone.");
+    } else if (bt_audio_get_state() != BT_AUDIO_STATE_CONNECTED &&
+               bt_audio_get_state() != BT_AUDIO_STATE_STREAMING) {
+        ESP_LOGI(TAG, "O som começa quando o fone conectar.");
+    }
+}
+
+static void resume_playback(void)
+{
+    s_state = PLAYER_PLAYING;
+    bt_audio_set_source(player_source);
+    bt_audio_start();
+    ESP_LOGI(TAG, "Continuando.");
+}
+
+static void pause_playback(void)
+{
+    s_state = PLAYER_PAUSED;
+    bt_audio_stop();  // o fone recebe silêncio na hora; o buffer guarda o resto
+    save_position(s_stream.frame_offset);
+    char pos[16];
+    format_time(s_pos_ms, pos, sizeof(pos));
+    ESP_LOGI(TAG, "Pausado em %s.", pos);
+}
+
+// Fim da música atual (ou erro nela).
+static void on_track_end(mp3_result_t result)
+{
+    int next = s_current + 1;
+    close_track();
+
+    if (result == MP3_ERR_IO && !storage_card_ok()) {
+        card_removed();
+        return;
+    }
+    if (result != MP3_END) {
+        lock();
+        ESP_LOGW(TAG, "%s parou no meio: %s. Indo para a próxima.", s_name,
+                 result == MP3_ERR_FORMAT ? "arquivo com defeito" : "erro de leitura");
+        unlock();
+    }
+    if (!start_track(next, 0, false, false)) {
+        if (s_state != PLAYER_STOPPED) {
+            s_draining = true;  // acabou a lista: toca o que falta no buffer
+        }
+    }
+}
+
+// O buffer esvaziou depois da última música.
+static void finish_playlist(void)
+{
+    ESP_LOGI(TAG, "Fim da lista.");
+    stop_playback();
+    lock();
+    s_current = s_track_count > 0 ? 0 : -1;
+    unlock();
+    s_resume_offset = 0;
+    save_position(0);
+}
+
+static void apply_gain(int16_t *pcm, int samples)
+{
+    int32_t gain = s_gain;
+    if (gain >= 32768) {
+        return;
+    }
+    for (int i = 0; i < samples; i++) {
+        pcm[i] = (int16_t)((pcm[i] * gain) >> 15);
+    }
+}
+
+static void fill_chunk(void)
+{
+    mp3_result_t result;
+    int n = mp3_stream_read(&s_stream, s_chunk, CHUNK_FRAMES, &result);
+    apply_gain(s_chunk, n * 2);
+    s_chunk_len = (size_t)n * 4;
+    s_chunk_pos = 0;
+    s_chunk_result = result;
+    s_pos_ms = mp3_stream_position_ms(&s_stream);
+}
+
+static void play_step(void)
+{
+    if (s_draining) {
+        if (pcm_ring_used(&s_ring) == 0) {
+            finish_playlist();
+        } else {
+            wait_cmd(20);
+        }
+        return;
+    }
+    if (s_chunk_pos >= s_chunk_len) {
+        if (s_chunk_result != MP3_OK) {
+            on_track_end(s_chunk_result);
+        } else {
+            fill_chunk();
+        }
+        yield_if_busy();
+        return;
+    }
+
+    s_chunk_pos += pcm_ring_write(&s_ring, (const uint8_t *)s_chunk + s_chunk_pos,
+                                  s_chunk_len - s_chunk_pos);
+    if (pcm_ring_used(&s_ring) >= RING_SIZE / 2) {
+        s_primed = true;
+    }
+    if (s_chunk_pos < s_chunk_len) {
+        wait_cmd(10);  // buffer cheio: espera o Bluetooth consumir
+    }
+    if (s_state == PLAYER_PLAYING && s_open &&
+        xTaskGetTickCount() - s_last_save >= pdMS_TO_TICKS(SAVE_EVERY_MS)) {
+        save_position(s_stream.frame_offset);
+    }
+}
+
+static esp_err_t load_tracks(void)
+{
+    if (s_state != PLAYER_STOPPED) {
+        s_resume_offset = s_stream.frame_offset;  // continua dali depois da nova lista
+        save_position(s_resume_offset);
+    }
+    stop_playback();
+
+    if (!storage_is_mounted()) {
+        esp_err_t err = storage_mount();
+        if (err != ESP_OK) {
+            clear_tracks();
+            return err;
+        }
+    }
+    char **list = NULL;
+    size_t count = 0;
+    esp_err_t err = storage_find_tracks(&list, &count);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    lock();
+    char **old = s_tracks;
+    size_t old_count = s_track_count;
+    s_tracks = list;
+    s_track_count = count;
+    s_current = count > 0 ? 0 : -1;
+    s_name[0] = '\0';
+    // Continua de onde parou, se a última música ainda estiver no cartão.
+    bool found = false;
+    for (size_t i = 0; i < count; i++) {
+        if (strcmp(list[i], s_saved_path) == 0) {
+            s_current = (int)i;
+            found = true;
+            break;
+        }
+    }
+    unlock();
+    storage_free_tracks(old, old_count);
+    if (!found) {
+        s_resume_offset = 0;
+    }
+
+    ESP_LOGI(TAG, "%u músicas no cartão.", (unsigned)count);
+    if (found) {
+        ESP_LOGI(TAG, "Última música: %s. O play continua de onde parou.", short_name(s_saved_path));
+    }
+    return ESP_OK;
+}
+
+static esp_err_t analyze(int index, uint32_t decode_ms, player_file_info_t *out)
+{
+    if (s_state != PLAYER_STOPPED) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (index < 0 || (size_t)index >= s_track_count) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    char path[STORAGE_PATH_MAX];
+    lock();
+    snprintf(path, sizeof(path), "%s", s_tracks[index]);
+    unlock();
+
+    mp3_result_t r = mp3_stream_open(&s_stream, path, 0, s_in_buf);
+    if (r != MP3_OK) {
+        return r == MP3_ERR_FORMAT ? ESP_ERR_INVALID_RESPONSE : ESP_FAIL;
+    }
+    memset(out, 0, sizeof(*out));
+    out->sample_rate = s_stream.info.sample_rate;
+    out->channels = s_stream.info.channels;
+    out->bitrate_kbps = s_stream.info.bitrate_kbps;
+    out->vbr = s_stream.info.vbr;
+    out->duration_ms = s_stream.info.duration_ms;
+
+    uint64_t target = decode_ms == 0 ? UINT64_MAX : (uint64_t)decode_ms * MP3_OUT_RATE / 1000;
+    uint64_t total = 0;
+    int64_t start = esp_timer_get_time();
+    for (;;) {
+        int n = mp3_stream_read(&s_stream, s_chunk, CHUNK_FRAMES, &r);
+        total += (uint64_t)n;
+        if (n < CHUNK_FRAMES || total >= target) {
+            break;
+        }
+        yield_if_busy();
+    }
+    int64_t elapsed_us = esp_timer_get_time() - start;
+    out->decoded_ms = (uint32_t)(total * 1000 / MP3_OUT_RATE);
+    out->decode_time_ms = (uint32_t)(elapsed_us / 1000);
+    out->frames = s_stream.frames;
+    out->complete = r == MP3_END;
+    close_track();
+    return (r == MP3_OK || r == MP3_END) ? ESP_OK : ESP_ERR_INVALID_RESPONSE;
+}
+
+static void handle_cmd(const cmd_t *cmd)
+{
+    size_t count = s_track_count;
+
+    switch (cmd->type) {
+    case CMD_PLAY:
+        if (count == 0) {
+            ESP_LOGW(TAG, "Nenhuma música na lista. Coloque arquivos .mp3 no cartão e rode: rescan");
+            break;
+        }
+        if (cmd->index >= 0) {
+            begin_playback(cmd->index, 0);
+        } else if (s_state == PLAYER_PAUSED) {
+            resume_playback();
+        } else if (s_state == PLAYER_STOPPED) {
+            uint32_t offset = s_resume_offset;
+            s_resume_offset = 0;
+            begin_playback(s_current >= 0 ? s_current : 0, offset);
+        }
+        break;
+
+    case CMD_PAUSE:
+        if (s_state == PLAYER_PLAYING) {
+            pause_playback();
+        }
+        break;
+
+    case CMD_TOGGLE:
+        if (s_state == PLAYER_PLAYING) {
+            pause_playback();
+        } else {
+            cmd_t play = {.type = CMD_PLAY, .index = -1};
+            handle_cmd(&play);
+        }
+        break;
+
+    case CMD_STOP:
+        if (s_state != PLAYER_STOPPED) {
+            save_position(0);  // o próximo play começa a música do início
+            stop_playback();
+            s_resume_offset = 0;
+            ESP_LOGI(TAG, "Parado.");
+        }
+        break;
+
+    case CMD_NEXT:
+        if (count > 0) {
+            begin_playback(s_current < 0 ? 0 : (s_current + 1) % (int)count, 0);
+        }
+        break;
+
+    case CMD_PREV:
+        if (count > 0) {
+            int target = s_current < 0 ? 0 : s_current;
+            if (!(s_open && s_pos_ms > PREV_RESTART_MS)) {
+                target = (target - 1 + (int)count) % (int)count;
+            }
+            begin_playback(target, 0);
+        }
+        break;
+
+    case CMD_LOAD:
+        s_cmd_result = load_tracks();
+        xSemaphoreGive(s_done);
+        break;
+
+    case CMD_INFO:
+        s_cmd_result = analyze(cmd->index, cmd->decode_ms, cmd->info);
+        xSemaphoreGive(s_done);
+        break;
+    }
+}
+
+static void player_task(void *arg)
+{
+    for (;;) {
+        cmd_t cmd;
+        bool busy = s_state == PLAYER_PLAYING;
+        if (xQueueReceive(s_cmds, &cmd, busy ? 0 : portMAX_DELAY) == pdTRUE) {
+            handle_cmd(&cmd);
+            continue;
+        }
+        if (busy) {
+            play_step();
+        } else {
+            s_last_yield = xTaskGetTickCount();
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Funções públicas
+// ---------------------------------------------------------------------------
+
+esp_err_t player_init(void)
+{
+    if (s_task != NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    mp3_stream_init(&s_stream);
+    s_in_buf = malloc(MP3_IN_BUF);
+    uint8_t *ring_buf = malloc(RING_SIZE);
+    s_cmds = xQueueCreate(QUEUE_LEN, sizeof(cmd_t));
+    s_lock = xSemaphoreCreateMutex();
+    s_done = xSemaphoreCreateBinary();
+    if (s_in_buf == NULL || ring_buf == NULL || s_cmds == NULL || s_lock == NULL || s_done == NULL) {
+        ESP_LOGE(TAG, "Sem memória para o player.");
+        return ESP_ERR_NO_MEM;
+    }
+    pcm_ring_init(&s_ring, ring_buf, RING_SIZE);
+    load_settings();
+
+    if (xTaskCreatePinnedToCore(player_task, "player", TASK_STACK, NULL, TASK_PRIORITY, &s_task,
+                                TASK_CORE) != pdPASS) {
+        s_task = NULL;
+        ESP_LOGE(TAG, "Sem memória para a tarefa do player.");
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
+static esp_err_t send(cmd_type_t type, int index)
+{
+    if (s_task == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    cmd_t cmd = {.type = type, .index = index};
+    return xQueueSend(s_cmds, &cmd, pdMS_TO_TICKS(1000)) == pdTRUE ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+static esp_err_t send_and_wait(const cmd_t *cmd, uint32_t timeout_ms)
+{
+    if (s_task == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    xSemaphoreTake(s_done, 0);
+    if (xQueueSend(s_cmds, cmd, pdMS_TO_TICKS(1000)) != pdTRUE) {
+        return ESP_ERR_TIMEOUT;
+    }
+    if (xSemaphoreTake(s_done, pdMS_TO_TICKS(timeout_ms)) != pdTRUE) {
+        return ESP_ERR_TIMEOUT;
+    }
+    return s_cmd_result;
+}
+
+esp_err_t player_load_tracks(void)
+{
+    cmd_t cmd = {.type = CMD_LOAD};
+    return send_and_wait(&cmd, 30000);
+}
+
+size_t player_track_count(void)
+{
+    return s_track_count;
+}
+
+bool player_track_name(size_t index, char *out, size_t size)
+{
+    if (s_lock == NULL) {
+        return false;
+    }
+    lock();
+    bool ok = index < s_track_count;
+    if (ok) {
+        snprintf(out, size, "%s", short_name(s_tracks[index]));
+    }
+    unlock();
+    return ok;
+}
+
+esp_err_t player_play(int index)
+{
+    if (index >= 0 && (size_t)index >= s_track_count) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    return send(CMD_PLAY, index);
+}
+
+esp_err_t player_pause(void)
+{
+    return send(CMD_PAUSE, 0);
+}
+
+esp_err_t player_toggle(void)
+{
+    return send(CMD_TOGGLE, 0);
+}
+
+esp_err_t player_stop(void)
+{
+    return send(CMD_STOP, 0);
+}
+
+esp_err_t player_next(void)
+{
+    return send(CMD_NEXT, 0);
+}
+
+esp_err_t player_prev(void)
+{
+    return send(CMD_PREV, 0);
+}
+
+esp_err_t player_set_volume(int volume)
+{
+    if (volume < 0 || volume > 100) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    apply_volume_setting(volume);
+    save_volume();
+    return ESP_OK;
+}
+
+int player_get_volume(void)
+{
+    return s_volume;
+}
+
+void player_get_status(player_status_t *st)
+{
+    memset(st, 0, sizeof(*st));
+    st->state = s_state;
+    st->volume = s_volume;
+    st->underruns = s_underruns;
+    st->track = -1;
+    if (s_lock == NULL) {
+        return;
+    }
+    size_t buffered = pcm_ring_used(&s_ring);
+    st->buffer_ms = (uint32_t)(buffered / BYTES_PER_MS);
+    uint32_t pos = s_pos_ms;
+    st->position_ms = pos > st->buffer_ms ? pos - st->buffer_ms : 0;
+    st->stack_free = s_task != NULL ? (uint32_t)uxTaskGetStackHighWaterMark(s_task) : 0;
+
+    lock();
+    st->track = s_current;
+    st->track_count = s_track_count;
+    if (s_state != PLAYER_STOPPED) {
+        snprintf(st->name, sizeof(st->name), "%s", s_name);
+        st->duration_ms = s_info.duration_ms;
+        st->sample_rate = s_info.sample_rate;
+        st->channels = s_info.channels;
+        st->bitrate_kbps = s_info.bitrate_kbps;
+    } else if (s_current >= 0 && (size_t)s_current < s_track_count) {
+        snprintf(st->name, sizeof(st->name), "%s", short_name(s_tracks[s_current]));
+    }
+    unlock();
+}
+
+esp_err_t player_file_info(size_t index, uint32_t decode_ms, player_file_info_t *info)
+{
+    if (info == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    cmd_t cmd = {.type = CMD_INFO, .index = (int)index, .decode_ms = decode_ms, .info = info};
+    return send_and_wait(&cmd, decode_ms == 0 ? 600000 : decode_ms + 30000);
+}

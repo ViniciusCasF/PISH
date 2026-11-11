@@ -2,7 +2,7 @@
 
 > **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
 >
-> **Última atualização:** 11/11/2026 · **Fase atual:** Parte 1 concluída; próxima: Parte 2
+> **Última atualização:** 11/11/2026 · **Fase atual:** Parte 2 em andamento
 
 ## 1. Regras de uso
 
@@ -114,9 +114,10 @@ Proposta, a confirmar na montagem.
 |---|---|
 | Framework | ESP-IDF v6.1.0, pela extensão ESP-IDF do VS Code no Windows; C/C++ com FreeRTOS |
 | Bluetooth | Bluedroid; A2DP como fonte de áudio (SBC, 44,1 kHz, estéreo); AVRCP opcional |
-| Música | MP3, 44,1 kHz, estéreo; decodificador proposto: `esp_audio_codec` ([P-05](#9-pendências)) |
-| Cartão | SPI, FATFS, FAT32, 16 a 32 GB |
-| Memória | Sem PSRAM: nada de buffer da tela inteira (240 × 240 × 2 = 115 KB). Wi-Fi e áudio Bluetooth juntos só a partir da subparte 4.8. Com o Bluetooth ligado, sobram cerca de 167 KB (medido na Parte 1) |
+| Música | MP3 (camada 3). Decodificador: minimp3, domínio público (CC0), dentro do componente `player`. Outras taxas (48 kHz, 32 kHz...) e arquivos mono são convertidos para 44,1 kHz estéreo |
+| Cartão | SPI (VSPI, 20 MHz), FATFS, FAT32, 16 a 32 GB, nomes longos com acento (UTF-8) |
+| Memória | Sem PSRAM: nada de buffer da tela inteira (240 × 240 × 2 = 115 KB). Wi-Fi e áudio Bluetooth juntos só a partir da subparte 4.8. Com o Bluetooth ligado, sobram cerca de 167 KB (medido na Parte 1). O player usa uns 85 KB: buffer de áudio de 32 KB, leitura de 16 KB, pilha de 24 KB e decodificador de 11 KB |
+| CPU | 240 MHz. O Bluetooth fica no núcleo 0 e a decodificação do MP3 no núcleo 1 |
 | Partições | App grande, sem OTA, até a atualização sem fio entrar no plano |
 
 Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próprio cabeçalho de funções. Cada componente é testado sozinho pelo console, e na integração as partes só chamam as funções umas das outras.
@@ -139,7 +140,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 |---|---|---|---|
 | 0 | Ambiente e base | Concluída | 04/11/2026 |
 | 1 | Conexão com o fone | Concluída (1.5 opcional fica para depois) | 11/11/2026 |
-| 2 | Música do cartão no fone (MP3) | Não iniciada | — |
+| 2 | Música do cartão no fone (MP3) | Em andamento (código pronto, falta testar na placa) | — |
 | 3 | Tela, botões e botão giratório | Em andamento (3.1 feita) | — |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
 | 5 | Interface e integração | Não iniciada | — |
@@ -186,6 +187,8 @@ O ESP32 lê um MP3 do cartão, decodifica e toca no fone. Requisitos: RH-01, RH-
 **Pronto quando:** uma playlist de teste toca do começo ao fim sem engasgar.
 
 Arquivos de teste: MP3, 44,1 kHz, estéreo. Dá para converter no Audacity.
+
+Código das subpartes 2.1 a 2.6 (11/11/2026): componentes `storage` (cartão) e `player` (decodificação, buffer e controles). Comandos: `sd_mount`, `sd_unmount`, `sd_info`, `sd_ls`, `sd_speed`, `tracks`, `rescan`, `play`, `pause`, `stop`, `next`, `prev`, `vol`, `status` e `mp3_info`. A leitura, a conversão de taxa, os erros e o player foram testados numa simulação no computador; o decodificador em si e o cartão só podem ser testados na placa. Roteiro no [README do firmware](../../firmware/README.md#testar-a-parte-2).
 
 ### Parte 3 · Tela, botões e botão giratório
 
@@ -287,6 +290,14 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 04/11/2026 | Pareamento sem confirmação (SSP "Just Works") e senha 0000 no pareamento antigo | Os fones não têm tela nem teclado para confirmar uma senha |
 | 04/11/2026 | Só o último fone conectado fica salvo na NVS. O `bt_disconnect` pausa a reconexão até o próximo `bt_connect` ou até reiniciar | Basta um fone por pulseira, e a pausa permite testar sem a reconexão atrapalhar |
 | 04/11/2026 | Codificação SBC feita pela própria pilha Bluedroid (codec interno), com a fonte de áudio em PCM | É o caminho mais simples, e o MP3 da Parte 2 já sai do decodificador em PCM. A Espressif avisa que o codec interno vai sair numa versão futura do ESP-IDF ([P-08](#9-pendências)) |
+| 11/11/2026 | Decodificador minimp3, no lugar do `esp_audio_codec` | É de domínio público (CC0) e vem como código-fonte, de um arquivo só, guardado no repositório. O `esp_audio_codec` tem licença própria da Espressif e vem como biblioteca fechada. Só MP3 (camada 3): MP1 e MP2 ficam de fora |
+| 11/11/2026 | Conversão de taxa no próprio player (interpolação linear), com conta exata | O A2DP da pulseira só envia 44,1 kHz. A conta em inteiros não acumula erro, então a música não desafina com o tempo |
+| 11/11/2026 | CPU a 240 MHz e decodificação no núcleo 1 | O padrão do ESP-IDF é 160 MHz. Decodificar o MP3 e codificar o SBC ao mesmo tempo pede folga, e o Bluetooth fica sozinho no núcleo 0 |
+| 11/11/2026 | Buffer de áudio de 32 KB (cerca de 186 ms) entre o decodificador e o Bluetooth | Cobre as pausas de leitura do cartão sem engasgar. Na Parte 4, com o Wi-Fi, pode precisar diminuir |
+| 11/11/2026 | Volume por software, em curva quadrática, de 0 a 100 (padrão 70) | Funciona com qualquer fone. O volume do próprio fone (AVRCP) é a subparte opcional 1.5 |
+| 11/11/2026 | Posição salva na NVS a cada 10 s, ao pausar e ao trocar de música. O `stop` volta a música ao começo | Continuar de onde parou depois de reiniciar (RH-03), sem gastar a flash |
+| 11/11/2026 | Lista de até 200 músicas, em até 3 níveis de pastas, em ordem natural | Cabe na memória sem PSRAM. A lista completa do cartão fica para a Parte 4, com o índice do app |
+| 11/11/2026 | O cartão nunca é formatado pelo firmware, e a leitura confere se o cartão ainda está lá | Não apagar o cartão de ninguém por engano, e perceber a retirada do cartão durante a música (subparte 2.5) |
 
 ## 9. Pendências
 
@@ -296,7 +307,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | P-02 | ~~Identificar os pinos do botão giratório~~ Resolvida em 04/11/2026: EC11 com clique, ver a [tabela de pinos](#42-pinos) | — |
 | P-03 | ~~Confirmar o controlador da tela e o pino BLK~~ Resolvida em 04/11/2026: controlador GC9A01, sem pino BLK | — |
 | P-04 | ~~Definir e fixar a versão do ESP-IDF~~ Resolvida em 04/11/2026: v6.1.0, a instalada na extensão do VS Code | — |
-| P-05 | Revisar a licença do `esp_audio_codec` (licença própria da Espressif) ou escolher outro decodificador | Parte 2 |
+| P-05 | ~~Revisar a licença do `esp_audio_codec` ou escolher outro decodificador~~ Resolvida em 11/11/2026: minimp3, de domínio público (CC0) | — |
 | P-06 | Definir o que será mostrado na apresentação do hardware | Marco |
 | P-07 | Ver se o módulo TPS63020 tem o pino EN | Parte 6 |
 | P-08 | Antes de trocar a versão do ESP-IDF, ver se o codec SBC interno do A2DP continua lá. Se tiver saído, passar para o codec externo (`CONFIG_BT_A2DP_USE_EXTERNAL_CODEC`, ver o exemplo `a2dp_source_aac` do v6.1) | Troca de versão do ESP-IDF |
@@ -313,3 +324,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 04/11/2026 | **Parte 0 concluída.** Compilou e gravou no DevKit (ESP32 revisão v3.1, flash de 4 MB, ESP-IDF v6.1), e o comando `info` respondeu no terminal |
 | 04/11/2026 | Parte 1: componente `bt_audio` (busca, pareamento e conexão A2DP, tom de teste, fone salvo na NVS e reconexão automática) e os comandos de teste no console. A lógica de conexão foi testada numa simulação no computador; falta testar na placa. Decisões da conexão Bluetooth e pendência P-08 (codec interno do A2DP) |
 | 11/11/2026 | **Parte 1 concluída.** Na placa, a busca listou o fone, a conexão A2DP funcionou, o tom de teste tocou e o fone reconectou sozinho. Memória livre com o Bluetooth ligado: 167 KB (maior bloco: 110 KB) |
+| 11/11/2026 | Parte 2: componentes `storage` e `player`, decodificador minimp3 (P-05 resolvida), CPU a 240 MHz e nomes longos no cartão. A leitura, a conversão de taxa, os erros e o player foram testados numa simulação no computador; falta testar na placa |

@@ -9,6 +9,8 @@
 
 #include "bt_audio.h"
 #include "dev_console.h"
+#include "player.h"
+#include "storage.h"
 
 static const char *TAG = "main";
 
@@ -38,6 +40,17 @@ void app_main(void)
         ESP_LOGE(TAG, "O Bluetooth não iniciou: %s", esp_err_to_name(err));
     }
     ESP_ERROR_CHECK(bt_audio_register_commands());
+
+    // Parte 2: cartão e player. Sem cartão, os comandos continuam disponíveis
+    // e o "rescan" monta o cartão depois.
+    ESP_ERROR_CHECK(storage_register_commands());
+    err = player_init();
+    if (err == ESP_OK) {
+        player_load_tracks();
+    } else {
+        ESP_LOGE(TAG, "O player não iniciou: %s", esp_err_to_name(err));
+    }
+    ESP_ERROR_CHECK(player_register_commands());
 
     // As próximas partes registram os comandos de teste aqui,
     // antes de o console começar a ler o terminal.

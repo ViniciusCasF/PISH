@@ -74,8 +74,9 @@ esp_err_t bt_audio_disconnect(void);
 // Desconecta, apaga o fone salvo e o pareamento.
 esp_err_t bt_audio_forget(void);
 
-// Registra a fonte de áudio (NULL = silêncio).
+// Registra a fonte de áudio (NULL = silêncio) e devolve a atual.
 void bt_audio_set_source(bt_audio_source_t source);
+bt_audio_source_t bt_audio_get_source(void);
 
 // Começa ou para o envio do áudio. Se o fone ainda não estiver conectado,
 // o envio começa quando ele conectar.

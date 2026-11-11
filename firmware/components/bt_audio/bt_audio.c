@@ -981,6 +981,11 @@ void bt_audio_set_source(bt_audio_source_t source)
     s_source = source;
 }
 
+bt_audio_source_t bt_audio_get_source(void)
+{
+    return s_source;
+}
+
 esp_err_t bt_audio_start(void)
 {
     if (s_state == BT_AUDIO_STATE_OFF) {

@@ -177,8 +177,11 @@ static int cmd_bt_tone(int argc, char **argv)
     }
 
     if (!on) {
-        bt_audio_stop();
-        bt_audio_set_source(NULL);
+        // Só para o envio se o tom for a fonte atual, para não cortar a música.
+        if (bt_audio_get_source() == tone_source) {
+            bt_audio_stop();
+            bt_audio_set_source(NULL);
+        }
         s_tone_on = false;
         printf("Tom desligado.\n");
         return 0;
