@@ -2,7 +2,7 @@
 
 > **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
 >
-> **Última atualização:** 04/11/2026 · **Fase atual:** Parte 1 em andamento
+> **Última atualização:** 11/11/2026 · **Fase atual:** Parte 1 concluída; próxima: Parte 2
 
 ## 1. Regras de uso
 
@@ -116,7 +116,7 @@ Proposta, a confirmar na montagem.
 | Bluetooth | Bluedroid; A2DP como fonte de áudio (SBC, 44,1 kHz, estéreo); AVRCP opcional |
 | Música | MP3, 44,1 kHz, estéreo; decodificador proposto: `esp_audio_codec` ([P-05](#9-pendências)) |
 | Cartão | SPI, FATFS, FAT32, 16 a 32 GB |
-| Memória | Sem PSRAM: nada de buffer da tela inteira (240 × 240 × 2 = 115 KB). Wi-Fi e áudio Bluetooth juntos só a partir da subparte 4.8 |
+| Memória | Sem PSRAM: nada de buffer da tela inteira (240 × 240 × 2 = 115 KB). Wi-Fi e áudio Bluetooth juntos só a partir da subparte 4.8. Com o Bluetooth ligado, sobram cerca de 167 KB (medido na Parte 1) |
 | Partições | App grande, sem OTA, até a atualização sem fio entrar no plano |
 
 Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próprio cabeçalho de funções. Cada componente é testado sozinho pelo console, e na integração as partes só chamam as funções umas das outras.
@@ -138,7 +138,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | Parte | Tema | Status | Concluída em |
 |---|---|---|---|
 | 0 | Ambiente e base | Concluída | 04/11/2026 |
-| 1 | Conexão com o fone | Em andamento (código pronto, falta testar na placa) | — |
+| 1 | Conexão com o fone | Concluída (1.5 opcional fica para depois) | 11/11/2026 |
 | 2 | Música do cartão no fone (MP3) | Não iniciada | — |
 | 3 | Tela, botões e botão giratório | Em andamento (3.1 feita) | — |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
@@ -160,15 +160,17 @@ Todo mundo da equipe compila e grava o mesmo projeto.
 
 O ESP32 encontra, conecta e manda áudio para um fone Bluetooth comum. Requisitos: RH-03, RH-12.
 
-- [ ] 1.1 Buscar dispositivos e listar no terminal nome, endereço e sinal (RSSI), mostrando só os de áudio.
-- [ ] 1.2 Escolher o fone pelo número da lista, parear e conectar por A2DP.
-- [ ] 1.3 Tocar um tom de teste gerado pelo próprio ESP32, sem depender do cartão nem do MP3.
-- [ ] 1.4 Salvar o fone na memória (NVS), reconectar sozinho ao ligar e tratar quedas de conexão.
+- [x] 1.1 Buscar dispositivos e listar no terminal nome, endereço e sinal (RSSI), mostrando só os de áudio (feito em 11/11/2026).
+- [x] 1.2 Escolher o fone pelo número da lista, parear e conectar por A2DP (feito em 11/11/2026).
+- [x] 1.3 Tocar um tom de teste gerado pelo próprio ESP32, sem depender do cartão nem do MP3 (feito em 11/11/2026).
+- [x] 1.4 Salvar o fone na memória (NVS), reconectar sozinho ao ligar e tratar quedas de conexão (feito em 11/11/2026).
 - [ ] 1.5 Opcional: receber os botões do fone (AVRCP).
 
 **Pronto quando:** o tom toca no fone escolhido e a conexão volta sozinha depois de reiniciar a placa.
 
-Código das subpartes 1.1 a 1.4: componente `bt_audio` (04/11/2026), com os comandos `bt_scan`, `bt_connect`, `bt_status`, `bt_tone`, `bt_disconnect` e `bt_forget`. As caixas são marcadas depois do teste na placa, pelo roteiro do [README do firmware](../../firmware/README.md#testar-a-parte-1).
+Código das subpartes 1.1 a 1.4: componente `bt_audio` (04/11/2026), com os comandos `bt_scan`, `bt_connect`, `bt_status`, `bt_tone`, `bt_disconnect` e `bt_forget`. Testado na placa em 11/11/2026, pelo roteiro do [README do firmware](../../firmware/README.md#testar-a-parte-1).
+
+Memória com o Bluetooth ligado e o fone conectado: 167 KB livres, mínimo de 158 KB e maior bloco livre de 110 KB. É a base para medir o consumo do decodificador de MP3 na Parte 2.
 
 ### Parte 2 · Música do cartão no fone (MP3)
 
@@ -310,3 +312,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 04/11/2026 | ESP-IDF fixado em v6.1.0 (P-04, subparte 0.1). Regra: repositório numa pasta sem acento nem espaço |
 | 04/11/2026 | **Parte 0 concluída.** Compilou e gravou no DevKit (ESP32 revisão v3.1, flash de 4 MB, ESP-IDF v6.1), e o comando `info` respondeu no terminal |
 | 04/11/2026 | Parte 1: componente `bt_audio` (busca, pareamento e conexão A2DP, tom de teste, fone salvo na NVS e reconexão automática) e os comandos de teste no console. A lógica de conexão foi testada numa simulação no computador; falta testar na placa. Decisões da conexão Bluetooth e pendência P-08 (codec interno do A2DP) |
+| 11/11/2026 | **Parte 1 concluída.** Na placa, a busca listou o fone, a conexão A2DP funcionou, o tom de teste tocou e o fone reconectou sozinho. Memória livre com o Bluetooth ligado: 167 KB (maior bloco: 110 KB) |

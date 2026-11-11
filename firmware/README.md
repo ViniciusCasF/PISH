@@ -83,7 +83,7 @@ Se der problema:
 
 Validação (marque também as caixas da Parte 1 na [documentação oficial](../docs/hardware/README.md#parte-1--conexão-com-o-fone)):
 
-- [ ] 1.1 O `bt_scan` lista o fone com nome, endereço e sinal.
-- [ ] 1.2 O `bt_connect` pareia e conecta.
-- [ ] 1.3 O tom toca no fone.
-- [ ] 1.4 A conexão volta sozinha depois do `restart` e depois de desligar e ligar o fone.
+- [x] 1.1 O `bt_scan` lista o fone com nome, endereço e sinal.
+- [x] 1.2 O `bt_connect` pareia e conecta.
+- [x] 1.3 O tom toca no fone.
+- [x] 1.4 A conexão volta sozinha depois do `restart` e depois de desligar e ligar o fone.
