@@ -42,7 +42,7 @@ typedef struct {
     mp3dec_t dec;
     mp3_info_t info;
 
-    uint8_t *in;            // buffer de leitura (MP3_IN_BUF bytes, dado pelo chamador)
+    uint8_t *in;            // buffer de leitura (MP3_IN_BUF bytes, alinhado em 4, dado pelo chamador)
     size_t in_len;          // bytes válidos em "in"
     size_t in_pos;          // próximo byte a decodificar
     uint32_t in_file_pos;   // posição no arquivo de in[0]
@@ -69,7 +69,8 @@ void mp3_stream_init(mp3_stream_t *s);
 
 // Abre o arquivo, lê as informações e posiciona em "offset" (0 = começo).
 // Se outro arquivo estiver aberto, fecha antes.
-// "in_buf" precisa ter MP3_IN_BUF bytes e ficar válido até o close.
+// "in_buf" precisa ter MP3_IN_BUF bytes, começar num endereço múltiplo de 4
+// e ficar válido até o close.
 mp3_result_t mp3_stream_open(mp3_stream_t *s, const char *path, uint32_t offset, uint8_t *in_buf);
 
 // Entrega até "max_frames" amostras estéreo em "out" e devolve quantas

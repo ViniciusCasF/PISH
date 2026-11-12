@@ -662,7 +662,7 @@ esp_err_t player_init(void)
         return ESP_ERR_INVALID_STATE;
     }
     mp3_stream_init(&s_stream);
-    s_in_buf = malloc(MP3_IN_BUF);
+    s_in_buf = malloc(MP3_IN_BUF);  // RAM interna, alinhada e acessível por DMA (sem PSRAM)
     uint8_t *ring_buf = malloc(RING_SIZE);
     s_cmds = xQueueCreate(QUEUE_LEN, sizeof(cmd_t));
     s_lock = xSemaphoreCreateMutex();

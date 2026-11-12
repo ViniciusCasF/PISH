@@ -190,7 +190,7 @@ Arquivos de teste: MP3, 44,1 kHz, estéreo. Dá para converter no Audacity.
 
 Código das subpartes 2.1 a 2.6 (11/11/2026): componentes `storage` (cartão) e `player` (decodificação, buffer e controles). Comandos: `sd_mount`, `sd_unmount`, `sd_info`, `sd_ls`, `sd_speed`, `tracks`, `rescan`, `play`, `pause`, `stop`, `next`, `prev`, `vol`, `status` e `mp3_info`. A leitura, a conversão de taxa, os erros e o player foram testados numa simulação no computador; o decodificador em si e o cartão só podem ser testados na placa. Roteiro no [README do firmware](../../firmware/README.md#testar-a-parte-2).
 
-Primeiro teste na placa (12/11/2026): o cartão montou depois de formatado em FAT32 (estava em exFAT) e o `mp3_info` funcionou. No `play`, o link com o fone (Baseus Bowie MA10) congestionou: a fila de envio do A2DP cresceu e a memória acabou (`malloc failed` em `btc_media_aa_prep_sbc_2_send`). Correção: qualidade média do SBC (bitpool até 35) e buffers menores no player.
+Primeiro teste na placa (12/11/2026): o cartão montou depois de formatado em FAT32 (estava em exFAT) e o `mp3_info` funcionou. No `play`, o link com o fone (Baseus Bowie MA10) congestionou: a fila de envio do A2DP cresceu e a memória acabou (`malloc failed` em `btc_media_aa_prep_sbc_2_send`). Correção: qualidade média do SBC (bitpool até 35) e buffers menores no player. No segundo teste, perto do fone tocou perfeitamente e longe travava: era sinal. Correção: potência do Bluetooth até +9 dBm e leitura do cartão sem alocar memória.
 
 ### Parte 3 · Tela, botões e botão giratório
 
@@ -302,6 +302,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 11/11/2026 | O cartão nunca é formatado pelo firmware, e a leitura confere se o cartão ainda está lá | Não apagar o cartão de ninguém por engano, e perceber a retirada do cartão durante a música (subparte 2.5) |
 | 12/11/2026 | SBC em qualidade média: estéreo conjunto, bitpool até 35 (~229 kbps), proposto ao fone na conexão | Na qualidade máxima (bitpool 53, ~328 kbps), o link com o fone congestionou e a fila de envio do A2DP esgotou a memória. O exemplo da Espressif também reduz o bitpool |
 | 12/11/2026 | Buffer de áudio de 16 KB (~93 ms) e leitura do arquivo em blocos de 8 KB | Libera 24 KB para a fila do Bluetooth. O decodificador repõe o buffer 6,5 vezes mais rápido que o tempo real, e o cartão lê a 1,5 MB/s |
+| 12/11/2026 | Potência do Bluetooth de +3 a +9 dBm (o padrão do ESP-IDF é de 0 a +3 dBm) | No teste, longe do fone o áudio travava e perto funcionava: era sinal. +6 dB dobram o alcance em campo aberto. Gasta um pouco mais de bateria: rever na Parte 6 |
+| 12/11/2026 | Leitura do cartão direto no buffer do player, com o endereço alinhado como a posição no arquivo | Sem alinhamento, o driver do cartão aloca memória a cada leitura. Com o sinal fraco, a fila do Bluetooth esgota a memória e a leitura podia falhar e pular a música |
 
 ## 9. Pendências
 
@@ -331,3 +333,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 11/11/2026 | Parte 2: componentes `storage` e `player`, decodificador minimp3 (P-05 resolvida), CPU a 240 MHz e nomes longos no cartão. A leitura, a conversão de taxa, os erros e o player foram testados numa simulação no computador; falta testar na placa |
 | 12/11/2026 | Tabela de pinos: nomes dos pinos do módulo microSD (CMD, D0, D3...), sem mudar nenhum GPIO |
 | 12/11/2026 | Parte 2 na placa: subpartes 2.1 e 2.2 feitas (1525 KB/s; MP3 decodificado 6,5 vezes mais rápido que o tempo real). O `play` esgotou a memória com o link congestionado: SBC passa para a qualidade média (bitpool até 35) e o player usa 24 KB a menos |
+| 12/11/2026 | Segundo teste: perto do fone toca perfeitamente; longe, o sinal fraco congestiona o link. Potência do Bluetooth passa para +3 a +9 dBm, e a leitura do cartão deixa de alocar memória durante a música |

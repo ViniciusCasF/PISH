@@ -848,6 +848,9 @@ esp_err_t bt_audio_init(void)
     esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
     CHECK(esp_bt_controller_init(&bt_cfg), "iniciar o controlador Bluetooth");
     CHECK(esp_bt_controller_enable(ESP_BT_MODE_CLASSIC_BT), "ligar o controlador Bluetooth");
+    // Potência de transmissão de +3 a +9 dBm (o padrão é de 0 a +3 dBm): mais
+    // alcance até o fone. Precisa vir antes de qualquer transmissão.
+    CHECK(esp_bredr_tx_power_set(ESP_PWR_LVL_P3, ESP_PWR_LVL_P9), "definir a potência do Bluetooth");
 
     esp_bluedroid_config_t bd_cfg = BT_BLUEDROID_INIT_CONFIG_DEFAULT();  // SSP ligado
     CHECK(esp_bluedroid_init_with_cfg(&bd_cfg), "iniciar a pilha Bluedroid");

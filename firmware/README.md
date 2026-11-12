@@ -149,7 +149,8 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
   - **acima de 32 GB:** o Windows não oferece FAT32. Use um cartão de 16 a 32 GB ou um programa de formatação FAT32 de terceiros.
 - **Avisos que podem ser ignorados:** `gpio: conflict found for GPIO[5]` (o pino do CS continua reservado depois de uma tentativa de montagem que falhou), `cmd=52` e `cmd=5 ... command not supported` (o driver testando se é um cartão SDIO) e `L2CAP ... unknown PSM: 23` (o fone tentando abrir o controle remoto AVRCP, que é a subparte opcional 1.5).
 - **Engasgos:** me mande o `status` e o `sd_speed`.
-- **`l2cab is_cong_cback_context` e `malloc failed ... btc_media_aa_prep_sbc_2_send`:** o link com o fone congestionou e a fila de envio do Bluetooth encheu a memória. O firmware já propõe ao fone a qualidade média do SBC para evitar isso (no log, `Áudio: SBC 44,1 kHz estéreo, bitpool até 35`). Se ainda acontecer, aproxime o fone da placa e afaste a placa de metal e de outros aparelhos sem fio.
+- **`l2cab is_cong_cback_context` e `malloc failed ... btc_media_aa_prep_sbc_2_send`:** o link com o fone congestionou e a fila de envio do Bluetooth encheu a memória. O firmware já propõe ao fone a qualidade média do SBC para evitar isso (no log, `Áudio: SBC 44,1 kHz estéreo, bitpool até 35`). Se ainda acontecer, é sinal fraco: perto do fone deve tocar sem erro.
+- **Alcance curto:** a antena do ESP32 é a ponta do módulo com a trilha em zigue-zague, do lado oposto ao conector USB. Deixe essa ponta livre: para fora da placa de suporte e da protoboard, longe dos fios, do módulo microSD, de metal e da mão. O firmware já transmite com até +9 dBm.
 - **A música toca lenta, rápida ou com chiado:** me mande o `mp3_info` dela.
 
 ### Validação

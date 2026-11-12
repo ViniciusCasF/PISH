@@ -25,14 +25,21 @@ static int read_at(int fd, uint32_t pos, uint8_t *buf, size_t len)
 }
 
 // Completa o buffer de leitura, sem passar do fim do áudio.
+//
+// O que sobrou vai para o começo do buffer, deslocado de 0 a 3 bytes para que
+// a próxima leitura caia num endereço alinhado como a posição no arquivo. Assim
+// o driver do cartão lê direto no buffer, sem alocar memória: com o sinal do
+// fone fraco, a fila do Bluetooth pode esgotar a memória.
 static mp3_result_t refill(mp3_stream_t *s)
 {
-    if (s->in_pos > 0) {
-        size_t rest = s->in_len - s->in_pos;
-        memmove(s->in, s->in + s->in_pos, rest);
-        s->in_file_pos += (uint32_t)s->in_pos;
-        s->in_len = rest;
-        s->in_pos = 0;
+    size_t rest = s->in_len - s->in_pos;
+    uint32_t first = s->in_file_pos + (uint32_t)s->in_pos;  // primeiro byte ainda não usado
+    size_t pad = first % 4;
+    if (s->in_pos != pad) {
+        memmove(s->in + pad, s->in + s->in_pos, rest);
+        s->in_pos = pad;
+        s->in_len = pad + rest;
+        s->in_file_pos = first - (uint32_t)pad;
     }
     uint32_t file_pos = s->in_file_pos + (uint32_t)s->in_len;
     while (s->in_len < MP3_IN_BUF && !s->eof) {
