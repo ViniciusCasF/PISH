@@ -6,7 +6,7 @@
 
 #include "mp3_stream.h"
 
-#define REFILL_AT  (6 * 1024)    // lê mais quando sobram menos bytes que isso
+#define REFILL_AT  (4 * 1024)    // lê mais quando sobram menos bytes que isso
 #define MAX_JUNK   (128 * 1024)  // bytes seguidos sem áudio antes de desistir
 #define MAX_ID3    4             // etiquetas ID3v2 seguidas no começo
 #define FRAC_MUL   48693         // 32768 * 65536 / 44100: fase para fração Q15

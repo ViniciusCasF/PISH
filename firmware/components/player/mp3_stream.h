@@ -17,7 +17,7 @@
 #include "minimp3.h"
 
 #define MP3_OUT_RATE   44100       // taxa de saída
-#define MP3_IN_BUF     (16 * 1024) // buffer de leitura do arquivo
+#define MP3_IN_BUF     (8 * 1024)  // buffer de leitura do arquivo (5 quadros de 320 kbps)
 
 typedef enum {
     MP3_OK = 0,

@@ -149,12 +149,13 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
   - **acima de 32 GB:** o Windows não oferece FAT32. Use um cartão de 16 a 32 GB ou um programa de formatação FAT32 de terceiros.
 - **Avisos que podem ser ignorados:** `gpio: conflict found for GPIO[5]` (o pino do CS continua reservado depois de uma tentativa de montagem que falhou), `cmd=52` e `cmd=5 ... command not supported` (o driver testando se é um cartão SDIO) e `L2CAP ... unknown PSM: 23` (o fone tentando abrir o controle remoto AVRCP, que é a subparte opcional 1.5).
 - **Engasgos:** me mande o `status` e o `sd_speed`.
+- **`l2cab is_cong_cback_context` e `malloc failed ... btc_media_aa_prep_sbc_2_send`:** o link com o fone congestionou e a fila de envio do Bluetooth encheu a memória. O firmware já propõe ao fone a qualidade média do SBC para evitar isso (no log, `Áudio: SBC 44,1 kHz estéreo, bitpool até 35`). Se ainda acontecer, aproxime o fone da placa e afaste a placa de metal e de outros aparelhos sem fio.
 - **A música toca lenta, rápida ou com chiado:** me mande o `mp3_info` dela.
 
 ### Validação
 
-- [ ] 2.1 O cartão monta, o `sd_ls` lista os arquivos e o `sd_speed` mede a velocidade.
-- [ ] 2.2 O `mp3_info` mostra a taxa, os canais e a duração do `1.mp3`.
+- [x] 2.1 O cartão monta, o `sd_ls` lista os arquivos e o `sd_speed` mede a velocidade.
+- [x] 2.2 O `mp3_info` mostra a taxa, os canais e a duração do `1.mp3`.
 - [ ] 2.3 A música toca no fone sem engasgar.
 - [ ] 2.4 `play`, `pause`, `next`, `prev` e `vol` funcionam.
 - [ ] 2.5 A música em 48 kHz toca certa, o arquivo estragado é pulado e a retirada do cartão para o player sem travar.

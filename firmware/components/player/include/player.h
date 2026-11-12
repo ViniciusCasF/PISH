@@ -1,7 +1,7 @@
 // Player de música (Parte 2).
 //
 // Toca os MP3 do cartão no fone Bluetooth: lê e decodifica numa tarefa
-// própria (núcleo 1) e entrega o áudio ao bt_audio por um buffer de ~190 ms.
+// própria (núcleo 1) e entrega o áudio ao bt_audio por um buffer de ~93 ms.
 // Guarda o volume, a música e a posição na NVS, para continuar de onde parou.
 //
 // Uso:

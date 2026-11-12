@@ -35,7 +35,7 @@
 
 static const char *TAG = "player";
 
-#define RING_SIZE        (32 * 1024)   // cerca de 186 ms de áudio
+#define RING_SIZE        (16 * 1024)   // cerca de 93 ms de áudio; o decodificador repõe 6 vezes mais rápido
 #define CHUNK_FRAMES     256           // amostras estéreo por bloco
 #define TASK_STACK       (24 * 1024)   // o minimp3 usa uns 16 KB por quadro
 #define TASK_PRIORITY    5

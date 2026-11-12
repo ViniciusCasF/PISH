@@ -45,6 +45,7 @@ static const char *TAG = "bt_audio";
 #define CONNECT_TIMEOUT_TICKS 20     // desiste de uma tentativa de conexão
 #define MEDIA_TIMEOUT_TICKS   5      // repete um comando de áudio sem resposta
 #define NAME_DISCOVERY_MS     30000  // tempo extra da busca para ler os nomes
+#define SBC_MAX_BITPOOL       35     // qualidade média do SBC: ~229 kbps em 44,1 kHz estéreo
 
 #define CHECK(call, what)                                                       \
     do {                                                                        \
@@ -616,6 +617,48 @@ static void on_media_ack(const esp_a2d_cb_param_t *p)
     }
 }
 
+// Propõe ao fone a qualidade média do SBC (bitpool até 35) em vez da máxima
+// (53). Com a máxima, fones como o Baseus Bowie MA10 congestionam o link, e a
+// fila de envio do ESP-IDF cresce até ~110 KB e esgota a memória.
+static void set_preferred_codec(const esp_a2d_cb_param_t *p)
+{
+    const esp_a2d_mcc_t *caps = &p->a2d_report_snk_codec_caps_stat.mcc;
+    if (caps->type != ESP_A2D_MCT_SBC) {
+        return;
+    }
+    esp_a2d_cie_sbc_t c = caps->cie.sbc_info;
+    if (!(c.samp_freq & ESP_A2D_SBC_CIE_SF_44K) || !(c.ch_mode & ESP_A2D_SBC_CIE_CH_MODE_JOINT_STEREO) ||
+        !(c.block_len & ESP_A2D_SBC_CIE_BLOCK_LEN_16) || !(c.num_subbands & ESP_A2D_SBC_CIE_NUM_SUBBANDS_8) ||
+        !(c.alloc_mthd & ESP_A2D_SBC_CIE_ALLOC_MTHD_LOUDNESS)) {
+        ESP_LOGW(TAG, "O fone não aceita a configuração proposta do SBC; fica a padrão.");
+        return;
+    }
+    uint8_t min_bitpool = c.min_bitpool < 2 ? 2 : c.min_bitpool;
+    uint8_t max_bitpool = c.max_bitpool < SBC_MAX_BITPOOL ? c.max_bitpool : SBC_MAX_BITPOOL;
+    if (max_bitpool < min_bitpool) {
+        return;
+    }
+
+    esp_a2d_mcc_t pref;
+    memset(&pref, 0, sizeof(pref));
+    pref.type = ESP_A2D_MCT_SBC;
+    pref.cie.sbc_info.samp_freq = ESP_A2D_SBC_CIE_SF_44K;
+    pref.cie.sbc_info.ch_mode = ESP_A2D_SBC_CIE_CH_MODE_JOINT_STEREO;
+    pref.cie.sbc_info.block_len = ESP_A2D_SBC_CIE_BLOCK_LEN_16;
+    pref.cie.sbc_info.num_subbands = ESP_A2D_SBC_CIE_NUM_SUBBANDS_8;
+    pref.cie.sbc_info.alloc_mthd = ESP_A2D_SBC_CIE_ALLOC_MTHD_LOUDNESS;
+    pref.cie.sbc_info.min_bitpool = min_bitpool;
+    pref.cie.sbc_info.max_bitpool = max_bitpool;
+
+    esp_err_t err = esp_a2d_source_set_pref_mcc(p->a2d_report_snk_codec_caps_stat.conn_hdl, &pref);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Não foi possível propor a qualidade do áudio: %s", esp_err_to_name(err));
+        return;
+    }
+    ESP_LOGI(TAG, "Áudio: SBC 44,1 kHz estéreo, bitpool até %u (o fone aceita até %u).",
+             (unsigned)max_bitpool, (unsigned)c.max_bitpool);
+}
+
 static void on_a2dp_event(esp_a2d_cb_event_t event, const esp_a2d_cb_param_t *p)
 {
     switch (event) {
@@ -627,6 +670,15 @@ static void on_a2dp_event(esp_a2d_cb_event_t event, const esp_a2d_cb_param_t *p)
         break;
     case ESP_A2D_MEDIA_CTRL_ACK_EVT:
         on_media_ack(p);
+        break;
+    case ESP_A2D_REPORT_SNK_CODEC_CAPS_EVT:
+        set_preferred_codec(p);
+        break;
+    case ESP_A2D_SRC_SET_PREF_MCC_EVT:
+        if (p->a2d_set_pref_mcc_stat.set_status != ESP_BT_STATUS_SUCCESS) {
+            ESP_LOGW(TAG, "O fone recusou a qualidade proposta (código %d); fica a padrão.",
+                     p->a2d_set_pref_mcc_stat.set_status);
+        }
         break;
     default:
         ESP_LOGD(TAG, "Evento A2DP %d", event);

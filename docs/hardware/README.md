@@ -113,10 +113,10 @@ Proposta, a confirmar na montagem.
 | Item | Escolha |
 |---|---|
 | Framework | ESP-IDF v6.1.0, pela extensão ESP-IDF do VS Code no Windows; C/C++ com FreeRTOS |
-| Bluetooth | Bluedroid; A2DP como fonte de áudio (SBC, 44,1 kHz, estéreo); AVRCP opcional |
+| Bluetooth | Bluedroid; A2DP como fonte de áudio (SBC, 44,1 kHz, estéreo conjunto, qualidade média: bitpool até 35); AVRCP opcional |
 | Música | MP3 (camada 3). Decodificador: minimp3, domínio público (CC0), dentro do componente `player`. Outras taxas (48 kHz, 32 kHz...) e arquivos mono são convertidos para 44,1 kHz estéreo |
 | Cartão | SPI (VSPI, 20 MHz), FATFS, FAT32, 16 a 32 GB, nomes longos com acento (UTF-8) |
-| Memória | Sem PSRAM: nada de buffer da tela inteira (240 × 240 × 2 = 115 KB). Wi-Fi e áudio Bluetooth juntos só a partir da subparte 4.8. Com o Bluetooth ligado, sobram cerca de 167 KB (medido na Parte 1). O player usa uns 85 KB: buffer de áudio de 32 KB, leitura de 16 KB, pilha de 24 KB e decodificador de 11 KB |
+| Memória | Sem PSRAM: nada de buffer da tela inteira (240 × 240 × 2 = 115 KB). Wi-Fi e áudio Bluetooth juntos só a partir da subparte 4.8. Com o Bluetooth ligado, sobram cerca de 167 KB (medido na Parte 1). O player usa uns 60 KB: buffer de áudio de 16 KB, leitura de 8 KB, pilha de 24 KB e decodificador de 11 KB. Com o link congestionado, a fila de envio do A2DP pode ocupar até ~110 KB (27 pacotes de 4 KB) |
 | CPU | 240 MHz. O Bluetooth fica no núcleo 0 e a decodificação do MP3 no núcleo 1 |
 | Partições | App grande, sem OTA, até a atualização sem fio entrar no plano |
 
@@ -177,8 +177,8 @@ Memória com o Bluetooth ligado e o fone conectado: 167 KB livres, mínimo de 15
 
 O ESP32 lê um MP3 do cartão, decodifica e toca no fone. Requisitos: RH-01, RH-02, RH-03, RH-13.
 
-- [ ] 2.1 Montar o cartão por SPI (FAT32), listar os arquivos e medir a velocidade de leitura.
-- [ ] 2.2 Decodificar o `1.mp3` e mostrar no terminal a taxa, os canais e a duração.
+- [x] 2.1 Montar o cartão por SPI (FAT32), listar os arquivos e medir a velocidade de leitura (feito em 12/11/2026: 1525 KB/s).
+- [x] 2.2 Decodificar o `1.mp3` e mostrar no terminal a taxa, os canais e a duração (feito em 12/11/2026: 44,1 kHz, estéreo, 179 kbps VBR, 3:20, decodificado 6,5 vezes mais rápido que o tempo real, com a leitura do cartão).
 - [ ] 2.3 Ligar o decodificador ao Bluetooth com um buffer, com a leitura e o envio em tarefas separadas.
 - [ ] 2.4 Comandos no terminal: tocar, pausar, próxima, anterior e volume.
 - [ ] 2.5 Casos difíceis: arquivo em 48 kHz, arquivo corrompido e cartão removido.
@@ -189,6 +189,8 @@ O ESP32 lê um MP3 do cartão, decodifica e toca no fone. Requisitos: RH-01, RH-
 Arquivos de teste: MP3, 44,1 kHz, estéreo. Dá para converter no Audacity.
 
 Código das subpartes 2.1 a 2.6 (11/11/2026): componentes `storage` (cartão) e `player` (decodificação, buffer e controles). Comandos: `sd_mount`, `sd_unmount`, `sd_info`, `sd_ls`, `sd_speed`, `tracks`, `rescan`, `play`, `pause`, `stop`, `next`, `prev`, `vol`, `status` e `mp3_info`. A leitura, a conversão de taxa, os erros e o player foram testados numa simulação no computador; o decodificador em si e o cartão só podem ser testados na placa. Roteiro no [README do firmware](../../firmware/README.md#testar-a-parte-2).
+
+Primeiro teste na placa (12/11/2026): o cartão montou depois de formatado em FAT32 (estava em exFAT) e o `mp3_info` funcionou. No `play`, o link com o fone (Baseus Bowie MA10) congestionou: a fila de envio do A2DP cresceu e a memória acabou (`malloc failed` em `btc_media_aa_prep_sbc_2_send`). Correção: qualidade média do SBC (bitpool até 35) e buffers menores no player.
 
 ### Parte 3 · Tela, botões e botão giratório
 
@@ -293,11 +295,13 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 11/11/2026 | Decodificador minimp3, no lugar do `esp_audio_codec` | É de domínio público (CC0) e vem como código-fonte, de um arquivo só, guardado no repositório. O `esp_audio_codec` tem licença própria da Espressif e vem como biblioteca fechada. Só MP3 (camada 3): MP1 e MP2 ficam de fora |
 | 11/11/2026 | Conversão de taxa no próprio player (interpolação linear), com conta exata | O A2DP da pulseira só envia 44,1 kHz. A conta em inteiros não acumula erro, então a música não desafina com o tempo |
 | 11/11/2026 | CPU a 240 MHz e decodificação no núcleo 1 | O padrão do ESP-IDF é 160 MHz. Decodificar o MP3 e codificar o SBC ao mesmo tempo pede folga, e o Bluetooth fica sozinho no núcleo 0 |
-| 11/11/2026 | Buffer de áudio de 32 KB (cerca de 186 ms) entre o decodificador e o Bluetooth | Cobre as pausas de leitura do cartão sem engasgar. Na Parte 4, com o Wi-Fi, pode precisar diminuir |
+| 11/11/2026 | ~~Buffer de áudio de 32 KB (cerca de 186 ms) entre o decodificador e o Bluetooth~~ Substituída em 12/11/2026 | Cobre as pausas de leitura do cartão sem engasgar. Na Parte 4, com o Wi-Fi, pode precisar diminuir |
 | 11/11/2026 | Volume por software, em curva quadrática, de 0 a 100 (padrão 70) | Funciona com qualquer fone. O volume do próprio fone (AVRCP) é a subparte opcional 1.5 |
 | 11/11/2026 | Posição salva na NVS a cada 10 s, ao pausar e ao trocar de música. O `stop` volta a música ao começo | Continuar de onde parou depois de reiniciar (RH-03), sem gastar a flash |
 | 11/11/2026 | Lista de até 200 músicas, em até 3 níveis de pastas, em ordem natural | Cabe na memória sem PSRAM. A lista completa do cartão fica para a Parte 4, com o índice do app |
 | 11/11/2026 | O cartão nunca é formatado pelo firmware, e a leitura confere se o cartão ainda está lá | Não apagar o cartão de ninguém por engano, e perceber a retirada do cartão durante a música (subparte 2.5) |
+| 12/11/2026 | SBC em qualidade média: estéreo conjunto, bitpool até 35 (~229 kbps), proposto ao fone na conexão | Na qualidade máxima (bitpool 53, ~328 kbps), o link com o fone congestionou e a fila de envio do A2DP esgotou a memória. O exemplo da Espressif também reduz o bitpool |
+| 12/11/2026 | Buffer de áudio de 16 KB (~93 ms) e leitura do arquivo em blocos de 8 KB | Libera 24 KB para a fila do Bluetooth. O decodificador repõe o buffer 6,5 vezes mais rápido que o tempo real, e o cartão lê a 1,5 MB/s |
 
 ## 9. Pendências
 
@@ -326,3 +330,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 11/11/2026 | **Parte 1 concluída.** Na placa, a busca listou o fone, a conexão A2DP funcionou, o tom de teste tocou e o fone reconectou sozinho. Memória livre com o Bluetooth ligado: 167 KB (maior bloco: 110 KB) |
 | 11/11/2026 | Parte 2: componentes `storage` e `player`, decodificador minimp3 (P-05 resolvida), CPU a 240 MHz e nomes longos no cartão. A leitura, a conversão de taxa, os erros e o player foram testados numa simulação no computador; falta testar na placa |
 | 12/11/2026 | Tabela de pinos: nomes dos pinos do módulo microSD (CMD, D0, D3...), sem mudar nenhum GPIO |
+| 12/11/2026 | Parte 2 na placa: subpartes 2.1 e 2.2 feitas (1525 KB/s; MP3 decodificado 6,5 vezes mais rápido que o tempo real). O `play` esgotou a memória com o link congestionado: SBC passa para a qualidade média (bitpool até 35) e o player usa 24 KB a menos |
