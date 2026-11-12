@@ -118,10 +118,10 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
    | DI (ou CMD) | GPIO 23 |
    | CS (ou DAT3) | GPIO 5 |
 
-   Use fios curtos (até uns 15 cm). O DET fica solto por enquanto.
+   Use fios curtos (até uns 15 cm). Os outros pinos do módulo ficam soltos: DAT1 e DAT2 só servem no modo SDIO, e o DET (detecção do cartão) é opcional. Se o módulo tiver um pino 5V ou VIN, deixe solto também.
 2. **Prepare o cartão** no computador:
    - formatado em FAT32 (cartões acima de 32 GB vêm em exFAT e precisam ser formatados);
-   - com o `1.mp3` e mais 2 ou 3 músicas em MP3, 44,1 kHz, estéreo;
+   - com o `1.mp3` e mais 2 ou 3 músicas em MP3, 44,1 kHz, estéreo. O cartão pode ter outros arquivos: o firmware só lê os `.mp3`, nunca apaga nem formata o cartão, e procura em até 3 níveis de pastas (até 200 músicas);
    - para a subparte 2.5: uma música em 48 kHz (dá para exportar no Audacity) e um arquivo estragado, por exemplo um `.txt` renomeado para `ruim.mp3`.
 3. **Apague o arquivo `firmware\sdkconfig`** antes de compilar. Esta parte liga opções novas: CPU a 240 MHz e nomes longos com acento. Se esquecer, a compilação para com a mensagem "Apague o arquivo firmware/sdkconfig".
 4. Compile e grave (**Build, Flash and Monitor**).
