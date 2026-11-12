@@ -50,7 +50,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `bt_connect <n>` | Pareia e conecta ao fone número `n` da lista do `bt_scan`. Também aceita o endereço (`aa:bb:cc:dd:ee:ff`) |
 | `bt_status` | Mostra a conexão, o fone salvo, o tom, o modo do link, as pausas por fila cheia e a memória livre |
 | `bt_tone [on\|off]` | Liga ou desliga o tom de teste de 441 Hz no fone |
-| `bt_link [auto\|2m\|1m]` | Mostra ou muda a velocidade do link com o fone: quanto mais lento, mais longe alcança. Padrão: `2m` |
+| `bt_link [auto\|3m\|2m\|1m]` | Mostra ou muda a velocidade do link com o fone. `3m`: mais folga para reenviar pacotes, menos alcance; `1m`: mais alcance. Padrão: `2m` |
 | `bt_signal [segundos]` | Mede a força do sinal do fone uma vez por segundo (padrão: 10 s). 0 dB = forte; quanto mais negativo, mais fraco |
 | `bt_disconnect` | Desconecta e pausa a reconexão automática até o próximo `bt_connect` ou até reiniciar |
 | `bt_forget` | Esquece o fone salvo e o pareamento |
@@ -64,7 +64,8 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `pause` / `stop` | Pausa / para (o próximo `play` começa a música do início) |
 | `next` / `prev` | Próxima / anterior (depois de 3 s, o `prev` volta ao começo da música atual) |
 | `vol [0-100]` | Mostra ou muda o volume (fica salvo) |
-| `status` | Mostra a música, o tempo, o formato, o buffer, os engasgos e a pilha livre do player |
+| `radio [on\|off]` | Modo rádio (padrão: `on`): a música segue o relógio, e o trecho que o fone não recebe por falta de sinal é perdido. Com `off`, a música espera o sinal voltar |
+| `status` | Mostra a música, o tempo, o formato, o buffer, os engasgos, o modo rádio (e quanto foi perdido sem sinal) e a pilha livre do player |
 | `mp3_info <n> [full]` | Mostra o formato da música `n` e mede a velocidade de decodificação (com `full`, o arquivo inteiro). Só com a música parada |
 
 ## Validar a Parte 0

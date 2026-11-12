@@ -39,6 +39,8 @@ typedef struct {
     uint16_t bitrate_kbps;
     int volume;              // 0 a 100
     uint32_t underruns;      // vezes que o buffer esvaziou tocando (engasgos)
+    bool radio;              // modo rádio ligado
+    uint32_t dropped_ms;     // áudio descartado no modo rádio (o fone não recebeu a tempo)
     uint32_t buffer_ms;      // áudio guardado no buffer
     uint32_t stack_free;     // pilha livre da tarefa, em bytes (o menor valor já visto)
 } player_status_t;
@@ -76,6 +78,12 @@ esp_err_t player_next(void);
 esp_err_t player_prev(void);    // depois de 3 s, volta ao começo da música atual
 
 esp_err_t player_set_volume(int volume);  // 0 a 100
+
+// Modo rádio (ligado por padrão): a música segue o relógio, independente da
+// conexão. Se o sinal cai, o trecho perdido é descartado; quando volta, a
+// música está onde estaria. Desligado, a música espera o sinal voltar.
+void player_set_radio(bool on);
+bool player_get_radio(void);
 int player_get_volume(void);
 
 void player_get_status(player_status_t *status);
@@ -85,7 +93,7 @@ void player_get_status(player_status_t *status);
 esp_err_t player_file_info(size_t index, uint32_t decode_ms, player_file_info_t *info);
 
 // Registra os comandos de teste: tracks, rescan, play, pause, stop, next,
-// prev, vol, status e mp3_info.
+// prev, vol, radio, status e mp3_info.
 esp_err_t player_register_commands(void);
 
 #ifdef __cplusplus

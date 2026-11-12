@@ -45,6 +45,11 @@ static const char *TAG = "player";
 #define PREV_RESTART_MS  3000          // "anterior" depois disso volta ao começo
 #define DEFAULT_VOLUME   70
 #define BYTES_PER_MS     (MP3_OUT_RATE * 4 / 1000)
+#define BYTES_PER_SEC    (MP3_OUT_RATE * 4)
+// No modo rádio, o decodificador fica até 30 ms à frente do relógio. O ESP-IDF
+// lê o áudio em rajadas a cada 30 ms; com essa folga, o buffer (93 ms) aguenta
+// uns 30 ms de atraso numa rajada sem descartar nada, e não fica vazio entre elas.
+#define RADIO_LEAD_BYTES (30 * BYTES_PER_MS)
 
 #define NVS_NAMESPACE    "player"
 #define NVS_KEY_PATH     "path"
@@ -98,6 +103,16 @@ static volatile uint32_t s_pos_ms;  // posição da decodificação
 static volatile uint32_t s_underruns;
 static volatile int s_volume = DEFAULT_VOLUME;
 static volatile int32_t s_gain;     // volume em Q15
+
+// Modo rádio: a música segue o relógio, e não o Bluetooth. Se o sinal cai, o
+// trecho que o fone não recebeu é descartado; quando o sinal volta, a música
+// está onde estaria se nada tivesse acontecido.
+static volatile bool s_radio = true;
+static volatile bool s_bt_reading;  // o Bluetooth leu áudio desde o início ou a retomada
+static bool s_clock_running;        // o relógio do modo rádio está andando
+static int64_t s_clock_start_us;
+static uint64_t s_produced;         // bytes decodificados desde que o relógio começou
+static volatile uint64_t s_dropped; // bytes descartados porque o Bluetooth não levou a tempo
 
 static bool s_open;                 // há um arquivo aberto
 static uint32_t s_resume_offset;    // de onde continuar a última música
@@ -206,6 +221,9 @@ static int32_t player_source(uint8_t *buf, int32_t len)
 {
     size_t want = (size_t)len & ~(size_t)3;  // amostras estéreo inteiras
     size_t n = pcm_ring_read(&s_ring, buf, want);
+    if (n > 0) {
+        s_bt_reading = true;
+    }
     if (n < want && s_state == PLAYER_PLAYING && s_primed && !s_draining) {
         s_underruns++;
     }
@@ -237,6 +255,24 @@ static void yield_if_busy(void)
     }
 }
 
+// Para o relógio do modo rádio. Ele volta a andar quando o Bluetooth ler o
+// próximo áudio, para o começo da música nunca ser descartado.
+static void clock_stop(void)
+{
+    s_clock_running = false;
+    s_bt_reading = false;
+}
+
+// Bytes de áudio que já deveriam ter saído no fone desde que o relógio começou.
+static uint64_t clock_due_bytes(void)
+{
+    int64_t elapsed_us = esp_timer_get_time() - s_clock_start_us;
+    if (elapsed_us < 0) {
+        elapsed_us = 0;
+    }
+    return (uint64_t)elapsed_us * BYTES_PER_SEC / 1000000;
+}
+
 static void reset_chunk(void)
 {
     s_chunk_len = 0;
@@ -259,6 +295,7 @@ static void stop_playback(void)
     s_draining = false;
     s_state = PLAYER_STOPPED;
     s_pos_ms = 0;
+    clock_stop();
     if (bt_audio_get_source() == player_source) {
         bt_audio_stop();
     }
@@ -310,6 +347,7 @@ static bool start_track(int index, uint32_t offset, bool flush, bool wrap)
             if (flush) {
                 pcm_ring_reset(&s_ring);
                 s_primed = false;
+                clock_stop();
             }
             s_open = true;
             s_pos_ms = mp3_stream_position_ms(&s_stream);
@@ -369,6 +407,7 @@ static void resume_playback(void)
 static void pause_playback(void)
 {
     s_state = PLAYER_PAUSED;
+    clock_stop();
     bt_audio_stop();  // o fone recebe silêncio na hora; o buffer guarda o resto
     save_position(s_stream.frame_offset);
     char pos[16];
@@ -430,13 +469,25 @@ static void fill_chunk(void)
     s_chunk_len = (size_t)n * 4;
     s_chunk_pos = 0;
     s_chunk_result = result;
+    s_produced += s_chunk_len;
     s_pos_ms = mp3_stream_position_ms(&s_stream);
 }
 
 static void play_step(void)
 {
+    // Modo rádio: o relógio começa quando o Bluetooth lê o primeiro áudio. O
+    // que já está no buffer conta como decodificado à frente.
+    if (s_radio && !s_clock_running && s_bt_reading) {
+        s_clock_running = true;
+        s_clock_start_us = esp_timer_get_time();
+        s_produced = pcm_ring_used(&s_ring);
+    }
+    bool radio = s_radio && s_clock_running;
+
     if (s_draining) {
-        if (pcm_ring_used(&s_ring) == 0) {
+        // No modo rádio, a lista acaba quando o relógio passa do último áudio,
+        // mesmo que o fone não tenha recebido tudo.
+        if (pcm_ring_used(&s_ring) == 0 || (radio && clock_due_bytes() >= s_produced)) {
             finish_playlist();
         } else {
             wait_cmd(20);
@@ -446,6 +497,9 @@ static void play_step(void)
     if (s_chunk_pos >= s_chunk_len) {
         if (s_chunk_result != MP3_OK) {
             on_track_end(s_chunk_result);
+        } else if (radio && s_produced >= clock_due_bytes() + RADIO_LEAD_BYTES) {
+            wait_cmd(10);  // modo rádio: não decodifica à frente do relógio
+            return;
         } else {
             fill_chunk();
         }
@@ -459,7 +513,14 @@ static void play_step(void)
         s_primed = true;
     }
     if (s_chunk_pos < s_chunk_len) {
-        wait_cmd(10);  // buffer cheio: espera o Bluetooth consumir
+        if (radio) {
+            // O Bluetooth não levou o áudio a tempo (sinal fraco ou fone
+            // desconectado): descarta o resto do bloco e segue o relógio.
+            s_dropped += s_chunk_len - s_chunk_pos;
+            s_chunk_pos = s_chunk_len;
+        } else {
+            wait_cmd(10);  // buffer cheio: espera o Bluetooth consumir
+        }
     }
     if (s_state == PLAYER_PLAYING && s_open &&
         xTaskGetTickCount() - s_last_save >= pdMS_TO_TICKS(SAVE_EVERY_MS)) {
@@ -780,12 +841,24 @@ int player_get_volume(void)
     return s_volume;
 }
 
+void player_set_radio(bool on)
+{
+    s_radio = on;
+}
+
+bool player_get_radio(void)
+{
+    return s_radio;
+}
+
 void player_get_status(player_status_t *st)
 {
     memset(st, 0, sizeof(*st));
     st->state = s_state;
     st->volume = s_volume;
     st->underruns = s_underruns;
+    st->radio = s_radio;
+    st->dropped_ms = (uint32_t)(s_dropped / BYTES_PER_MS);
     st->track = -1;
     if (s_lock == NULL) {
         return;

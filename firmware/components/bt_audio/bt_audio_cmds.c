@@ -4,7 +4,7 @@
 //   bt_connect <n|end.>    conecta pelo número da lista ou pelo endereço
 //   bt_status              mostra a conexão e o fone salvo
 //   bt_tone [on|off]       liga ou desliga o tom de teste no fone
-//   bt_link [auto|2m|1m]   velocidade do link com o fone (mais lento = mais alcance)
+//   bt_link [auto|3m|2m|1m]   velocidade do link com o fone (mais lento = mais alcance)
 //   bt_signal [segundos]   mede a força do sinal do fone
 //   bt_disconnect          desconecta e pausa a reconexão automática
 //   bt_forget              esquece o fone salvo e o pareamento
@@ -227,21 +227,23 @@ static int cmd_bt_link(int argc, char **argv)
         bt_audio_link_mode_t mode;
         if (strcmp(argv[1], "auto") == 0) {
             mode = BT_AUDIO_LINK_AUTO;
+        } else if (strcmp(argv[1], "3m") == 0) {
+            mode = BT_AUDIO_LINK_3M;
         } else if (strcmp(argv[1], "2m") == 0) {
             mode = BT_AUDIO_LINK_2M;
         } else if (strcmp(argv[1], "1m") == 0) {
             mode = BT_AUDIO_LINK_1M;
         } else {
-            printf("Uso: bt_link [auto|2m|1m]\n");
+            printf("Uso: bt_link [auto|3m|2m|1m]\n");
             return 1;
         }
         bt_audio_set_link_mode(mode);
     } else if (argc > 2) {
-        printf("Uso: bt_link [auto|2m|1m]\n");
+        printf("Uso: bt_link [auto|3m|2m|1m]\n");
         return 1;
     }
     printf("Link: %s\n", bt_audio_link_mode_name(bt_audio_get_link_mode()));
-    printf("Quanto mais lento o modo, mais longe o sinal alcança. Vale na hora; volta ao 2m ao reiniciar.\n");
+    printf("3m tem mais folga para reenviar pacotes; 1m alcança mais longe. Vale na hora; volta ao 2m ao reiniciar.\n");
     return 0;
 }
 
@@ -349,8 +351,8 @@ esp_err_t bt_audio_register_commands(void)
         {.command = "bt_signal", .hint = "[segundos]",
          .help = "Mede a força do sinal do fone uma vez por segundo (padrão: 10 s)",
          .func = &cmd_bt_signal},
-        {.command = "bt_link", .hint = "[auto|2m|1m]",
-         .help = "Mostra ou muda a velocidade do link com o fone (mais lento = mais alcance)",
+        {.command = "bt_link", .hint = "[auto|3m|2m|1m]",
+         .help = "Mostra ou muda a velocidade do link com o fone (3m = mais folga, 1m = mais alcance)",
          .func = &cmd_bt_link},
     };
     for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {

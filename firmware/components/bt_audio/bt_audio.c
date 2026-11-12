@@ -476,6 +476,8 @@ static void finish_manual(esp_err_t result)
 static uint16_t link_mode_mask(bt_audio_link_mode_t mode)
 {
     switch (mode) {
+    case BT_AUDIO_LINK_3M:
+        return ESP_BT_ACL_PKT_TYPES_MASK_DM1 | PKT_NO_2M;  // o DM1 é obrigatório
     case BT_AUDIO_LINK_1M:
         return PKT_BASIC | PKT_NO_2M | PKT_NO_3M;
     case BT_AUDIO_LINK_2M:
@@ -1198,7 +1200,8 @@ bool bt_audio_is_auto_reconnect(void)
 
 esp_err_t bt_audio_set_link_mode(bt_audio_link_mode_t mode)
 {
-    if (mode != BT_AUDIO_LINK_AUTO && mode != BT_AUDIO_LINK_2M && mode != BT_AUDIO_LINK_1M) {
+    if (mode != BT_AUDIO_LINK_AUTO && mode != BT_AUDIO_LINK_3M && mode != BT_AUDIO_LINK_2M &&
+        mode != BT_AUDIO_LINK_1M) {
         return ESP_ERR_INVALID_ARG;
     }
     s_link_mode = mode;
@@ -1246,7 +1249,9 @@ const char *bt_audio_link_mode_name(bt_audio_link_mode_t mode)
 {
     switch (mode) {
     case BT_AUDIO_LINK_AUTO:
-        return "auto (até 3 Mbps)";
+        return "auto (todos os pacotes)";
+    case BT_AUDIO_LINK_3M:
+        return "3m (só 3 Mbps, mais folga, menos alcance)";
     case BT_AUDIO_LINK_2M:
         return "2m (até 2 Mbps)";
     case BT_AUDIO_LINK_1M:

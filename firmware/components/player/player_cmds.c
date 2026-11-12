@@ -6,6 +6,7 @@
 //   pause, stop            pausa ou para
 //   next, prev             próxima ou anterior
 //   vol [0-100]            mostra ou muda o volume
+//   radio [on|off]         modo rádio: a música segue o relógio, mesmo sem sinal
 //   status                 música, tempo, formato e engasgos
 //   mp3_info <n> [full]    formato e velocidade de decodificação de uma música
 
@@ -136,6 +137,24 @@ static int cmd_vol(int argc, char **argv)
     return 0;
 }
 
+static int cmd_radio(int argc, char **argv)
+{
+    if (argc == 2 && strcmp(argv[1], "on") == 0) {
+        player_set_radio(true);
+    } else if (argc == 2 && strcmp(argv[1], "off") == 0) {
+        player_set_radio(false);
+    } else if (argc != 1) {
+        printf("Uso: radio [on|off]\n");
+        return 1;
+    }
+    if (player_get_radio()) {
+        printf("Modo rádio ligado: a música segue o relógio. Se o sinal cair, o trecho é perdido.\n");
+    } else {
+        printf("Modo rádio desligado: a música espera o sinal voltar.\n");
+    }
+    return 0;
+}
+
 static int cmd_status(int argc, char **argv)
 {
     static const char *const states[] = {"parado", "tocando", "pausado"};
@@ -160,6 +179,8 @@ static int cmd_status(int argc, char **argv)
     }
     printf("Volume:      %d\n", st.volume);
     printf("Engasgos:    %lu\n", (unsigned long)st.underruns);
+    printf("Modo rádio:  %s, %lu,%lu s perdidos sem sinal\n", st.radio ? "ligado" : "desligado",
+           (unsigned long)(st.dropped_ms / 1000), (unsigned long)(st.dropped_ms % 1000 / 100));
     printf("Pilha livre: %lu bytes (tarefa do player)\n", (unsigned long)st.stack_free);
     return 0;
 }
@@ -227,6 +248,9 @@ esp_err_t player_register_commands(void)
         {.command = "prev", .help = "Música anterior (depois de 3 s, volta ao começo da atual)",
          .func = &cmd_prev},
         {.command = "vol", .hint = "[0-100]", .help = "Mostra ou muda o volume", .func = &cmd_vol},
+        {.command = "radio", .hint = "[on|off]",
+         .help = "Modo rádio: a música segue o relógio, mesmo sem sinal (padrão: on)",
+         .func = &cmd_radio},
         {.command = "status", .help = "Mostra a música, o tempo, o formato e os engasgos",
          .func = &cmd_status},
         {.command = "mp3_info", .hint = "<número> [full]",

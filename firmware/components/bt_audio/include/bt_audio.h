@@ -91,7 +91,8 @@ bool bt_audio_is_auto_reconnect(void);
 // Tipos de pacote do link com o fone. Os modos mais lentos usam uma modulação
 // mais robusta e alcançam mais longe; o áudio (~229 kbps) cabe em todos.
 typedef enum {
-    BT_AUDIO_LINK_AUTO,  // até 3 Mbps (padrão do Bluetooth; o que menos alcança)
+    BT_AUDIO_LINK_AUTO,  // todos os tipos de pacote (padrão do Bluetooth)
+    BT_AUDIO_LINK_3M,    // só 3 Mbps: mais folga para reenviar, menos alcance
     BT_AUDIO_LINK_2M,    // até 2 Mbps (padrão da pulseira)
     BT_AUDIO_LINK_1M,    // só 1 Mbps, a modulação básica (o que mais alcança)
 } bt_audio_link_mode_t;
