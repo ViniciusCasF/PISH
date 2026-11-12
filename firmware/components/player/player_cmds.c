@@ -8,12 +8,17 @@
 //   vol [0-100]            mostra ou muda o volume
 //   radio [on|off]         modo rádio: a música segue o relógio, mesmo sem sinal
 //   status                 música, tempo, formato e engasgos
+//   diag [segundos]        mostra a cada segundo onde o áudio está travando
 //   mp3_info <n> [full]    formato e velocidade de decodificação de uma música
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#include "bt_audio.h"
 #include "dev_console.h"
 #include "player.h"
 
@@ -179,9 +184,101 @@ static int cmd_status(int argc, char **argv)
     }
     printf("Volume:      %d\n", st.volume);
     printf("Engasgos:    %lu\n", (unsigned long)st.underruns);
-    printf("Modo rádio:  %s, %lu,%lu s perdidos sem sinal\n", st.radio ? "ligado" : "desligado",
+    printf("Modo rádio:  %s, %lu,%lu s pulados sem sinal\n", st.radio ? "ligado" : "desligado",
            (unsigned long)(st.dropped_ms / 1000), (unsigned long)(st.dropped_ms % 1000 / 100));
     printf("Pilha livre: %lu bytes (tarefa do player)\n", (unsigned long)st.stack_free);
+    return 0;
+}
+
+// Mostra, segundo a segundo, cada etapa do caminho do áudio: o player (buffer
+// e engasgos), a entrega à pilha Bluetooth e a fila de envio até o fone.
+static int cmd_diag(int argc, char **argv)
+{
+    long seconds = 10;
+    if (argc == 2) {
+        char *end = NULL;
+        seconds = strtol(argv[1], &end, 10);
+        if (end == argv[1] || *end != '\0' || seconds < 1 || seconds > 120) {
+            printf("Uso: diag [segundos, de 1 a 120]\n");
+            return 1;
+        }
+    } else if (argc > 2) {
+        printf("Uso: diag [segundos]\n");
+        return 1;
+    }
+    if (bt_audio_get_state() != BT_AUDIO_STATE_STREAMING) {
+        printf("O áudio não está sendo enviado ao fone. Rode play (ou bt_tone on) antes.\n");
+        return 1;
+    }
+
+    bt_audio_stats_t bt;
+    player_status_t st;
+    bt_audio_get_stats(&bt);  // zera as medidas "desde a última consulta"
+    player_get_status(&st);
+    uint32_t sent = bt.sent_bytes;
+    uint32_t pauses = bt.memory_pauses;
+    uint32_t underruns = st.underruns;
+    uint32_t dropped = st.dropped_ms;
+    bool playing = st.state == PLAYER_PLAYING;
+    bool bad_queue = false;
+    bool bad_buffer = false;
+    bool bad_gap = false;
+
+    printf("seg  enviado  fila  intervalo  sinal  buffer  engasgos  pulado  pausas\n");
+    for (long i = 1; i <= seconds; i++) {
+        TickType_t start = xTaskGetTickCount();
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        int8_t delta = 0;
+        bool has_signal = bt_audio_read_signal(&delta) == ESP_OK;
+        uint32_t elapsed_ms = (uint32_t)((xTaskGetTickCount() - start) * portTICK_PERIOD_MS);
+        bt_audio_get_stats(&bt);
+        player_get_status(&st);
+
+        // 44,1 kHz estéreo de 16 bits: 176,4 bytes por milissegundo.
+        uint32_t percent = elapsed_ms > 0
+                               ? (uint32_t)((uint64_t)(bt.sent_bytes - sent) * 1000 / ((uint64_t)elapsed_ms * 1764))
+                               : 0;
+        uint32_t new_pauses = bt.memory_pauses - pauses;
+        char signal[8] = "   -";
+        if (has_signal) {
+            snprintf(signal, sizeof(signal), "%4d", (int)delta);
+        }
+        printf("%3ld  %6lu%%  %4lu  %6lu ms  %s  %3lu ms  %8lu  %3lu ms  %6lu\n", i,
+               (unsigned long)percent, (unsigned long)bt.max_queue_packets, (unsigned long)bt.max_gap_ms,
+               signal, (unsigned long)st.buffer_min_ms, (unsigned long)(st.underruns - underruns),
+               (unsigned long)(st.dropped_ms - dropped), (unsigned long)new_pauses);
+
+        bad_queue = bad_queue || bt.max_queue_packets >= 6 || bt.memory_pauses != pauses;
+        bad_buffer = bad_buffer || (playing && st.underruns != underruns);
+        bad_gap = bad_gap || bt.max_gap_ms >= 80;
+        sent = bt.sent_bytes;
+        pauses = bt.memory_pauses;
+        underruns = st.underruns;
+        dropped = st.dropped_ms;
+        if (bt_audio_get_state() != BT_AUDIO_STATE_STREAMING) {
+            printf("O envio do áudio parou.\n");
+            break;
+        }
+    }
+
+    printf("\nComo ler: enviado = áudio entregue ao Bluetooth (100%% é o normal); fila = pacotes\n"
+           "esperando o fone receber (o normal é de 0 a 3); intervalo = maior espera entre dois\n"
+           "pedidos de áudio (o normal é uns 30 ms); sinal = 0 é forte, negativo é fraco;\n"
+           "buffer = menor nível do buffer do player (só zera se o cartão ou o MP3 atrasar);\n"
+           "pulado = música pulada pelo modo rádio; pausas = vezes que a fila encheu a memória.\n");
+    if (bad_queue) {
+        printf("Resultado: a fila cresceu. O áudio sai da placa, mas o fone não recebe rápido o\n"
+               "bastante: o problema está no rádio (sinal, potência ou modo do link).\n");
+    } else if (bad_buffer) {
+        printf("Resultado: o buffer do player esvaziou. O atraso está na leitura do cartão ou na\n"
+               "decodificação do MP3, e não no Bluetooth.\n");
+    } else if (bad_gap) {
+        printf("Resultado: a pilha Bluetooth demorou para pedir áudio. Algo está segurando o\n"
+               "processador (gravação na memória flash, por exemplo).\n");
+    } else {
+        printf("Resultado: a placa entregou todo o áudio no tempo certo. Se ainda travou, a perda\n"
+               "acontece no ar ou dentro do fone: teste bt_power auto, bt_link auto e outro fone.\n");
+    }
     return 0;
 }
 
@@ -253,6 +350,9 @@ esp_err_t player_register_commands(void)
          .func = &cmd_radio},
         {.command = "status", .help = "Mostra a música, o tempo, o formato e os engasgos",
          .func = &cmd_status},
+        {.command = "diag", .hint = "[segundos]",
+         .help = "Mostra a cada segundo onde o áudio trava: player, Bluetooth ou rádio (padrão: 10 s)",
+         .func = &cmd_diag},
         {.command = "mp3_info", .hint = "<número> [full]",
          .help = "Mostra o formato de uma música e mede a velocidade de decodificação",
          .func = &cmd_mp3_info},

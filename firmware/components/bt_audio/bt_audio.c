@@ -8,6 +8,8 @@
 //   o estado da conexão, então ele nunca muda em duas tarefas ao mesmo tempo.
 // - O relógio repete o que ficou sem resposta: reconexão a cada 10 s e os
 //   comandos de início e fim do áudio.
+// - a2dp_data_cb() entrega o áudio à pilha. Ela nunca entrega mais rápido que
+//   o tempo real nem deixa a fila de envio tomar a memória toda.
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -25,6 +27,7 @@
 #include "esp_gap_bt_api.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "nvs.h"
 
 #include "bt_audio.h"
@@ -49,6 +52,11 @@ static const char *TAG = "bt_audio";
 #define SBC_MAX_BITPOOL       35     // qualidade média do SBC: ~229 kbps em 44,1 kHz estéreo
 #define HEAP_RESERVE          (32 * 1024)  // memória que a fila do Bluetooth nunca pode tomar
 #define STUCK_TICKS           3      // segundos com pouca memória antes de reiniciar o envio
+#define PACKET_HEAP           4112   // memória que o ESP-IDF usa por pacote de áudio na fila
+#define BYTES_PER_SEC         (BT_AUDIO_SAMPLE_RATE * 4)
+// Áudio que a pilha pode pedir de uma vez, além do tempo real: 100 ms. Cobre
+// os atrasos normais dela (até 61 ms por pedido) e limita a rajada depois de uma pausa.
+#define BURST_BYTES           (BYTES_PER_SEC / 10)
 
 // Pacotes ACL permitidos em cada modo do link (máscara do HCI). Os bits DMx/DHx
 // liberam os pacotes de 1 Mbps; os bits NO_x_DHx proíbem os de 2 e 3 Mbps.
@@ -109,8 +117,21 @@ static volatile bool s_want_stream;
 static volatile bool s_auto_reconnect;
 static volatile bt_audio_source_t s_source;
 static volatile bt_audio_link_mode_t s_link_mode = BT_AUDIO_LINK_2M;
+static volatile bt_audio_power_t s_power = BT_AUDIO_POWER_MAX;
 static volatile bool s_heap_low;          // envio pausado por falta de memória
 static volatile uint32_t s_heap_pauses;   // vezes que o envio pausou por falta de memória
+static volatile uint32_t s_limited;       // quadros negados pelo limite de tempo real
+static volatile uint32_t s_sent_bytes;    // bytes entregues à pilha
+static volatile uint32_t s_max_gap_ms;    // maior intervalo entre pedidos desde a última consulta
+static volatile uint32_t s_min_free;      // menor memória livre desde a última consulta
+static volatile uint32_t s_heap_base;     // memória livre com a fila vazia, no início do envio
+static volatile bool s_stream_begin;      // o envio (re)começou: zera as medidas do callback
+static volatile uint16_t s_pkt_types;     // pacotes aceitos pelo link
+static volatile uint16_t s_audio_mtu;
+// Só o callback de áudio mexe nestes.
+static int64_t s_budget_time_us;          // até quando o saldo de bytes foi contado
+static int32_t s_budget;                  // bytes que a pilha ainda pode pedir agora
+static int64_t s_last_request_us;
 static uint32_t s_stream_restarts;        // vezes que o envio foi reiniciado
 static uint32_t s_low_ticks;              // segundos seguidos com pouca memória
 static bool s_restarting;                 // suspensão pedida para reiniciar o envio
@@ -386,8 +407,11 @@ static void gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param)
 
     case ESP_BT_GAP_ACL_PKT_TYPE_CHANGED_EVT:
         if (param->set_acl_pkt_types.status == ESP_BT_STATUS_SUCCESS) {
-            ESP_LOGI(TAG, "Link com o fone no modo %s (pacotes 0x%04x).",
-                     bt_audio_link_mode_name(s_link_mode), (unsigned)param->set_acl_pkt_types.pkt_types);
+            char names[96];
+            s_pkt_types = param->set_acl_pkt_types.pkt_types;
+            bt_audio_packet_types_str(s_pkt_types, names, sizeof(names));
+            ESP_LOGI(TAG, "Link com o fone no modo %s. Pacotes aceitos: %s (0x%04x).",
+                     bt_audio_link_mode_name(s_link_mode), names, (unsigned)s_pkt_types);
         } else {
             ESP_LOGW(TAG, "O modo do link não mudou (código %d).", param->set_acl_pkt_types.status);
         }
@@ -424,16 +448,57 @@ static size_t free_heap(void)
     return heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 }
 
+// Depois de qualquer pausa, o ESP-IDF pede o áudio atrasado em dobro (até 21
+// quadros a cada 30 ms, contra 10 do tempo real). O fone não precisa desse
+// áudio velho, e a rajada congestiona o link de novo. O saldo abaixo cresce no
+// ritmo do tempo real, com no máximo BURST_BYTES guardados.
+static bool budget_take(int64_t now_us, int32_t len)
+{
+    int64_t add = (now_us - s_budget_time_us) * 441 / 2500;  // 176400 bytes por segundo
+    if (add >= BURST_BYTES) {
+        s_budget = BURST_BYTES;
+        s_budget_time_us = now_us;
+    } else if (add > 0) {
+        s_budget += (int32_t)add;
+        if (s_budget > BURST_BYTES) {
+            s_budget = BURST_BYTES;
+        }
+        s_budget_time_us += add * 2500 / 441;
+    }
+    if (s_budget < len) {
+        return false;
+    }
+    s_budget -= len;
+    return true;
+}
+
 static int32_t a2dp_data_cb(uint8_t *buf, int32_t len)
 {
     if (buf == NULL || len <= 0) {
         return 0;  // len = -1: pedido para descartar o buffer
     }
+    int64_t now_us = esp_timer_get_time();
+    if (s_stream_begin) {
+        s_stream_begin = false;
+        s_budget = BURST_BYTES;
+        s_budget_time_us = now_us;
+        s_last_request_us = now_us;
+    }
+    uint32_t gap_ms = (uint32_t)((now_us - s_last_request_us) / 1000);
+    s_last_request_us = now_us;
+    if (gap_ms > s_max_gap_ms) {
+        s_max_gap_ms = gap_ms;
+    }
+    size_t free_now = free_heap();
+    if (free_now < s_min_free) {
+        s_min_free = (uint32_t)free_now;
+    }
+
     // Com o sinal fraco, a fila de envio do ESP-IDF cresce e pode tomar toda a
     // memória; aí a pilha Bluetooth trava e não se recupera nem com o sinal de
     // volta. Abaixo da reserva, não entrega áudio novo: o ESP-IDF não cria
     // pacotes até a fila esvaziar, e a música espera no buffer do player.
-    if (free_heap() < HEAP_RESERVE) {
+    if (free_now < HEAP_RESERVE) {
         if (!s_heap_low) {
             s_heap_low = true;
             s_heap_pauses++;
@@ -441,6 +506,10 @@ static int32_t a2dp_data_cb(uint8_t *buf, int32_t len)
         return 0;
     }
     s_heap_low = false;
+    if (!budget_take(now_us, len)) {
+        s_limited++;
+        return 0;
+    }
 
     int32_t filled = 0;
     bt_audio_source_t source = s_source;
@@ -455,6 +524,7 @@ static int32_t a2dp_data_cb(uint8_t *buf, int32_t len)
     if (filled < len) {
         memset(buf + filled, 0, (size_t)(len - filled));  // silêncio no que faltou
     }
+    s_sent_bytes += (uint32_t)len;
     return len;
 }
 
@@ -484,6 +554,18 @@ static uint16_t link_mode_mask(bt_audio_link_mode_t mode)
         return PKT_BASIC | PKT_NO_3M;
     default:
         return PKT_BASIC;
+    }
+}
+
+static esp_err_t apply_power(bt_audio_power_t power)
+{
+    switch (power) {
+    case BT_AUDIO_POWER_AUTO:
+        return esp_bredr_tx_power_set(ESP_PWR_LVL_P3, ESP_PWR_LVL_P9);
+    case BT_AUDIO_POWER_LOW:
+        return esp_bredr_tx_power_set(ESP_PWR_LVL_N0, ESP_PWR_LVL_N0);
+    default:
+        return esp_bredr_tx_power_set(ESP_PWR_LVL_P9, ESP_PWR_LVL_P9);
     }
 }
 
@@ -582,6 +664,8 @@ static void on_connection_state(const esp_a2d_cb_param_t *p)
 
         s_media = MEDIA_IDLE;
         s_auto_reconnect = true;
+        s_audio_mtu = p->conn_stat.audio_mtu;
+        s_pkt_types = 0;
         set_state(BT_AUDIO_STATE_CONNECTED);
         ESP_LOGI(TAG, "Conectado a %s (%s).", name_or_default(dev.name), addr);
         apply_link_mode(dev.addr);
@@ -606,6 +690,8 @@ static void on_connection_state(const esp_a2d_cb_param_t *p)
         bt_audio_state_t prev = s_state;
         s_media = MEDIA_IDLE;
         s_since_attempt = 0;
+        s_audio_mtu = 0;
+        s_pkt_types = 0;
         set_state(BT_AUDIO_STATE_DISCONNECTED);
 
         if (prev == BT_AUDIO_STATE_CONNECTING) {
@@ -661,6 +747,11 @@ static void on_media_ack(const esp_a2d_cb_param_t *p)
             break;
         }
         if (ok && s_want_stream && esp_a2d_media_ctrl(ESP_A2D_MEDIA_CTRL_START) == ESP_OK) {
+            // A fila de envio está vazia: a memória livre de agora é a
+            // referência para estimar o tamanho da fila.
+            s_heap_base = (uint32_t)free_heap();
+            s_min_free = s_heap_base;
+            s_stream_begin = true;
             s_media = MEDIA_STARTING;
             s_media_ticks = 0;
         } else {
@@ -945,6 +1036,7 @@ esp_err_t bt_audio_init(void)
 
     load_saved();
     s_auto_reconnect = s_has_saved;
+    s_min_free = (uint32_t)free_heap();
 
     // Só o Bluetooth Clássico: a memória do BLE volta para o sistema.
     CHECK(esp_bt_controller_mem_release(ESP_BT_MODE_BLE), "liberar a memória do BLE");
@@ -953,7 +1045,7 @@ esp_err_t bt_audio_init(void)
     CHECK(esp_bt_controller_enable(ESP_BT_MODE_CLASSIC_BT), "ligar o controlador Bluetooth");
     // Potência de transmissão fixa em +9 dBm, o máximo do ESP32 (o padrão é de
     // 0 a +3 dBm): mais alcance até o fone. Precisa vir antes de qualquer transmissão.
-    CHECK(esp_bredr_tx_power_set(ESP_PWR_LVL_P9, ESP_PWR_LVL_P9), "definir a potência do Bluetooth");
+    CHECK(apply_power(s_power), "definir a potência do Bluetooth");
 
     esp_bluedroid_config_t bd_cfg = BT_BLUEDROID_INIT_CONFIG_DEFAULT();  // SSP ligado
     CHECK(esp_bluedroid_init_with_cfg(&bd_cfg), "iniciar a pilha Bluedroid");
@@ -1233,11 +1325,103 @@ esp_err_t bt_audio_read_signal(int8_t *delta_db)
     return ESP_OK;
 }
 
+esp_err_t bt_audio_set_power(bt_audio_power_t power)
+{
+    if (power != BT_AUDIO_POWER_MAX && power != BT_AUDIO_POWER_AUTO && power != BT_AUDIO_POWER_LOW) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (s_state == BT_AUDIO_STATE_OFF) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t err = apply_power(power);
+    if (err == ESP_OK) {
+        s_power = power;
+    }
+    return err;
+}
+
+bt_audio_power_t bt_audio_get_power(void)
+{
+    return s_power;
+}
+
+const char *bt_audio_power_name(bt_audio_power_t power)
+{
+    switch (power) {
+    case BT_AUDIO_POWER_MAX:
+        return "max (fixa em +9 dBm)";
+    case BT_AUDIO_POWER_AUTO:
+        return "auto (de +3 a +9 dBm, o fone regula)";
+    case BT_AUDIO_POWER_LOW:
+        return "baixa (fixa em 0 dBm, só para teste de perto)";
+    }
+    return "?";
+}
+
+// Pacotes de áudio parados na fila do ESP-IDF, estimados pela memória que
+// sumiu desde o início do envio (cada pacote ocupa PACKET_HEAP bytes).
+static uint32_t queue_estimate(uint32_t free_bytes)
+{
+    uint32_t base = s_heap_base;
+    if (s_state != BT_AUDIO_STATE_STREAMING || base <= free_bytes) {
+        return 0;
+    }
+    return (base - free_bytes + PACKET_HEAP / 2) / PACKET_HEAP;
+}
+
 void bt_audio_get_stats(bt_audio_stats_t *out)
 {
+    uint32_t free_now = (uint32_t)free_heap();
+    uint32_t min_free = s_min_free;
+    s_min_free = free_now;  // as medidas "desde a última consulta" recomeçam
+    out->max_gap_ms = s_max_gap_ms;
+    s_max_gap_ms = 0;
+
     out->memory_pauses = s_heap_pauses;
     out->stream_restarts = s_stream_restarts;
-    out->free_heap = (uint32_t)free_heap();
+    out->limited_frames = s_limited;
+    out->sent_bytes = s_sent_bytes;
+    out->free_heap = free_now;
+    out->queue_packets = queue_estimate(free_now);
+    out->max_queue_packets = queue_estimate(min_free < free_now ? min_free : free_now);
+    out->packet_types = s_pkt_types;
+    out->audio_mtu = s_audio_mtu;
+}
+
+void bt_audio_packet_types_str(uint16_t mask, char *out, size_t size)
+{
+    // Os bits de 1 Mbps liberam o pacote; os de 2 e 3 Mbps proíbem.
+    static const struct {
+        uint16_t bit;
+        bool allowed_when_set;
+        const char *name;
+    } types[] = {
+        {ESP_BT_ACL_PKT_TYPES_MASK_DM1, true, "DM1"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_DH1, true, "DH1"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_DM3, true, "DM3"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_DH3, true, "DH3"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_DM5, true, "DM5"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_DH5, true, "DH5"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_NO_2_DH1, false, "2-DH1"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_NO_2_DH3, false, "2-DH3"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_NO_2_DH5, false, "2-DH5"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_NO_3_DH1, false, "3-DH1"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_NO_3_DH3, false, "3-DH3"},
+        {ESP_BT_ACL_PKT_TYPES_MASK_NO_3_DH5, false, "3-DH5"},
+    };
+    size_t used = 0;
+    if (size > 0) {
+        out[0] = '\0';
+    }
+    for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+        bool set = (mask & types[i].bit) != 0;
+        if (set == types[i].allowed_when_set && used < size) {
+            int n = snprintf(out + used, size - used, "%s%s", used > 0 ? " " : "", types[i].name);
+            if (n > 0) {
+                used += (size_t)n;
+            }
+        }
+    }
 }
 
 bt_audio_link_mode_t bt_audio_get_link_mode(void)

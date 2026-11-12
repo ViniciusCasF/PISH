@@ -5,6 +5,7 @@
 //   bt_status              mostra a conexão e o fone salvo
 //   bt_tone [on|off]       liga ou desliga o tom de teste no fone
 //   bt_link [auto|3m|2m|1m]   velocidade do link com o fone (mais lento = mais alcance)
+//   bt_power [max|auto|baixa] potência de transmissão
 //   bt_signal [segundos]   mede a força do sinal do fone
 //   bt_disconnect          desconecta e pausa a reconexão automática
 //   bt_forget              esquece o fone salvo e o pareamento
@@ -171,11 +172,22 @@ static int cmd_bt_status(int argc, char **argv)
     }
     printf("Tom:         %s\n", s_tone_on ? "ligado" : "desligado");
     printf("Link:        %s\n", bt_audio_link_mode_name(bt_audio_get_link_mode()));
+    printf("Potência:    %s\n", bt_audio_power_name(bt_audio_get_power()));
     bt_audio_stats_t stats;
     bt_audio_get_stats(&stats);
+    if (stats.packet_types != 0) {
+        char names[96];
+        bt_audio_packet_types_str(stats.packet_types, names, sizeof(names));
+        printf("Pacotes:     %s\n", names);
+    }
+    if (stats.audio_mtu != 0) {
+        printf("Pacote máx.: %u bytes de áudio\n", (unsigned)stats.audio_mtu);
+    }
+    printf("Fila agora:  %lu pacotes (estimativa)\n", (unsigned long)stats.queue_packets);
     printf("Fila cheia:  %lu pausas, %lu reinícios do envio (sinal fraco)\n",
            (unsigned long)stats.memory_pauses, (unsigned long)stats.stream_restarts);
     printf("Memória:     %lu bytes livres\n", (unsigned long)stats.free_heap);
+    printf("Para ver o envio segundo a segundo: diag\n");
     return 0;
 }
 
@@ -243,7 +255,36 @@ static int cmd_bt_link(int argc, char **argv)
         return 1;
     }
     printf("Link: %s\n", bt_audio_link_mode_name(bt_audio_get_link_mode()));
-    printf("3m tem mais folga para reenviar pacotes; 1m alcança mais longe. Vale na hora; volta ao 2m ao reiniciar.\n");
+    printf("1m alcança mais longe, mas ocupa mais o rádio; 3m só funciona se o fone aceitar 3 Mbps\n"
+           "(veja os pacotes aceitos em bt_status). Vale na hora; volta ao 2m ao reiniciar.\n");
+    return 0;
+}
+
+static int cmd_bt_power(int argc, char **argv)
+{
+    if (argc == 2) {
+        bt_audio_power_t power;
+        if (strcmp(argv[1], "max") == 0) {
+            power = BT_AUDIO_POWER_MAX;
+        } else if (strcmp(argv[1], "auto") == 0) {
+            power = BT_AUDIO_POWER_AUTO;
+        } else if (strcmp(argv[1], "baixa") == 0) {
+            power = BT_AUDIO_POWER_LOW;
+        } else {
+            printf("Uso: bt_power [max|auto|baixa]\n");
+            return 1;
+        }
+        esp_err_t err = bt_audio_set_power(power);
+        if (err != ESP_OK) {
+            printf("Não foi possível mudar a potência: %s\n", esp_err_to_name(err));
+            return 1;
+        }
+    } else if (argc > 2) {
+        printf("Uso: bt_power [max|auto|baixa]\n");
+        return 1;
+    }
+    printf("Potência: %s\n", bt_audio_power_name(bt_audio_get_power()));
+    printf("Pode valer só na próxima conexão: rode bt_disconnect e bt_connect. Volta ao max ao reiniciar.\n");
     return 0;
 }
 
@@ -351,6 +392,9 @@ esp_err_t bt_audio_register_commands(void)
         {.command = "bt_signal", .hint = "[segundos]",
          .help = "Mede a força do sinal do fone uma vez por segundo (padrão: 10 s)",
          .func = &cmd_bt_signal},
+        {.command = "bt_power", .hint = "[max|auto|baixa]",
+         .help = "Potência de transmissão: max (+9 dBm), auto (o fone regula) ou baixa (teste de perto)",
+         .func = &cmd_bt_power},
         {.command = "bt_link", .hint = "[auto|3m|2m|1m]",
          .help = "Mostra ou muda a velocidade do link com o fone (3m = mais folga, 1m = mais alcance)",
          .func = &cmd_bt_link},

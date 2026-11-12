@@ -2,7 +2,7 @@
 
 > **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
 >
-> **Última atualização:** 11/11/2026 · **Fase atual:** Parte 2 em andamento
+> **Última atualização:** 12/11/2026 · **Fase atual:** Parte 2 em andamento
 
 ## 1. Regras de uso
 
@@ -308,9 +308,10 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | Link com o fone limitado a 2 Mbps (sem os pacotes de 3 Mbps); o comando `bt_link` troca para 1 Mbps ou volta ao automático | A modulação de 3 Mbps precisa de sinal mais forte. O áudio (~229 kbps) cabe com folga em 2 Mbps e também em 1 Mbps, que alcança mais longe |
 | 12/11/2026 | Reserva de 32 KB de memória que a fila do Bluetooth não pode tomar: abaixo dela, o firmware para de entregar áudio ao ESP-IDF até a fila esvaziar. Se a memória ficar baixa por 3 s, o envio é suspenso e retomado | Bug achado no teste: com o sinal fraco, a fila tomava toda a memória e a pilha Bluetooth travava, sem voltar nem com o fone perto. Sem memória para receber um pacote, o ESP-IDF chega a reiniciar a placa (`assert`). A suspensão esvazia a fila |
 | 12/11/2026 | Avisos do ESP-IDF com a etiqueta `BT_APPL` desligados (ficam só os erros) | Enquanto a reserva segura o envio, o ESP-IDF avisa "UNDERFLOW" a cada 10 ms |
-| 12/11/2026 | Modo rádio no player, ligado por padrão (comando `radio on/off`): a música segue o relógio, e o trecho que o fone não recebe a tempo é descartado | Pedido da equipe. Antes, a música esperava o sinal voltar, e cada instabilidade atrasava e picotava a música. O relógio só começa quando o Bluetooth lê o primeiro áudio, para o começo da música nunca ser perdido |
-| 12/11/2026 | No modo rádio, o decodificador fica no máximo 30 ms à frente do relógio | O ESP-IDF lê o áudio em rajadas a cada 30 ms. Com 30 ms de folga, o buffer de 93 ms aguenta uns 30 ms de atraso numa rajada sem descartar nada e não esvazia entre as rajadas (testado em simulação com atrasos de 20 ms) |
-| 12/11/2026 | `bt_link 3m` (só pacotes de 3 Mbps) para teste | Hipótese da equipe: com mais folga no ar para reenviar pacotes, a música picota menos de perto. Em troca, alcança menos. O padrão continua `2m` até o teste |
+| 12/11/2026 | Modo rádio no player, ligado por padrão (comando `radio on/off`): se o Bluetooth fica 300 ms sem ler o áudio, a música passa a seguir o relógio e o trecho que o fone não recebeu é descartado. Com o sinal bom, nada é descartado e o buffer fica cheio | Pedido da equipe: a música não pode parar quando o sinal cai. O modo só vale depois que o Bluetooth lê o primeiro áudio, para o começo da música nunca ser perdido. Substitui a primeira versão (decodificador no máximo 30 ms à frente do relógio), que deixava o buffer de 93 ms quase vazio (0 a 17 ms na simulação): qualquer atraso do cartão ou da decodificação virava uma mini travada, mesmo com o fone perto |
+| 12/11/2026 | O firmware nunca entrega áudio à pilha Bluetooth mais rápido que o tempo real (com até 100 ms de folga) | Depois de qualquer pausa, o ESP-IDF pede o áudio atrasado em dobro (até 21 quadros a cada 30 ms, contra 10 do tempo real). A rajada congestiona o link de novo e, no modo rádio, saía metade música e metade silêncio |
+| 12/11/2026 | Comandos `diag` (mede cada etapa do caminho do áudio, segundo a segundo) e `bt_power` (potência `max`, `auto` ou `baixa`); o `bt_status` mostra os pacotes que o link aceitou | Para achar onde o áudio trava sem adivinhar: no player (buffer), na pilha Bluetooth (intervalo entre pedidos) ou no rádio (fila de envio). A fila é estimada pela memória: cada pacote parado ocupa 4112 bytes |
+| 12/11/2026 | `bt_link 3m` (só pacotes de 3 Mbps) para teste | Hipótese da equipe: com mais folga no ar para reenviar pacotes, a música picota menos de perto. Em troca, alcança menos. No teste, o `3m` não funcionou com o Baseus Bowie MA10 (falta confirmar no `bt_status` se o fone aceita 3 Mbps). O padrão continua `2m` |
 | 12/11/2026 | Leitura do cartão direto no buffer do player, com o endereço alinhado como a posição no arquivo | Sem alinhamento, o driver do cartão aloca memória a cada leitura. Com o sinal fraco, a fila do Bluetooth esgota a memória e a leitura podia falhar e pular a música |
 
 ## 9. Pendências
@@ -347,3 +348,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | Comando `bt_signal`, que mede a força do sinal do fone para comparar posições da antena. P-09 detalhada (antena externa) |
 | 12/11/2026 | Bug: depois de uma queda de sinal, o áudio continuava travado mesmo com o fone perto (a fila do Bluetooth tomava toda a memória). Correção: reserva de 32 KB e reinício automático do envio; o `bt_status` mostra as pausas e os reinícios |
 | 12/11/2026 | Modo rádio no player (`radio on/off`, ligado por padrão) e `bt_link 3m` para testar se a música picota menos |
+| 12/11/2026 | Teste a menos de 1 m: mini travadas em todos os modos do link (`1m` pior, `2m` menos pior, `3m` não funciona). Achado no código: o modo rádio deixava o buffer do player quase vazio, e depois de uma pausa o envio saía em rajadas. Correção: o modo rádio só descarta áudio depois de 300 ms sem leitura, e o envio fica limitado ao tempo real. Comandos novos: `diag` e `bt_power`. Falta confirmar na placa |

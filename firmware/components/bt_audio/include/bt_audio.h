@@ -89,10 +89,10 @@ bool bt_audio_is_scanning(void);
 bool bt_audio_is_auto_reconnect(void);
 
 // Tipos de pacote do link com o fone. Os modos mais lentos usam uma modulação
-// mais robusta e alcançam mais longe; o áudio (~229 kbps) cabe em todos.
+// mais robusta e alcançam mais longe, mas ocupam o rádio por mais tempo.
 typedef enum {
     BT_AUDIO_LINK_AUTO,  // todos os tipos de pacote (padrão do Bluetooth)
-    BT_AUDIO_LINK_3M,    // só 3 Mbps: mais folga para reenviar, menos alcance
+    BT_AUDIO_LINK_3M,    // só 3 Mbps: só funciona se o fone aceitar essa velocidade
     BT_AUDIO_LINK_2M,    // até 2 Mbps (padrão da pulseira)
     BT_AUDIO_LINK_1M,    // só 1 Mbps, a modulação básica (o que mais alcança)
 } bt_audio_link_mode_t;
@@ -103,14 +103,37 @@ esp_err_t bt_audio_set_link_mode(bt_audio_link_mode_t mode);
 bt_audio_link_mode_t bt_audio_get_link_mode(void);
 const char *bt_audio_link_mode_name(bt_audio_link_mode_t mode);
 
-// Quantas vezes o envio pausou porque a fila do Bluetooth encheu a memória
-// (sinal fraco) e quantas vezes foi reiniciado para destravar.
+// Potência de transmissão do Bluetooth.
+typedef enum {
+    BT_AUDIO_POWER_MAX,   // fixa em +9 dBm, o máximo (padrão da pulseira)
+    BT_AUDIO_POWER_AUTO,  // de +3 a +9 dBm: o fone pede mais ou menos potência
+    BT_AUDIO_POWER_LOW,   // fixa em 0 dBm: para testar com o fone bem perto
+} bt_audio_power_t;
+
+// Muda a potência. Pode valer só a partir da próxima conexão. Volta ao padrão
+// quando a placa reinicia.
+esp_err_t bt_audio_set_power(bt_audio_power_t power);
+bt_audio_power_t bt_audio_get_power(void);
+const char *bt_audio_power_name(bt_audio_power_t power);
+
+// Medidas do envio do áudio, para achar onde ele trava. Os contadores só
+// crescem; as medidas "desde a última consulta" recomeçam a cada chamada.
 typedef struct {
-    uint32_t memory_pauses;
-    uint32_t stream_restarts;
-    uint32_t free_heap;     // memória livre agora, em bytes
+    uint32_t memory_pauses;    // vezes que o envio pausou porque a fila do Bluetooth encheu a memória
+    uint32_t stream_restarts;  // vezes que o envio foi reiniciado para destravar
+    uint32_t limited_frames;   // quadros negados porque a pilha pediu áudio mais rápido que o tempo real
+    uint32_t sent_bytes;       // bytes de áudio (PCM) entregues à pilha Bluetooth
+    uint32_t free_heap;        // memória livre agora, em bytes
+    uint32_t queue_packets;    // pacotes na fila do Bluetooth agora (estimado pela memória)
+    uint32_t max_queue_packets;  // maior fila desde a última consulta
+    uint32_t max_gap_ms;       // maior intervalo entre dois pedidos de áudio desde a última consulta
+    uint16_t packet_types;     // pacotes que o link aceitou (máscara do HCI); 0 = ainda não informado
+    uint16_t audio_mtu;        // maior pacote de áudio que o fone aceita, em bytes; 0 = desconectado
 } bt_audio_stats_t;
 void bt_audio_get_stats(bt_audio_stats_t *out);
+
+// Escreve os nomes dos pacotes de uma máscara do HCI, como "DH5 2-DH5 3-DH5".
+void bt_audio_packet_types_str(uint16_t mask, char *out, size_t size);
 
 // Lê a força do sinal que chega do fone, como diferença em dB para a faixa
 // ideal de recepção do Bluetooth: 0 = sinal forte; quanto mais negativo, mais
@@ -126,7 +149,7 @@ void bt_audio_addr_to_str(const uint8_t addr[6], char *str, size_t size);
 bool bt_audio_str_to_addr(const char *str, uint8_t addr[6]);
 
 // Registra os comandos de teste no console: bt_scan, bt_connect, bt_status,
-// bt_tone, bt_link, bt_signal, bt_disconnect e bt_forget. Chame depois de dev_console_init().
+// bt_tone, bt_link, bt_power, bt_signal, bt_disconnect e bt_forget. Chame depois de dev_console_init().
 esp_err_t bt_audio_register_commands(void);
 
 #ifdef __cplusplus

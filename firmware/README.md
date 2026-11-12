@@ -48,9 +48,10 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `restart` | Reinicia a placa |
 | `bt_scan [all]` | Busca os fones por uns 10 s e lista nome, endereço e sinal. Com `all`, mostra todos os dispositivos, não só os de áudio |
 | `bt_connect <n>` | Pareia e conecta ao fone número `n` da lista do `bt_scan`. Também aceita o endereço (`aa:bb:cc:dd:ee:ff`) |
-| `bt_status` | Mostra a conexão, o fone salvo, o tom, o modo do link, as pausas por fila cheia e a memória livre |
+| `bt_status` | Mostra a conexão, o fone salvo, o tom, o modo do link, a potência, os pacotes que o link aceitou, a fila de envio, as pausas por fila cheia e a memória livre |
 | `bt_tone [on\|off]` | Liga ou desliga o tom de teste de 441 Hz no fone |
-| `bt_link [auto\|3m\|2m\|1m]` | Mostra ou muda a velocidade do link com o fone. `3m`: mais folga para reenviar pacotes, menos alcance; `1m`: mais alcance. Padrão: `2m` |
+| `bt_link [auto\|3m\|2m\|1m]` | Mostra ou muda a velocidade do link com o fone. `3m`: só funciona se o fone aceitar 3 Mbps; `1m`: mais alcance, mas ocupa mais o rádio. Padrão: `2m` |
+| `bt_power [max\|auto\|baixa]` | Mostra ou muda a potência de transmissão. `max`: fixa em +9 dBm (padrão); `auto`: de +3 a +9 dBm, o fone regula; `baixa`: 0 dBm, para testar de perto. Pode valer só na próxima conexão |
 | `bt_signal [segundos]` | Mede a força do sinal do fone uma vez por segundo (padrão: 10 s). 0 dB = forte; quanto mais negativo, mais fraco |
 | `bt_disconnect` | Desconecta e pausa a reconexão automática até o próximo `bt_connect` ou até reiniciar |
 | `bt_forget` | Esquece o fone salvo e o pareamento |
@@ -64,8 +65,9 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `pause` / `stop` | Pausa / para (o próximo `play` começa a música do início) |
 | `next` / `prev` | Próxima / anterior (depois de 3 s, o `prev` volta ao começo da música atual) |
 | `vol [0-100]` | Mostra ou muda o volume (fica salvo) |
-| `radio [on\|off]` | Modo rádio (padrão: `on`): a música segue o relógio, e o trecho que o fone não recebe por falta de sinal é perdido. Com `off`, a música espera o sinal voltar |
-| `status` | Mostra a música, o tempo, o formato, o buffer, os engasgos, o modo rádio (e quanto foi perdido sem sinal) e a pilha livre do player |
+| `radio [on\|off]` | Modo rádio (padrão: `on`): se o sinal cai por mais de 300 ms, a música segue o relógio e o trecho que o fone não recebeu é pulado. Com o sinal bom, nada é pulado. Com `off`, a música espera o sinal voltar |
+| `status` | Mostra a música, o tempo, o formato, o buffer, os engasgos, o modo rádio (e quanto foi pulado sem sinal) e a pilha livre do player |
+| `diag [segundos]` | Com a música (ou o `bt_tone`) tocando, mostra a cada segundo o áudio enviado, a fila do Bluetooth, o sinal, o buffer e os engasgos, e diz onde o áudio trava (padrão: 10 s) |
 | `mp3_info <n> [full]` | Mostra o formato da música `n` e mede a velocidade de decodificação (com `full`, o arquivo inteiro). Só com a música parada |
 
 ## Validar a Parte 0
@@ -151,6 +153,7 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
   - **até 32 GB:** no Explorador de Arquivos, clique com o botão direito no cartão, **Formatar**, sistema de arquivos **FAT32**, **Formatação rápida**;
   - **acima de 32 GB:** o Windows não oferece FAT32. Use um cartão de 16 a 32 GB ou um programa de formatação FAT32 de terceiros.
 - **Avisos que podem ser ignorados:** `gpio: conflict found for GPIO[5]` (o pino do CS continua reservado depois de uma tentativa de montagem que falhou), `cmd=52` e `cmd=5 ... command not supported` (o driver testando se é um cartão SDIO) e `L2CAP ... unknown PSM: 23` (o fone tentando abrir o controle remoto AVRCP, que é a subparte opcional 1.5).
+- **Mini travadas:** com a música tocando, rode `diag 20` e me mande a tabela. Ela separa as três causas: buffer do player zerado (cartão ou MP3), fila crescendo (rádio) ou tudo normal na placa (perda no ar ou no fone). Repita com `bt_tone on` no lugar da música: se o tom também travar, o cartão e o MP3 estão descartados.
 - **Engasgos:** me mande o `status` e o `sd_speed`.
 - **`l2cab is_cong_cback_context`:** o link com o fone congestionou (sinal fraco). O firmware segura o envio para a fila do Bluetooth não tomar a memória e, se ela não esvaziar em 3 s, reinicia o envio (no log, `Reiniciando o envio do áudio`). Ao voltar para perto, o som deve voltar sozinho. O `bt_status` mostra quantas vezes isso aconteceu.
 - **`malloc failed ... btc_media_aa_prep_sbc_2_send`:** não deve mais aparecer. Se aparecer, me mande o log e o `bt_status`.
