@@ -144,7 +144,10 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
 ### Se der problema
 
 - **"Cartão não encontrado":** confira os fios e se o módulo está no 3V3. Teste fios mais curtos ou outro cartão.
-- **"não está em FAT32":** formate o cartão no computador em FAT32.
+- **"não está em FAT32"** (no log, `failed to mount card (13)`): o cartão está em exFAT ou NTFS, que o ESP-IDF não lê. Copie para o computador o que quiser guardar, porque formatar apaga tudo, e formate em FAT32:
+  - **até 32 GB:** no Explorador de Arquivos, clique com o botão direito no cartão, **Formatar**, sistema de arquivos **FAT32**, **Formatação rápida**;
+  - **acima de 32 GB:** o Windows não oferece FAT32. Use um cartão de 16 a 32 GB ou um programa de formatação FAT32 de terceiros.
+- **Avisos que podem ser ignorados:** `gpio: conflict found for GPIO[5]` (o pino do CS continua reservado depois de uma tentativa de montagem que falhou), `cmd=52` e `cmd=5 ... command not supported` (o driver testando se é um cartão SDIO) e `L2CAP ... unknown PSM: 23` (o fone tentando abrir o controle remoto AVRCP, que é a subparte opcional 1.5).
 - **Engasgos:** me mande o `status` e o `sd_speed`.
 - **A música toca lenta, rápida ou com chiado:** me mande o `mp3_info` dela.
 
