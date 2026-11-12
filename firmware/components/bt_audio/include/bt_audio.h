@@ -102,6 +102,15 @@ esp_err_t bt_audio_set_link_mode(bt_audio_link_mode_t mode);
 bt_audio_link_mode_t bt_audio_get_link_mode(void);
 const char *bt_audio_link_mode_name(bt_audio_link_mode_t mode);
 
+// Quantas vezes o envio pausou porque a fila do Bluetooth encheu a memória
+// (sinal fraco) e quantas vezes foi reiniciado para destravar.
+typedef struct {
+    uint32_t memory_pauses;
+    uint32_t stream_restarts;
+    uint32_t free_heap;     // memória livre agora, em bytes
+} bt_audio_stats_t;
+void bt_audio_get_stats(bt_audio_stats_t *out);
+
 // Lê a força do sinal que chega do fone, como diferença em dB para a faixa
 // ideal de recepção do Bluetooth: 0 = sinal forte; quanto mais negativo, mais
 // fraco. Serve para comparar posições da antena. Só com o fone conectado.

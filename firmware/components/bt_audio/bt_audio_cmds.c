@@ -171,6 +171,11 @@ static int cmd_bt_status(int argc, char **argv)
     }
     printf("Tom:         %s\n", s_tone_on ? "ligado" : "desligado");
     printf("Link:        %s\n", bt_audio_link_mode_name(bt_audio_get_link_mode()));
+    bt_audio_stats_t stats;
+    bt_audio_get_stats(&stats);
+    printf("Fila cheia:  %lu pausas, %lu reinícios do envio (sinal fraco)\n",
+           (unsigned long)stats.memory_pauses, (unsigned long)stats.stream_restarts);
+    printf("Memória:     %lu bytes livres\n", (unsigned long)stats.free_heap);
     return 0;
 }
 

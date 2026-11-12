@@ -23,6 +23,7 @@
 #include "esp_bt.h"
 #include "esp_bt_main.h"
 #include "esp_gap_bt_api.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "nvs.h"
 
@@ -46,6 +47,8 @@ static const char *TAG = "bt_audio";
 #define MEDIA_TIMEOUT_TICKS   5      // repete um comando de áudio sem resposta
 #define NAME_DISCOVERY_MS     30000  // tempo extra da busca para ler os nomes
 #define SBC_MAX_BITPOOL       35     // qualidade média do SBC: ~229 kbps em 44,1 kHz estéreo
+#define HEAP_RESERVE          (32 * 1024)  // memória que a fila do Bluetooth nunca pode tomar
+#define STUCK_TICKS           3      // segundos com pouca memória antes de reiniciar o envio
 
 // Pacotes ACL permitidos em cada modo do link (máscara do HCI). Os bits DMx/DHx
 // liberam os pacotes de 1 Mbps; os bits NO_x_DHx proíbem os de 2 e 3 Mbps.
@@ -106,6 +109,11 @@ static volatile bool s_want_stream;
 static volatile bool s_auto_reconnect;
 static volatile bt_audio_source_t s_source;
 static volatile bt_audio_link_mode_t s_link_mode = BT_AUDIO_LINK_2M;
+static volatile bool s_heap_low;          // envio pausado por falta de memória
+static volatile uint32_t s_heap_pauses;   // vezes que o envio pausou por falta de memória
+static uint32_t s_stream_restarts;        // vezes que o envio foi reiniciado
+static uint32_t s_low_ticks;              // segundos seguidos com pouca memória
+static bool s_restarting;                 // suspensão pedida para reiniciar o envio
 
 // Só a tarefa bt_audio mexe nestes.
 static media_state_t s_media = MEDIA_IDLE;
@@ -411,11 +419,29 @@ static void a2dp_cb(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *param)
 }
 
 // Pedida pela pilha sempre que precisa de mais áudio para enviar.
+static size_t free_heap(void)
+{
+    return heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+
 static int32_t a2dp_data_cb(uint8_t *buf, int32_t len)
 {
     if (buf == NULL || len <= 0) {
         return 0;  // len = -1: pedido para descartar o buffer
     }
+    // Com o sinal fraco, a fila de envio do ESP-IDF cresce e pode tomar toda a
+    // memória; aí a pilha Bluetooth trava e não se recupera nem com o sinal de
+    // volta. Abaixo da reserva, não entrega áudio novo: o ESP-IDF não cria
+    // pacotes até a fila esvaziar, e a música espera no buffer do player.
+    if (free_heap() < HEAP_RESERVE) {
+        if (!s_heap_low) {
+            s_heap_low = true;
+            s_heap_pauses++;
+        }
+        return 0;
+    }
+    s_heap_low = false;
+
     int32_t filled = 0;
     bt_audio_source_t source = s_source;
     if (source != NULL && s_want_stream) {
@@ -659,7 +685,11 @@ static void on_media_ack(const esp_a2d_cb_param_t *p)
             if (s_state == BT_AUDIO_STATE_STREAMING) {
                 set_state(BT_AUDIO_STATE_CONNECTED);
             }
-            ESP_LOGI(TAG, "Áudio parado.");
+            if (s_restarting) {
+                s_restarting = false;  // o envio volta no próximo segundo, com a fila vazia
+            } else {
+                ESP_LOGI(TAG, "Áudio parado.");
+            }
         } else if (s_media == MEDIA_STOPPING) {
             s_media = MEDIA_STARTED;  // tenta parar de novo no próximo segundo
         }
@@ -768,7 +798,23 @@ static void on_tick(void)
         if (s_media == MEDIA_CHECKING || s_media == MEDIA_STARTING || s_media == MEDIA_STOPPING) {
             if (++s_media_ticks >= MEDIA_TIMEOUT_TICKS) {
                 s_media = (s_media == MEDIA_STOPPING) ? MEDIA_STARTED : MEDIA_IDLE;
+                s_restarting = false;
             }
+        }
+        // Rede de segurança: se a fila não esvazia por alguns segundos, suspende
+        // e retoma o envio. A suspensão esvazia a fila do ESP-IDF e libera a memória.
+        if (s_media == MEDIA_STARTED && s_want_stream && free_heap() < HEAP_RESERVE) {
+            if (++s_low_ticks >= STUCK_TICKS &&
+                esp_a2d_media_ctrl(ESP_A2D_MEDIA_CTRL_SUSPEND) == ESP_OK) {
+                ESP_LOGW(TAG, "A fila do Bluetooth não esvazia (sinal fraco). Reiniciando o envio do áudio.");
+                s_media = MEDIA_STOPPING;
+                s_media_ticks = 0;
+                s_restarting = true;
+                s_stream_restarts++;
+                s_low_ticks = 0;
+            }
+        } else {
+            s_low_ticks = 0;
         }
         media_update();
         break;
@@ -940,6 +986,10 @@ esp_err_t bt_audio_init(void)
     if (s_timer == NULL || xTimerStart(s_timer, 0) != pdPASS) {
         return ESP_ERR_NO_MEM;
     }
+
+    // Os avisos do ESP-IDF sobre falta de áudio ("UNDERFLOW") aparecem a cada
+    // 10 ms enquanto a reserva de memória segura o envio. Ficam só os erros.
+    esp_log_level_set("BT_APPL", ESP_LOG_ERROR);
 
     ESP_LOGI(TAG, "Bluetooth ligado com o nome \"%s\".", DEVICE_NAME);
     if (s_has_saved) {
@@ -1178,6 +1228,13 @@ esp_err_t bt_audio_read_signal(int8_t *delta_db)
     }
     *delta_db = s_rssi_delta;
     return ESP_OK;
+}
+
+void bt_audio_get_stats(bt_audio_stats_t *out)
+{
+    out->memory_pauses = s_heap_pauses;
+    out->stream_restarts = s_stream_restarts;
+    out->free_heap = (uint32_t)free_heap();
 }
 
 bt_audio_link_mode_t bt_audio_get_link_mode(void)

@@ -306,6 +306,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | Buffer de áudio de 16 KB (~93 ms) e leitura do arquivo em blocos de 8 KB | Libera 24 KB para a fila do Bluetooth. O decodificador repõe o buffer 6,5 vezes mais rápido que o tempo real, e o cartão lê a 1,5 MB/s |
 | 12/11/2026 | Potência do Bluetooth fixa em +9 dBm, o máximo do ESP32 (o padrão do ESP-IDF é de 0 a +3 dBm) | No teste, longe do fone o áudio travava e perto funcionava: era sinal. +6 dB dobram o alcance em campo aberto. O gasto a mais é de poucos mA, pequeno perto da bateria (ver Parte 6) |
 | 12/11/2026 | Link com o fone limitado a 2 Mbps (sem os pacotes de 3 Mbps); o comando `bt_link` troca para 1 Mbps ou volta ao automático | A modulação de 3 Mbps precisa de sinal mais forte. O áudio (~229 kbps) cabe com folga em 2 Mbps e também em 1 Mbps, que alcança mais longe |
+| 12/11/2026 | Reserva de 32 KB de memória que a fila do Bluetooth não pode tomar: abaixo dela, o firmware para de entregar áudio ao ESP-IDF até a fila esvaziar. Se a memória ficar baixa por 3 s, o envio é suspenso e retomado | Bug achado no teste: com o sinal fraco, a fila tomava toda a memória e a pilha Bluetooth travava, sem voltar nem com o fone perto. Sem memória para receber um pacote, o ESP-IDF chega a reiniciar a placa (`assert`). A suspensão esvazia a fila |
+| 12/11/2026 | Avisos do ESP-IDF com a etiqueta `BT_APPL` desligados (ficam só os erros) | Enquanto a reserva segura o envio, o ESP-IDF avisa "UNDERFLOW" a cada 10 ms |
 | 12/11/2026 | Leitura do cartão direto no buffer do player, com o endereço alinhado como a posição no arquivo | Sem alinhamento, o driver do cartão aloca memória a cada leitura. Com o sinal fraco, a fila do Bluetooth esgota a memória e a leitura podia falhar e pular a música |
 
 ## 9. Pendências
@@ -340,3 +342,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | Segundo teste: perto do fone toca perfeitamente; longe, o sinal fraco congestiona o link. Potência do Bluetooth passa para +3 a +9 dBm, e a leitura do cartão deixa de alocar memória durante a música |
 | 12/11/2026 | Alcance de uns 3 m com o fone: potência fixa em +9 dBm e link limitado a 2 Mbps, com o comando `bt_link` para testar 1 Mbps. Estimativa de consumo na Parte 6. Pendência P-09 (alcance no pulso e antena externa) |
 | 12/11/2026 | Comando `bt_signal`, que mede a força do sinal do fone para comparar posições da antena. P-09 detalhada (antena externa) |
+| 12/11/2026 | Bug: depois de uma queda de sinal, o áudio continuava travado mesmo com o fone perto (a fila do Bluetooth tomava toda a memória). Correção: reserva de 32 KB e reinício automático do envio; o `bt_status` mostra as pausas e os reinícios |

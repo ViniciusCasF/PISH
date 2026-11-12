@@ -48,7 +48,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `restart` | Reinicia a placa |
 | `bt_scan [all]` | Busca os fones por uns 10 s e lista nome, endereço e sinal. Com `all`, mostra todos os dispositivos, não só os de áudio |
 | `bt_connect <n>` | Pareia e conecta ao fone número `n` da lista do `bt_scan`. Também aceita o endereço (`aa:bb:cc:dd:ee:ff`) |
-| `bt_status` | Mostra a conexão, o fone salvo e se o tom está ligado |
+| `bt_status` | Mostra a conexão, o fone salvo, o tom, o modo do link, as pausas por fila cheia e a memória livre |
 | `bt_tone [on\|off]` | Liga ou desliga o tom de teste de 441 Hz no fone |
 | `bt_link [auto\|2m\|1m]` | Mostra ou muda a velocidade do link com o fone: quanto mais lento, mais longe alcança. Padrão: `2m` |
 | `bt_signal [segundos]` | Mede a força do sinal do fone uma vez por segundo (padrão: 10 s). 0 dB = forte; quanto mais negativo, mais fraco |
@@ -151,7 +151,8 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
   - **acima de 32 GB:** o Windows não oferece FAT32. Use um cartão de 16 a 32 GB ou um programa de formatação FAT32 de terceiros.
 - **Avisos que podem ser ignorados:** `gpio: conflict found for GPIO[5]` (o pino do CS continua reservado depois de uma tentativa de montagem que falhou), `cmd=52` e `cmd=5 ... command not supported` (o driver testando se é um cartão SDIO) e `L2CAP ... unknown PSM: 23` (o fone tentando abrir o controle remoto AVRCP, que é a subparte opcional 1.5).
 - **Engasgos:** me mande o `status` e o `sd_speed`.
-- **`l2cab is_cong_cback_context` e `malloc failed ... btc_media_aa_prep_sbc_2_send`:** o link com o fone congestionou e a fila de envio do Bluetooth encheu a memória. O firmware já propõe ao fone a qualidade média do SBC para evitar isso (no log, `Áudio: SBC 44,1 kHz estéreo, bitpool até 35`). Se ainda acontecer, é sinal fraco: perto do fone deve tocar sem erro.
+- **`l2cab is_cong_cback_context`:** o link com o fone congestionou (sinal fraco). O firmware segura o envio para a fila do Bluetooth não tomar a memória e, se ela não esvaziar em 3 s, reinicia o envio (no log, `Reiniciando o envio do áudio`). Ao voltar para perto, o som deve voltar sozinho. O `bt_status` mostra quantas vezes isso aconteceu.
+- **`malloc failed ... btc_media_aa_prep_sbc_2_send`:** não deve mais aparecer. Se aparecer, me mande o log e o `bt_status`.
 - **Alcance curto:** a antena do ESP32 é a ponta do módulo com a trilha em zigue-zague, do lado oposto ao conector USB. Deixe essa ponta livre: para fora da placa de suporte e da protoboard, longe dos fios, do módulo microSD, de metal e da mão. O firmware já transmite com +9 dBm, o máximo do ESP32. Para alcançar mais, teste `bt_link 1m`.
 - **Comparar posições da antena:** deixe o fone sempre no mesmo lugar (por exemplo, a 2 m) e rode `bt_signal` em cada situação: na placa de suporte, fora dela, girando a placa, com `bt_link 1m`. Fica a que der a média mais perto de 0 dB.
 - **A música toca lenta, rápida ou com chiado:** me mande o `mp3_info` dela.
