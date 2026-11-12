@@ -50,7 +50,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `bt_connect <n>` | Pareia e conecta ao fone número `n` da lista do `bt_scan`. Também aceita o endereço (`aa:bb:cc:dd:ee:ff`) |
 | `bt_status` | Mostra a conexão, o fone salvo, o tom, o modo do link, a potência, os pacotes que o link aceitou, a fila de envio, as pausas por fila cheia e a memória livre |
 | `bt_tone [on\|off]` | Liga ou desliga o tom de teste de 441 Hz no fone |
-| `bt_link [auto\|3m\|2m\|1m]` | Mostra ou muda a velocidade do link com o fone. `3m`: só funciona se o fone aceitar 3 Mbps; `1m`: mais alcance, mas ocupa mais o rádio. Padrão: `2m` |
+| `bt_link [auto\|3m\|2m\|1m]` | Mostra ou muda a velocidade do link com o fone. `3m`: só funciona se o fone aceitar 3 Mbps (o Baseus Bowie MA10 não aceita; com ele, `auto` e `2m` dão no mesmo); `1m`: mais alcance, mas ocupa mais o rádio. Padrão: `2m` |
 | `bt_power [max\|auto\|baixa]` | Mostra ou muda a potência de transmissão. `max`: fixa em +9 dBm (padrão); `auto`: de +3 a +9 dBm, o fone regula; `baixa`: 0 dBm, para testar de perto. Pode valer só na próxima conexão |
 | `bt_signal [segundos]` | Mede a força do sinal do fone uma vez por segundo (padrão: 10 s). 0 dB = forte; quanto mais negativo, mais fraco |
 | `bt_disconnect` | Desconecta e pausa a reconexão automática até o próximo `bt_connect` ou até reiniciar |
