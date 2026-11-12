@@ -179,7 +179,7 @@ O ESP32 lê um MP3 do cartão, decodifica e toca no fone. Requisitos: RH-01, RH-
 
 - [x] 2.1 Montar o cartão por SPI (FAT32), listar os arquivos e medir a velocidade de leitura (feito em 12/11/2026: 1525 KB/s).
 - [x] 2.2 Decodificar o `1.mp3` e mostrar no terminal a taxa, os canais e a duração (feito em 12/11/2026: 44,1 kHz, estéreo, 179 kbps VBR, 3:20, decodificado 6,5 vezes mais rápido que o tempo real, com a leitura do cartão).
-- [x] 2.3 Ligar o decodificador ao Bluetooth com um buffer, com a leitura e o envio em tarefas separadas (feito em 12/11/2026: no `diag`, envio em 100%, buffer mínimo de 61 ms e 0 engasgos; as quedas do link que restam são do rádio, ver P-09).
+- [x] 2.3 Ligar o decodificador ao Bluetooth com um buffer, com a leitura e o envio em tarefas separadas (feito em 12/11/2026: no `diag`, envio em 100%, buffer mínimo de 61 ms e 0 engasgos; as quedas do link que restavam eram do rádio do primeiro DevKit, que estava com defeito e foi trocado).
 - [ ] 2.4 Comandos no terminal: tocar, pausar, próxima, anterior e volume.
 - [ ] 2.5 Casos difíceis: arquivo em 48 kHz, arquivo corrompido e cartão removido.
 - [ ] 2.6 Continuar a música de onde parou depois de reiniciar.
@@ -325,7 +325,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | P-05 | ~~Revisar a licença do `esp_audio_codec` ou escolher outro decodificador~~ Resolvida em 11/11/2026: minimp3, de domínio público (CC0) | — |
 | P-06 | Definir o que será mostrado na apresentação do hardware | Marco |
 | P-07 | Ver se o módulo TPS63020 tem o pino EN | Parte 6 |
-| P-09 | Medir o alcance com a placa no pulso e o fone na cabeça, com o `bt_signal`. Se não bastar, avaliar um módulo com conector de antena externa (ESP32-WROOM-32U ou 32UE) e uma antena de 2,4 GHz: ela melhora os dois sentidos do link, o que a potência de transmissão não faz | Placa final |
+| P-09 | (O alcance curto de 12/11/2026 era defeito do rádio do primeiro DevKit; com outro DevKit, a música toca pela casa toda.) Medir o alcance com a placa no pulso e o fone na cabeça, com o `bt_signal`. Se não bastar, avaliar um módulo com conector de antena externa (ESP32-WROOM-32U ou 32UE) e uma antena de 2,4 GHz: ela melhora os dois sentidos do link, o que a potência de transmissão não faz | Placa final |
 | P-08 | Antes de trocar a versão do ESP-IDF, ver se o codec SBC interno do A2DP continua lá. Se tiver saído, passar para o codec externo (`CONFIG_BT_A2DP_USE_EXTERNAL_CODEC`, ver o exemplo `a2dp_source_aac` do v6.1) | Troca de versão do ESP-IDF |
 
 ## 10. Histórico
@@ -351,3 +351,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | Teste a menos de 1 m: mini travadas em todos os modos do link (`1m` pior, `2m` menos pior, `3m` não funciona). Achado no código: o modo rádio deixava o buffer do player quase vazio, e depois de uma pausa o envio saía em rajadas. Correção: o modo rádio só descarta áudio depois de 300 ms sem leitura, e o envio fica limitado ao tempo real. Comandos novos: `diag` e `bt_power`. Falta confirmar na placa |
 | 12/11/2026 | Teste na placa com as correções: fora das quedas, envio em 100%, buffer mínimo de 61 ms e 0 engasgos (subparte 2.3 feita). Restam quedas do link de uns 3 s (fila de 16 pacotes; 239 pausas em 6 min), com o sinal do fone entre -11 e -23 dB a menos de 1 m. O Baseus Bowie MA10 não aceita 3 Mbps (pacotes até 2-DH5; pacote de áudio de até 659 bytes) |
 | 12/11/2026 | Teste a 20 cm, com a placa e a pessoa paradas: nenhuma travada. Confirma que as quedas que restam são falta de folga no sinal (distância, corpo e movimento), e não do firmware. Segue na P-09 |
+| 12/11/2026 | **Causa do alcance curto: o rádio do primeiro DevKit estava com defeito.** Com outro DevKit ESP32, o mesmo firmware e o mesmo fone, a música toca andando pela casa sem cair. A potência fixa em +9 dBm, o link em 2 Mbps e a reserva de memória foram decididos com a placa defeituosa; continuam valendo como proteção e podem ser revistos na medição da P-09 |
