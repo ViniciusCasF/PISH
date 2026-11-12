@@ -88,6 +88,20 @@ const char *bt_audio_state_name(bt_audio_state_t state);
 bool bt_audio_is_scanning(void);
 bool bt_audio_is_auto_reconnect(void);
 
+// Tipos de pacote do link com o fone. Os modos mais lentos usam uma modulação
+// mais robusta e alcançam mais longe; o áudio (~229 kbps) cabe em todos.
+typedef enum {
+    BT_AUDIO_LINK_AUTO,  // até 3 Mbps (padrão do Bluetooth; o que menos alcança)
+    BT_AUDIO_LINK_2M,    // até 2 Mbps (padrão da pulseira)
+    BT_AUDIO_LINK_1M,    // só 1 Mbps, a modulação básica (o que mais alcança)
+} bt_audio_link_mode_t;
+
+// Muda o modo do link. Se o fone estiver conectado, vale na hora; senão, na
+// próxima conexão. Volta ao padrão quando a placa reinicia.
+esp_err_t bt_audio_set_link_mode(bt_audio_link_mode_t mode);
+bt_audio_link_mode_t bt_audio_get_link_mode(void);
+const char *bt_audio_link_mode_name(bt_audio_link_mode_t mode);
+
 // Copia o fone conectado ou o salvo. Devolvem false se não houver.
 bool bt_audio_get_connected(bt_audio_device_t *out);
 bool bt_audio_get_saved(bt_audio_device_t *out);
@@ -97,7 +111,7 @@ void bt_audio_addr_to_str(const uint8_t addr[6], char *str, size_t size);
 bool bt_audio_str_to_addr(const char *str, uint8_t addr[6]);
 
 // Registra os comandos de teste no console: bt_scan, bt_connect, bt_status,
-// bt_tone, bt_disconnect e bt_forget. Chame depois de dev_console_init().
+// bt_tone, bt_link, bt_disconnect e bt_forget. Chame depois de dev_console_init().
 esp_err_t bt_audio_register_commands(void);
 
 #ifdef __cplusplus

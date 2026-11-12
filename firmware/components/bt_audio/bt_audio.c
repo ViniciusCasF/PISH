@@ -47,6 +47,16 @@ static const char *TAG = "bt_audio";
 #define NAME_DISCOVERY_MS     30000  // tempo extra da busca para ler os nomes
 #define SBC_MAX_BITPOOL       35     // qualidade média do SBC: ~229 kbps em 44,1 kHz estéreo
 
+// Pacotes ACL permitidos em cada modo do link (máscara do HCI). Os bits DMx/DHx
+// liberam os pacotes de 1 Mbps; os bits NO_x_DHx proíbem os de 2 e 3 Mbps.
+#define PKT_BASIC  (ESP_BT_ACL_PKT_TYPES_MASK_DM1 | ESP_BT_ACL_PKT_TYPES_MASK_DH1 |       \
+                    ESP_BT_ACL_PKT_TYPES_MASK_DM3 | ESP_BT_ACL_PKT_TYPES_MASK_DH3 |       \
+                    ESP_BT_ACL_PKT_TYPES_MASK_DM5 | ESP_BT_ACL_PKT_TYPES_MASK_DH5)
+#define PKT_NO_3M  (ESP_BT_ACL_PKT_TYPES_MASK_NO_3_DH1 | ESP_BT_ACL_PKT_TYPES_MASK_NO_3_DH3 | \
+                    ESP_BT_ACL_PKT_TYPES_MASK_NO_3_DH5)
+#define PKT_NO_2M  (ESP_BT_ACL_PKT_TYPES_MASK_NO_2_DH1 | ESP_BT_ACL_PKT_TYPES_MASK_NO_2_DH3 | \
+                    ESP_BT_ACL_PKT_TYPES_MASK_NO_2_DH5)
+
 #define CHECK(call, what)                                                       \
     do {                                                                        \
         esp_err_t err_ = (call);                                                \
@@ -93,6 +103,7 @@ static volatile bool s_scanning;
 static volatile bool s_want_stream;
 static volatile bool s_auto_reconnect;
 static volatile bt_audio_source_t s_source;
+static volatile bt_audio_link_mode_t s_link_mode = BT_AUDIO_LINK_2M;
 
 // Só a tarefa bt_audio mexe nestes.
 static media_state_t s_media = MEDIA_IDLE;
@@ -356,6 +367,15 @@ static void gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param)
         ESP_LOGI(TAG, "Senha do pareamento: %06" PRIu32, param->key_notif.passkey);
         break;
 
+    case ESP_BT_GAP_ACL_PKT_TYPE_CHANGED_EVT:
+        if (param->set_acl_pkt_types.status == ESP_BT_STATUS_SUCCESS) {
+            ESP_LOGI(TAG, "Link com o fone no modo %s (pacotes 0x%04x).",
+                     bt_audio_link_mode_name(s_link_mode), (unsigned)param->set_acl_pkt_types.pkt_types);
+        } else {
+            ESP_LOGW(TAG, "O modo do link não mudou (código %d).", param->set_acl_pkt_types.status);
+        }
+        break;
+
     default:
         break;
     }
@@ -415,6 +435,29 @@ static void finish_manual(esp_err_t result)
         s_manual = false;
         s_connect_result = result;
         xSemaphoreGive(s_connect_done);
+    }
+}
+
+static uint16_t link_mode_mask(bt_audio_link_mode_t mode)
+{
+    switch (mode) {
+    case BT_AUDIO_LINK_1M:
+        return PKT_BASIC | PKT_NO_2M | PKT_NO_3M;
+    case BT_AUDIO_LINK_2M:
+        return PKT_BASIC | PKT_NO_3M;
+    default:
+        return PKT_BASIC;
+    }
+}
+
+// Aplica o modo do link (tipos de pacote) à conexão com o fone.
+static void apply_link_mode(const uint8_t addr[6])
+{
+    uint8_t bda[6];
+    memcpy(bda, addr, sizeof(bda));
+    esp_err_t err = esp_bt_gap_set_acl_pkt_types(bda, link_mode_mask(s_link_mode));
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Não foi possível mudar o modo do link: %s", esp_err_to_name(err));
     }
 }
 
@@ -504,6 +547,7 @@ static void on_connection_state(const esp_a2d_cb_param_t *p)
         s_auto_reconnect = true;
         set_state(BT_AUDIO_STATE_CONNECTED);
         ESP_LOGI(TAG, "Conectado a %s (%s).", name_or_default(dev.name), addr);
+        apply_link_mode(dev.addr);
         if (changed) {
             store_saved(&dev);
             ESP_LOGI(TAG, "Fone salvo. A pulseira reconecta a ele sozinha.");
@@ -848,9 +892,9 @@ esp_err_t bt_audio_init(void)
     esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
     CHECK(esp_bt_controller_init(&bt_cfg), "iniciar o controlador Bluetooth");
     CHECK(esp_bt_controller_enable(ESP_BT_MODE_CLASSIC_BT), "ligar o controlador Bluetooth");
-    // Potência de transmissão de +3 a +9 dBm (o padrão é de 0 a +3 dBm): mais
-    // alcance até o fone. Precisa vir antes de qualquer transmissão.
-    CHECK(esp_bredr_tx_power_set(ESP_PWR_LVL_P3, ESP_PWR_LVL_P9), "definir a potência do Bluetooth");
+    // Potência de transmissão fixa em +9 dBm, o máximo do ESP32 (o padrão é de
+    // 0 a +3 dBm): mais alcance até o fone. Precisa vir antes de qualquer transmissão.
+    CHECK(esp_bredr_tx_power_set(ESP_PWR_LVL_P9, ESP_PWR_LVL_P9), "definir a potência do Bluetooth");
 
     esp_bluedroid_config_t bd_cfg = BT_BLUEDROID_INIT_CONFIG_DEFAULT();  // SSP ligado
     CHECK(esp_bluedroid_init_with_cfg(&bd_cfg), "iniciar a pilha Bluedroid");
@@ -1089,6 +1133,37 @@ bool bt_audio_is_scanning(void)
 bool bt_audio_is_auto_reconnect(void)
 {
     return s_auto_reconnect;
+}
+
+esp_err_t bt_audio_set_link_mode(bt_audio_link_mode_t mode)
+{
+    if (mode != BT_AUDIO_LINK_AUTO && mode != BT_AUDIO_LINK_2M && mode != BT_AUDIO_LINK_1M) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    s_link_mode = mode;
+    bt_audio_device_t dev;
+    if (bt_audio_get_connected(&dev)) {
+        apply_link_mode(dev.addr);
+    }
+    return ESP_OK;
+}
+
+bt_audio_link_mode_t bt_audio_get_link_mode(void)
+{
+    return s_link_mode;
+}
+
+const char *bt_audio_link_mode_name(bt_audio_link_mode_t mode)
+{
+    switch (mode) {
+    case BT_AUDIO_LINK_AUTO:
+        return "auto (até 3 Mbps)";
+    case BT_AUDIO_LINK_2M:
+        return "2m (até 2 Mbps)";
+    case BT_AUDIO_LINK_1M:
+        return "1m (só 1 Mbps, mais alcance)";
+    }
+    return "?";
 }
 
 bool bt_audio_get_connected(bt_audio_device_t *out)

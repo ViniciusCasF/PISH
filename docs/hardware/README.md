@@ -242,6 +242,8 @@ Fica para depois da apresentação, para não arriscar as baterias. Requisitos: 
 
 **Pronto quando:** passa de 3 a 4 horas tocando, e desligada gasta o mínimo.
 
+Estimativa, a confirmar na subparte 6.1: tocando música, o ESP32 a 240 MHz com o Bluetooth transmitindo gasta uns 100 a 130 mA em 3,3 V. A potência de +9 dBm soma poucos mA, porque o rádio só transmite numa fração do tempo. Com 2 × 18650 em paralelo (uns 5000 mAh), isso daria mais de 30 horas: bem acima das 3 a 4 horas do RH-10. Por isso, o alcance tem prioridade sobre a economia no rádio.
+
 ### Depois do plano
 
 - Canal BLE com o app: pareamento e senha do Wi-Fi (RH-05).
@@ -302,7 +304,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 11/11/2026 | O cartão nunca é formatado pelo firmware, e a leitura confere se o cartão ainda está lá | Não apagar o cartão de ninguém por engano, e perceber a retirada do cartão durante a música (subparte 2.5) |
 | 12/11/2026 | SBC em qualidade média: estéreo conjunto, bitpool até 35 (~229 kbps), proposto ao fone na conexão | Na qualidade máxima (bitpool 53, ~328 kbps), o link com o fone congestionou e a fila de envio do A2DP esgotou a memória. O exemplo da Espressif também reduz o bitpool |
 | 12/11/2026 | Buffer de áudio de 16 KB (~93 ms) e leitura do arquivo em blocos de 8 KB | Libera 24 KB para a fila do Bluetooth. O decodificador repõe o buffer 6,5 vezes mais rápido que o tempo real, e o cartão lê a 1,5 MB/s |
-| 12/11/2026 | Potência do Bluetooth de +3 a +9 dBm (o padrão do ESP-IDF é de 0 a +3 dBm) | No teste, longe do fone o áudio travava e perto funcionava: era sinal. +6 dB dobram o alcance em campo aberto. Gasta um pouco mais de bateria: rever na Parte 6 |
+| 12/11/2026 | Potência do Bluetooth fixa em +9 dBm, o máximo do ESP32 (o padrão do ESP-IDF é de 0 a +3 dBm) | No teste, longe do fone o áudio travava e perto funcionava: era sinal. +6 dB dobram o alcance em campo aberto. O gasto a mais é de poucos mA, pequeno perto da bateria (ver Parte 6) |
+| 12/11/2026 | Link com o fone limitado a 2 Mbps (sem os pacotes de 3 Mbps); o comando `bt_link` troca para 1 Mbps ou volta ao automático | A modulação de 3 Mbps precisa de sinal mais forte. O áudio (~229 kbps) cabe com folga em 2 Mbps e também em 1 Mbps, que alcança mais longe |
 | 12/11/2026 | Leitura do cartão direto no buffer do player, com o endereço alinhado como a posição no arquivo | Sem alinhamento, o driver do cartão aloca memória a cada leitura. Com o sinal fraco, a fila do Bluetooth esgota a memória e a leitura podia falhar e pular a música |
 
 ## 9. Pendências
@@ -316,6 +319,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | P-05 | ~~Revisar a licença do `esp_audio_codec` ou escolher outro decodificador~~ Resolvida em 11/11/2026: minimp3, de domínio público (CC0) | — |
 | P-06 | Definir o que será mostrado na apresentação do hardware | Marco |
 | P-07 | Ver se o módulo TPS63020 tem o pino EN | Parte 6 |
+| P-09 | Medir o alcance com a placa no pulso e o fone na cabeça. Se não bastar, avaliar na placa final um módulo com antena externa (ESP32-WROOM-32U ou 32UE) | Placa final |
 | P-08 | Antes de trocar a versão do ESP-IDF, ver se o codec SBC interno do A2DP continua lá. Se tiver saído, passar para o codec externo (`CONFIG_BT_A2DP_USE_EXTERNAL_CODEC`, ver o exemplo `a2dp_source_aac` do v6.1) | Troca de versão do ESP-IDF |
 
 ## 10. Histórico
@@ -334,3 +338,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | Tabela de pinos: nomes dos pinos do módulo microSD (CMD, D0, D3...), sem mudar nenhum GPIO |
 | 12/11/2026 | Parte 2 na placa: subpartes 2.1 e 2.2 feitas (1525 KB/s; MP3 decodificado 6,5 vezes mais rápido que o tempo real). O `play` esgotou a memória com o link congestionado: SBC passa para a qualidade média (bitpool até 35) e o player usa 24 KB a menos |
 | 12/11/2026 | Segundo teste: perto do fone toca perfeitamente; longe, o sinal fraco congestiona o link. Potência do Bluetooth passa para +3 a +9 dBm, e a leitura do cartão deixa de alocar memória durante a música |
+| 12/11/2026 | Alcance de uns 3 m com o fone: potência fixa em +9 dBm e link limitado a 2 Mbps, com o comando `bt_link` para testar 1 Mbps. Estimativa de consumo na Parte 6. Pendência P-09 (alcance no pulso e antena externa) |

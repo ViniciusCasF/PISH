@@ -4,6 +4,7 @@
 //   bt_connect <n|end.>    conecta pelo número da lista ou pelo endereço
 //   bt_status              mostra a conexão e o fone salvo
 //   bt_tone [on|off]       liga ou desliga o tom de teste no fone
+//   bt_link [auto|2m|1m]   velocidade do link com o fone (mais lento = mais alcance)
 //   bt_disconnect          desconecta e pausa a reconexão automática
 //   bt_forget              esquece o fone salvo e o pareamento
 
@@ -165,6 +166,7 @@ static int cmd_bt_status(int argc, char **argv)
         printf("Fone salvo:  nenhum\n");
     }
     printf("Tom:         %s\n", s_tone_on ? "ligado" : "desligado");
+    printf("Link:        %s\n", bt_audio_link_mode_name(bt_audio_get_link_mode()));
     return 0;
 }
 
@@ -207,6 +209,30 @@ static int cmd_bt_tone(int argc, char **argv)
     } else {
         printf("Tom ligado. Ele começa quando o fone conectar.\n");
     }
+    return 0;
+}
+
+static int cmd_bt_link(int argc, char **argv)
+{
+    if (argc == 2) {
+        bt_audio_link_mode_t mode;
+        if (strcmp(argv[1], "auto") == 0) {
+            mode = BT_AUDIO_LINK_AUTO;
+        } else if (strcmp(argv[1], "2m") == 0) {
+            mode = BT_AUDIO_LINK_2M;
+        } else if (strcmp(argv[1], "1m") == 0) {
+            mode = BT_AUDIO_LINK_1M;
+        } else {
+            printf("Uso: bt_link [auto|2m|1m]\n");
+            return 1;
+        }
+        bt_audio_set_link_mode(mode);
+    } else if (argc > 2) {
+        printf("Uso: bt_link [auto|2m|1m]\n");
+        return 1;
+    }
+    printf("Link: %s\n", bt_audio_link_mode_name(bt_audio_get_link_mode()));
+    printf("Quanto mais lento o modo, mais longe o sinal alcança. Vale na hora; volta ao 2m ao reiniciar.\n");
     return 0;
 }
 
@@ -256,6 +282,9 @@ esp_err_t bt_audio_register_commands(void)
         {.command = "bt_forget",
          .help = "Esquece o fone salvo e o pareamento",
          .func = &cmd_bt_forget},
+        {.command = "bt_link", .hint = "[auto|2m|1m]",
+         .help = "Mostra ou muda a velocidade do link com o fone (mais lento = mais alcance)",
+         .func = &cmd_bt_link},
     };
     for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
         esp_err_t err = dev_console_register(&commands[i]);
