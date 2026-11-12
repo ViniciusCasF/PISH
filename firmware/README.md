@@ -51,6 +51,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `bt_status` | Mostra a conexão, o fone salvo e se o tom está ligado |
 | `bt_tone [on\|off]` | Liga ou desliga o tom de teste de 441 Hz no fone |
 | `bt_link [auto\|2m\|1m]` | Mostra ou muda a velocidade do link com o fone: quanto mais lento, mais longe alcança. Padrão: `2m` |
+| `bt_signal [segundos]` | Mede a força do sinal do fone uma vez por segundo (padrão: 10 s). 0 dB = forte; quanto mais negativo, mais fraco |
 | `bt_disconnect` | Desconecta e pausa a reconexão automática até o próximo `bt_connect` ou até reiniciar |
 | `bt_forget` | Esquece o fone salvo e o pareamento |
 | `sd_mount` / `sd_unmount` | Monta o cartão / desmonta antes de tirá-lo |
@@ -152,6 +153,7 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
 - **Engasgos:** me mande o `status` e o `sd_speed`.
 - **`l2cab is_cong_cback_context` e `malloc failed ... btc_media_aa_prep_sbc_2_send`:** o link com o fone congestionou e a fila de envio do Bluetooth encheu a memória. O firmware já propõe ao fone a qualidade média do SBC para evitar isso (no log, `Áudio: SBC 44,1 kHz estéreo, bitpool até 35`). Se ainda acontecer, é sinal fraco: perto do fone deve tocar sem erro.
 - **Alcance curto:** a antena do ESP32 é a ponta do módulo com a trilha em zigue-zague, do lado oposto ao conector USB. Deixe essa ponta livre: para fora da placa de suporte e da protoboard, longe dos fios, do módulo microSD, de metal e da mão. O firmware já transmite com +9 dBm, o máximo do ESP32. Para alcançar mais, teste `bt_link 1m`.
+- **Comparar posições da antena:** deixe o fone sempre no mesmo lugar (por exemplo, a 2 m) e rode `bt_signal` em cada situação: na placa de suporte, fora dela, girando a placa, com `bt_link 1m`. Fica a que der a média mais perto de 0 dB.
 - **A música toca lenta, rápida ou com chiado:** me mande o `mp3_info` dela.
 
 ### Validação

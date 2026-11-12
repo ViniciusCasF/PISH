@@ -102,6 +102,11 @@ esp_err_t bt_audio_set_link_mode(bt_audio_link_mode_t mode);
 bt_audio_link_mode_t bt_audio_get_link_mode(void);
 const char *bt_audio_link_mode_name(bt_audio_link_mode_t mode);
 
+// Lê a força do sinal que chega do fone, como diferença em dB para a faixa
+// ideal de recepção do Bluetooth: 0 = sinal forte; quanto mais negativo, mais
+// fraco. Serve para comparar posições da antena. Só com o fone conectado.
+esp_err_t bt_audio_read_signal(int8_t *delta_db);
+
 // Copia o fone conectado ou o salvo. Devolvem false se não houver.
 bool bt_audio_get_connected(bt_audio_device_t *out);
 bool bt_audio_get_saved(bt_audio_device_t *out);
@@ -111,7 +116,7 @@ void bt_audio_addr_to_str(const uint8_t addr[6], char *str, size_t size);
 bool bt_audio_str_to_addr(const char *str, uint8_t addr[6]);
 
 // Registra os comandos de teste no console: bt_scan, bt_connect, bt_status,
-// bt_tone, bt_link, bt_disconnect e bt_forget. Chame depois de dev_console_init().
+// bt_tone, bt_link, bt_signal, bt_disconnect e bt_forget. Chame depois de dev_console_init().
 esp_err_t bt_audio_register_commands(void);
 
 #ifdef __cplusplus

@@ -319,7 +319,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | P-05 | ~~Revisar a licença do `esp_audio_codec` ou escolher outro decodificador~~ Resolvida em 11/11/2026: minimp3, de domínio público (CC0) | — |
 | P-06 | Definir o que será mostrado na apresentação do hardware | Marco |
 | P-07 | Ver se o módulo TPS63020 tem o pino EN | Parte 6 |
-| P-09 | Medir o alcance com a placa no pulso e o fone na cabeça. Se não bastar, avaliar na placa final um módulo com antena externa (ESP32-WROOM-32U ou 32UE) | Placa final |
+| P-09 | Medir o alcance com a placa no pulso e o fone na cabeça, com o `bt_signal`. Se não bastar, avaliar um módulo com conector de antena externa (ESP32-WROOM-32U ou 32UE) e uma antena de 2,4 GHz: ela melhora os dois sentidos do link, o que a potência de transmissão não faz | Placa final |
 | P-08 | Antes de trocar a versão do ESP-IDF, ver se o codec SBC interno do A2DP continua lá. Se tiver saído, passar para o codec externo (`CONFIG_BT_A2DP_USE_EXTERNAL_CODEC`, ver o exemplo `a2dp_source_aac` do v6.1) | Troca de versão do ESP-IDF |
 
 ## 10. Histórico
@@ -339,3 +339,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | Parte 2 na placa: subpartes 2.1 e 2.2 feitas (1525 KB/s; MP3 decodificado 6,5 vezes mais rápido que o tempo real). O `play` esgotou a memória com o link congestionado: SBC passa para a qualidade média (bitpool até 35) e o player usa 24 KB a menos |
 | 12/11/2026 | Segundo teste: perto do fone toca perfeitamente; longe, o sinal fraco congestiona o link. Potência do Bluetooth passa para +3 a +9 dBm, e a leitura do cartão deixa de alocar memória durante a música |
 | 12/11/2026 | Alcance de uns 3 m com o fone: potência fixa em +9 dBm e link limitado a 2 Mbps, com o comando `bt_link` para testar 1 Mbps. Estimativa de consumo na Parte 6. Pendência P-09 (alcance no pulso e antena externa) |
+| 12/11/2026 | Comando `bt_signal`, que mede a força do sinal do fone para comparar posições da antena. P-09 detalhada (antena externa) |

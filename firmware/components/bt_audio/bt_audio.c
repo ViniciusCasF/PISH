@@ -97,6 +97,8 @@ static TimerHandle_t s_timer;
 static SemaphoreHandle_t s_lock;          // protege os dados lidos por outras tarefas
 static SemaphoreHandle_t s_scan_done;     // a busca terminou
 static SemaphoreHandle_t s_connect_done;  // a conexão pedida pelo usuário terminou
+static SemaphoreHandle_t s_rssi_done;     // chegou a leitura do sinal
+static volatile int8_t s_rssi_delta;
 
 static volatile bt_audio_state_t s_state = BT_AUDIO_STATE_OFF;
 static volatile bool s_scanning;
@@ -365,6 +367,13 @@ static void gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param)
 
     case ESP_BT_GAP_KEY_NOTIF_EVT:
         ESP_LOGI(TAG, "Senha do pareamento: %06" PRIu32, param->key_notif.passkey);
+        break;
+
+    case ESP_BT_GAP_READ_RSSI_DELTA_EVT:
+        if (param->read_rssi_delta.stat == ESP_BT_STATUS_SUCCESS) {
+            s_rssi_delta = param->read_rssi_delta.rssi_delta;
+            xSemaphoreGive(s_rssi_done);
+        }
         break;
 
     case ESP_BT_GAP_ACL_PKT_TYPE_CHANGED_EVT:
@@ -879,8 +888,10 @@ esp_err_t bt_audio_init(void)
     s_lock = xSemaphoreCreateMutex();
     s_scan_done = xSemaphoreCreateBinary();
     s_connect_done = xSemaphoreCreateBinary();
+    s_rssi_done = xSemaphoreCreateBinary();
     s_queue = xQueueCreate(QUEUE_LEN, sizeof(msg_t));
-    if (s_lock == NULL || s_scan_done == NULL || s_connect_done == NULL || s_queue == NULL) {
+    if (s_lock == NULL || s_scan_done == NULL || s_connect_done == NULL || s_rssi_done == NULL ||
+        s_queue == NULL) {
         return ESP_ERR_NO_MEM;
     }
 
@@ -1145,6 +1156,27 @@ esp_err_t bt_audio_set_link_mode(bt_audio_link_mode_t mode)
     if (bt_audio_get_connected(&dev)) {
         apply_link_mode(dev.addr);
     }
+    return ESP_OK;
+}
+
+esp_err_t bt_audio_read_signal(int8_t *delta_db)
+{
+    bt_audio_device_t dev;
+    if (delta_db == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!bt_audio_get_connected(&dev)) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    xSemaphoreTake(s_rssi_done, 0);
+    esp_err_t err = esp_bt_gap_read_rssi_delta(dev.addr);
+    if (err != ESP_OK) {
+        return err;
+    }
+    if (xSemaphoreTake(s_rssi_done, pdMS_TO_TICKS(1000)) != pdTRUE) {
+        return ESP_ERR_TIMEOUT;
+    }
+    *delta_db = s_rssi_delta;
     return ESP_OK;
 }
 

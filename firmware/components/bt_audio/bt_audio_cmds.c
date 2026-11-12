@@ -5,6 +5,7 @@
 //   bt_status              mostra a conexão e o fone salvo
 //   bt_tone [on|off]       liga ou desliga o tom de teste no fone
 //   bt_link [auto|2m|1m]   velocidade do link com o fone (mais lento = mais alcance)
+//   bt_signal [segundos]   mede a força do sinal do fone
 //   bt_disconnect          desconecta e pausa a reconexão automática
 //   bt_forget              esquece o fone salvo e o pareamento
 
@@ -12,6 +13,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #include "bt_audio.h"
 #include "dev_console.h"
@@ -236,6 +240,61 @@ static int cmd_bt_link(int argc, char **argv)
     return 0;
 }
 
+// Mede o sinal uma vez por segundo, para comparar posições da antena.
+static int cmd_bt_signal(int argc, char **argv)
+{
+    long seconds = 10;
+    if (argc == 2) {
+        char *end = NULL;
+        seconds = strtol(argv[1], &end, 10);
+        if (end == argv[1] || *end != '\0' || seconds < 1 || seconds > 120) {
+            printf("Uso: bt_signal [segundos, de 1 a 120]\n");
+            return 1;
+        }
+    } else if (argc > 2) {
+        printf("Uso: bt_signal [segundos]\n");
+        return 1;
+    }
+
+    printf("Sinal do fone (0 dB = forte; quanto mais negativo, mais fraco):\n");
+    int sum = 0;
+    int count = 0;
+    int worst = 0;
+    for (long i = 0; i < seconds; i++) {
+        int8_t delta = 0;
+        esp_err_t err = bt_audio_read_signal(&delta);
+        if (err == ESP_ERR_INVALID_STATE) {
+            printf("O fone não está conectado.\n");
+            return 1;
+        }
+        if (err != ESP_OK) {
+            printf("%3ld s: sem leitura (%s)\n", i + 1, esp_err_to_name(err));
+        } else {
+            const char *label = delta >= -5 ? "forte" : delta >= -15 ? "bom" : delta >= -25 ? "fraco" : "no limite";
+            char bar[41];
+            int len = 40 + delta;  // -40 dB ou menos: barra vazia
+            if (len < 0) {
+                len = 0;
+            } else if (len > 40) {
+                len = 40;
+            }
+            memset(bar, '#', (size_t)len);
+            bar[len] = '\0';
+            printf("%3ld s: %4d dB  %-40s %s\n", i + 1, delta, bar, label);
+            sum += delta;
+            count++;
+            if (delta < worst) {
+                worst = delta;
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    if (count > 0) {
+        printf("Média: %d dB, pior: %d dB (%d leituras)\n", sum / count, worst, count);
+    }
+    return 0;
+}
+
 static int cmd_bt_disconnect(int argc, char **argv)
 {
     esp_err_t err = bt_audio_disconnect();
@@ -282,6 +341,9 @@ esp_err_t bt_audio_register_commands(void)
         {.command = "bt_forget",
          .help = "Esquece o fone salvo e o pareamento",
          .func = &cmd_bt_forget},
+        {.command = "bt_signal", .hint = "[segundos]",
+         .help = "Mede a força do sinal do fone uma vez por segundo (padrão: 10 s)",
+         .func = &cmd_bt_signal},
         {.command = "bt_link", .hint = "[auto|2m|1m]",
          .help = "Mostra ou muda a velocidade do link com o fone (mais lento = mais alcance)",
          .func = &cmd_bt_link},
