@@ -82,10 +82,10 @@ Proposta, a confirmar na montagem.
 
 | Função | Sinal | GPIO | Observação |
 |---|---|---|---|
-| Cartão SD (VSPI) | SCK | 18 | |
-| | MISO (DO) | 19 | |
-| | MOSI (DI) | 23 | |
-| | CS | 5 | |
+| Cartão SD (VSPI) | SCK | 18 | No módulo: CLK |
+| | MISO (DO) | 19 | No módulo: DO, DAT0 ou D0 |
+| | MOSI (DI) | 23 | No módulo: DI ou CMD |
+| | CS | 5 | No módulo: CS, DAT3 ou D3. D1 e D2 (DAT1 e DAT2) ficam soltos: só servem no modo SDIO |
 | | DET | 39 | Opcional; só entrada, o módulo já tem o resistor |
 | Tela (HSPI) | SCL | 14 | |
 | | SDA | 13 | |
@@ -325,3 +325,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 04/11/2026 | Parte 1: componente `bt_audio` (busca, pareamento e conexão A2DP, tom de teste, fone salvo na NVS e reconexão automática) e os comandos de teste no console. A lógica de conexão foi testada numa simulação no computador; falta testar na placa. Decisões da conexão Bluetooth e pendência P-08 (codec interno do A2DP) |
 | 11/11/2026 | **Parte 1 concluída.** Na placa, a busca listou o fone, a conexão A2DP funcionou, o tom de teste tocou e o fone reconectou sozinho. Memória livre com o Bluetooth ligado: 167 KB (maior bloco: 110 KB) |
 | 11/11/2026 | Parte 2: componentes `storage` e `player`, decodificador minimp3 (P-05 resolvida), CPU a 240 MHz e nomes longos no cartão. A leitura, a conversão de taxa, os erros e o player foram testados numa simulação no computador; falta testar na placa |
+| 12/11/2026 | Tabela de pinos: nomes dos pinos do módulo microSD (CMD, D0, D3...), sem mudar nenhum GPIO |

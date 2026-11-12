@@ -114,11 +114,11 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
    | 3V | 3V3 (nunca no 5V) |
    | GND | GND |
    | CLK | GPIO 18 |
-   | DO (ou DAT0) | GPIO 19 |
-   | DI (ou CMD) | GPIO 23 |
-   | CS (ou DAT3) | GPIO 5 |
+   | DO (ou DAT0, D0) | GPIO 19 |
+   | CMD (ou DI) | GPIO 23 |
+   | D3 (ou DAT3, CS) | GPIO 5 |
 
-   Use fios curtos (até uns 15 cm). Os outros pinos do módulo ficam soltos: DAT1 e DAT2 só servem no modo SDIO, e o DET (detecção do cartão) é opcional. Se o módulo tiver um pino 5V ou VIN, deixe solto também.
+   Use fios curtos (até uns 15 cm). Os outros pinos do módulo ficam soltos: D1 e D2 (DAT1 e DAT2) só servem no modo SDIO, e o DET (detecção do cartão) é opcional. Confira: cada um dos GPIO 18, 19, 23 e 5 recebe exatamente um fio. Se o módulo tiver um pino 5V ou VIN, deixe solto também.
 2. **Prepare o cartão** no computador:
    - formatado em FAT32 (cartões acima de 32 GB vêm em exFAT e precisam ser formatados);
    - com o `1.mp3` e mais 2 ou 3 músicas em MP3, 44,1 kHz, estéreo. O cartão pode ter outros arquivos: o firmware só lê os `.mp3`, nunca apaga nem formata o cartão, e procura em até 3 níveis de pastas (até 200 músicas);
