@@ -2,7 +2,7 @@
 
 > **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
 >
-> **Última atualização:** 12/11/2026 · **Fase atual:** Parte 2 em andamento
+> **Última atualização:** 16/11/2026 · **Fase atual:** Parte 3 em andamento (Parte 2 concluída)
 
 ## 1. Regras de uso
 
@@ -140,7 +140,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 |---|---|---|---|
 | 0 | Ambiente e base | Concluída | 04/11/2026 |
 | 1 | Conexão com o fone | Concluída (1.5 opcional fica para depois) | 11/11/2026 |
-| 2 | Música do cartão no fone (MP3) | Em andamento (código pronto, falta testar na placa) | — |
+| 2 | Música do cartão no fone (MP3) | Concluída | 16/11/2026 |
 | 3 | Tela, botões e botão giratório | Em andamento (3.1 feita) | — |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
 | 5 | Interface e integração | Não iniciada | — |
@@ -180,11 +180,11 @@ O ESP32 lê um MP3 do cartão, decodifica e toca no fone. Requisitos: RH-01, RH-
 - [x] 2.1 Montar o cartão por SPI (FAT32), listar os arquivos e medir a velocidade de leitura (feito em 12/11/2026: 1525 KB/s).
 - [x] 2.2 Decodificar o `1.mp3` e mostrar no terminal a taxa, os canais e a duração (feito em 12/11/2026: 44,1 kHz, estéreo, 179 kbps VBR, 3:20, decodificado 6,5 vezes mais rápido que o tempo real, com a leitura do cartão).
 - [x] 2.3 Ligar o decodificador ao Bluetooth com um buffer, com a leitura e o envio em tarefas separadas (feito em 12/11/2026: no `diag`, envio em 100%, buffer mínimo de 61 ms e 0 engasgos; as quedas do link que restavam eram do rádio do primeiro DevKit, que estava com defeito e foi trocado).
-- [ ] 2.4 Comandos no terminal: tocar, pausar, próxima, anterior e volume.
-- [ ] 2.5 Casos difíceis: arquivo em 48 kHz, arquivo corrompido e cartão removido.
-- [ ] 2.6 Continuar a música de onde parou depois de reiniciar.
+- [x] 2.4 Comandos no terminal: tocar, pausar, próxima, anterior e volume (feito em 16/11/2026).
+- [x] 2.5 Casos difíceis: arquivo em 48 kHz, arquivo corrompido e cartão removido (feito em 16/11/2026).
+- [x] 2.6 Continuar a música de onde parou depois de reiniciar (feito em 16/11/2026).
 
-**Pronto quando:** uma playlist de teste toca do começo ao fim sem engasgar.
+**Pronto quando:** uma playlist de teste toca do começo ao fim sem engasgar. Cumprido em 16/11/2026, na placa nova (a equipe testou o roteiro inteiro e confirmou que tudo funcionou).
 
 Arquivos de teste: MP3, 44,1 kHz, estéreo. Dá para converter no Audacity.
 
@@ -352,3 +352,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | Teste na placa com as correções: fora das quedas, envio em 100%, buffer mínimo de 61 ms e 0 engasgos (subparte 2.3 feita). Restam quedas do link de uns 3 s (fila de 16 pacotes; 239 pausas em 6 min), com o sinal do fone entre -11 e -23 dB a menos de 1 m. O Baseus Bowie MA10 não aceita 3 Mbps (pacotes até 2-DH5; pacote de áudio de até 659 bytes) |
 | 12/11/2026 | Teste a 20 cm, com a placa e a pessoa paradas: nenhuma travada. Confirma que as quedas que restam são falta de folga no sinal (distância, corpo e movimento), e não do firmware. Segue na P-09 |
 | 12/11/2026 | **Causa do alcance curto: o rádio do primeiro DevKit estava com defeito.** Com outro DevKit ESP32, o mesmo firmware e o mesmo fone, a música toca andando pela casa sem cair. A potência fixa em +9 dBm, o link em 2 Mbps e a reserva de memória foram decididos com a placa defeituosa; continuam valendo como proteção e podem ser revistos na medição da P-09 |
+| 16/11/2026 | **Parte 2 concluída.** Com o DevKit novo, a equipe validou na placa as subpartes 2.4 a 2.6 e a lista tocando até o fim sem engasgar |

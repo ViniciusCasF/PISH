@@ -165,7 +165,7 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
 
 - [x] 2.1 O cartão monta, o `sd_ls` lista os arquivos e o `sd_speed` mede a velocidade.
 - [x] 2.2 O `mp3_info` mostra a taxa, os canais e a duração do `1.mp3`.
-- [ ] 2.3 A música toca no fone sem engasgar.
-- [ ] 2.4 `play`, `pause`, `next`, `prev` e `vol` funcionam.
-- [ ] 2.5 A música em 48 kHz toca certa, o arquivo estragado é pulado e a retirada do cartão para o player sem travar.
-- [ ] 2.6 Depois do `restart`, o `play` continua de onde parou.
+- [x] 2.3 A música toca no fone sem engasgar.
+- [x] 2.4 `play`, `pause`, `next`, `prev` e `vol` funcionam.
+- [x] 2.5 A música em 48 kHz toca certa, o arquivo estragado é pulado e a retirada do cartão para o player sem travar.
+- [x] 2.6 Depois do `restart`, o `play` continua de onde parou.
