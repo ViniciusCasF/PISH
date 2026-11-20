@@ -198,7 +198,7 @@ Primeiro teste na placa (12/11/2026): o cartão montou depois de formatado em FA
 
 Pode ser feita em paralelo com as Partes 1 e 2. Requisito: RH-04.
 
-- [x] 3.1 Identificar os pinos do botão giratório (feito em 04/11/2026, pela foto). Na montagem, confirmar o clique com o multímetro.
+- [x] 3.1 Identificar os pinos do botão giratório (feito em 04/11/2026, pela foto). Na montagem, confirmar o clique com o multímetro. Confirmado em 20/11/2026 pelo `pins`: o clique responde, e com A no GPIO 32 e B no 33 o sentido horário dá passos positivos, 4 passos por clique do giratório.
 - [ ] 3.2 Botões com filtro de ruído e os eventos clique, duplo clique e segurar.
 - [ ] 3.3 Botão giratório pelo contador de pulsos do ESP32 (PCNT): giro e clique.
 - [ ] 3.4 Tela redonda: desenhar texto e formas. Sem pino BLK, a tela só apaga na Parte 6.
@@ -364,3 +364,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 20/11/2026 | A montagem ficou sem o resistor do GPIO 34: o botão de baixo passa para o GPIO 17 (pull-up interno), e a vibração (opcional) passa para o GPIO 12 |
 | 20/11/2026 | Montagem da Parte 3 na protoboard. Comandos de teste da montagem: `hw_check`, `pins` e `lcd_test` (componentes `hw_check` e `display`) |
 | 20/11/2026 | Montagem da Parte 3 conferida na placa: `hw_check` sem fios no GND, no 3V3 ou encostados, cartão montado, e a equipe confirmou que os botões, o giratório (`pins`) e a tela (`lcd_test`) funcionam |
+| 20/11/2026 | Giratório medido no `pins`: sentido horário = +4 passos por clique, anti-horário = −4. A e B ficam como estão (32 e 33) |
