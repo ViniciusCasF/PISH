@@ -25,14 +25,13 @@
 #define PIN_RIGHT   21
 #define PIN_LEFT    22
 #define PIN_UP      16
-#define PIN_DOWN    34  // só entrada, sem pull-up interno: resistor de 10 kΩ para o 3V3
+#define PIN_DOWN    17
 #define PIN_CLICK   4
 #define PIN_ENC_A   32
 #define PIN_ENC_B   33
 
 typedef enum {
     KIND_BUTTON,      // botão para o GND, com pull-up interno
-    KIND_BUTTON_EXT,  // botão para o GND, com resistor externo para o 3V3
     KIND_ENCODER,     // A ou B do giratório
     KIND_DISPLAY,     // saída para a tela
 } pin_kind_t;
@@ -47,7 +46,7 @@ static const pin_info_t s_pins[] = {
     {PIN_RIGHT, "botão direita", KIND_BUTTON},
     {PIN_LEFT, "botão esquerda", KIND_BUTTON},
     {PIN_UP, "botão cima", KIND_BUTTON},
-    {PIN_DOWN, "botão baixo", KIND_BUTTON_EXT},
+    {PIN_DOWN, "botão baixo", KIND_BUTTON},
     {PIN_CLICK, "clique do giratório", KIND_BUTTON},
     {PIN_ENC_A, "giratório A", KIND_ENCODER},
     {PIN_ENC_B, "giratório B", KIND_ENCODER},
@@ -60,18 +59,13 @@ static const pin_info_t s_pins[] = {
 #define PIN_COUNT    (sizeof(s_pins) / sizeof(s_pins[0]))
 #define BUTTON_COUNT 5  // os quatro botões e o clique
 
-static bool has_internal_pull(const pin_info_t *p)
-{
-    return p->kind != KIND_BUTTON_EXT;
-}
-
 static void set_input(const pin_info_t *p, bool pull_up, bool pull_down)
 {
     gpio_config_t cfg = {
         .pin_bit_mask = 1ULL << p->gpio,
         .mode = GPIO_MODE_INPUT,
-        .pull_up_en = (has_internal_pull(p) && pull_up) ? GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE,
-        .pull_down_en = (has_internal_pull(p) && pull_down) ? GPIO_PULLDOWN_ENABLE : GPIO_PULLDOWN_DISABLE,
+        .pull_up_en = pull_up ? GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE,
+        .pull_down_en = pull_down ? GPIO_PULLDOWN_ENABLE : GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
     gpio_config(&cfg);
@@ -126,7 +120,7 @@ static int cmd_hw_check(int argc, char **argv)
         const pin_info_t *p = &s_pins[i];
         // Só leva ao GND um pino que não esteja preso no 3V3 (nem tenha um
         // resistor para o 3V3), para nunca fazer um curto.
-        can_drive[i] = p->kind != KIND_BUTTON_EXT && high_with_pullup[i] && !high_with_pulldown[i];
+        can_drive[i] = high_with_pullup[i] && !high_with_pulldown[i];
 
         if (!high_with_pullup[i]) {
             problems++;
@@ -135,10 +129,6 @@ static int cmd_hw_check(int argc, char **argv)
                 printf("GPIO %2d (%s): lê \"apertado\" sem ninguém apertar. O fio está no GND, ou o\n"
                        "         botão está em dois pinos que já se tocam por dentro (gire o botão 90°).\n",
                        p->gpio, p->name);
-                break;
-            case KIND_BUTTON_EXT:
-                printf("GPIO %2d (%s): lê \"apertado\" sem ninguém apertar. Falta o resistor de\n"
-                       "         10 kΩ do GPIO 34 para o 3V3, ou o fio está no GND.\n", p->gpio, p->name);
                 break;
             case KIND_ENCODER:
                 printf("GPIO %2d (%s): está no GND. Pode ser só a posição do giratório: gire um\n"
@@ -151,9 +141,8 @@ static int cmd_hw_check(int argc, char **argv)
             }
         } else if (high_with_pulldown[i] && (p->kind == KIND_BUTTON || p->kind == KIND_ENCODER)) {
             problems++;
-            printf("GPIO %2d (%s): está ligado no 3V3, ou encostado num fio que vai no 3V3 (como o\n"
-                   "         do resistor do GPIO 34). O outro lado do botão ou o pino do meio do\n"
-                   "         giratório deve ir no GND.\n",
+            printf("GPIO %2d (%s): está ligado no 3V3. O outro lado do botão ou o pino do meio\n"
+                   "         do giratório deve ir no GND.\n",
                    p->gpio, p->name);
         }
     }
@@ -274,7 +263,7 @@ static int cmd_pins(int argc, char **argv)
     button_t buttons[BUTTON_COUNT];
     size_t nbuttons = 0;
     for (size_t i = 0; i < PIN_COUNT; i++) {
-        if ((s_pins[i].kind == KIND_BUTTON || s_pins[i].kind == KIND_BUTTON_EXT) && nbuttons < BUTTON_COUNT) {
+        if (s_pins[i].kind == KIND_BUTTON && nbuttons < BUTTON_COUNT) {
             set_input(&s_pins[i], true, false);
             buttons[nbuttons] = (button_t){.pin = &s_pins[i], .stable = 1, .last_raw = 1};
             nbuttons++;
@@ -335,7 +324,7 @@ static int cmd_pins(int argc, char **argv)
             for (size_t i = 0; i < nbuttons; i++) {
                 if (buttons[i].raw_changes >= NOISE_CHANGES && !buttons[i].noisy) {
                     buttons[i].noisy = true;
-                    printf("GPIO %2d (%s): muda sozinho, sem parar (fio solto ou sem resistor)\n",
+                    printf("GPIO %2d (%s): muda sozinho, sem parar (fio solto?)\n",
                            buttons[i].pin->gpio, buttons[i].pin->name);
                 }
                 buttons[i].raw_changes = 0;
@@ -363,15 +352,11 @@ static int cmd_pins(int argc, char **argv)
         button_t *b = &buttons[i];
         printf("  GPIO %2d (%s): ", b->pin->gpio, b->pin->name);
         if (b->noisy) {
-            printf(b->pin->kind == KIND_BUTTON_EXT
-                       ? "PROBLEMA: mudava sozinho. Confira o resistor de 10 kΩ do GPIO 34 para o 3V3.\n"
-                       : "PROBLEMA: mudava sozinho. Confira os fios desse botão.\n");
+            printf("PROBLEMA: mudava sozinho. Confira os fios desse botão.\n");
         } else if (b->always_pressed) {
             printf("PROBLEMA: ficou \"apertado\" o tempo todo. Rode hw_check.\n");
         } else if (b->stable == 0) {
-            printf(b->pin->kind == KIND_BUTTON_EXT
-                       ? "PROBLEMA: apertou e não voltou ao soltar. Falta o resistor de 10 kΩ do GPIO 34 para o 3V3.\n"
-                       : "PROBLEMA: apertou e não voltou ao soltar. Confira os fios desse botão.\n");
+            printf("PROBLEMA: apertou e não voltou ao soltar. Confira os fios desse botão.\n");
         } else if (b->presses == 0) {
             printf("PROBLEMA: não respondeu. Confira os dois fios do botão (GPIO %d e GND).\n", b->pin->gpio);
         } else {
