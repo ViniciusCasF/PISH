@@ -27,7 +27,7 @@
 | Microcontrolador | ESP32 DevKit (USB-C, CH340C), módulo ESP32-WROOM-32 (confirmado) | Bluetooth Clássico para o fone, Wi-Fi e controle de tudo | USB do computador nas Partes 0 a 5 | Comprado |
 | Tela | LCD TFT redonda 1,28", 240 × 240, controlador GC9A01 (confirmado). Pinos: RST, CS, DC, SDA, SCL, GND e VCC. Sem pino BLK: a luz de fundo fica acesa enquanto houver VCC | Interface | SPI (HSPI), 3,3 V | Comprado |
 | Cartão | Breakout microSD 3V (Adafruit 4682 ou compatível) | Guardar as músicas | SPI (VSPI), 3,3 V | Comprado |
-| Botões | Push buttons de silicone, toque suave | Próxima, anterior e playlist | GPIO com pull-up interno | Comprado |
+| Botões | 4 push buttons de silicone, toque suave, em cruz com o botão giratório no meio | Direita: próxima; esquerda: anterior; cima: playlist; baixo: a definir | GPIO com pull-up interno (o de baixo, com resistor de 10 kΩ) | Comprado |
 | Botão giratório | Encoder EC11 com clique: 3 pinos de um lado (A, comum, B), 2 do outro (clique) e 2 abas de metal só para fixar | Volume; o clique toca, pausa e liga ou desliga | GPIO com pull-up interno | Comprado |
 | Regulador | TPS63020, saída de 3,3 V (buck-boost) | Bateria para 3,3 V | Pino 3V3 do DevKit | Comprado · só na Parte 6 |
 | Carregador | TP4056 com proteção, USB-C | Carregar e proteger a bateria | B+/B− na bateria, OUT+/OUT− na carga | Comprado · só na Parte 6 |
@@ -39,6 +39,7 @@
 - Um fone Bluetooth qualquer.
 - Cabo USB de dados (cabo só de carga não grava o código).
 - Protoboard e jumpers macho-fêmea.
+- Um resistor de 10 kΩ, para o botão de baixo (GPIO 34).
 - Ferro de solda e estanho.
 - Para a Parte 6: suporte de 2 × 18650 ligado em paralelo, capacitor eletrolítico de 220 µF (10 V), 2 resistores de 100 kΩ e multímetro.
 - Para desligar a tela na Parte 6: um transistor PNP (BC327) ou um MOSFET canal P (AO3401), um resistor de 1 kΩ e um de 10 kΩ.
@@ -97,15 +98,16 @@ Proposta, a confirmar na montagem.
 | | B | 33 | Pull-up interno |
 | | Comum (pino do meio) | GND | |
 | | Clique | 4 | O outro pino do clique vai no GND. Tocar/pausar; segurar = liga/desliga. Acorda do sono profundo |
-| Botões | Próxima | 21 | Pull-up interno |
-| | Anterior | 22 | Pull-up interno |
-| | Playlist | 16 | Pull-up interno |
+| Botões (em cruz, com o giratório no meio) | Direita: próxima | 21 | Pull-up interno. O outro pino do botão vai no GND |
+| | Esquerda: anterior | 22 | Pull-up interno |
+| | Cima: playlist | 16 | Pull-up interno |
+| | Baixo: a definir | 34 | Só entrada, sem pull-up interno: resistor de 10 kΩ do GPIO 34 para o 3V3 |
 | Vibração | Transistor | 17 | Opcional |
 | Tela | Liga/desliga da tela | 25 | Parte 6. Corta o VCC da tela por um transistor, porque ela não tem pino BLK |
 | Bateria | Divisor de tensão | 35 | Parte 6. ADC1, que funciona com o Wi-Fi ligado |
 
 - **Não usar:** 0, 2 e 12 (o ESP32 lê esses pinos ao ligar), 6 a 11 (memória flash da placa), 1 e 3 (serial do USB).
-- **Livres:** 34 e 36, só entrada e sem pull-up interno.
+- **Livre:** 36, só entrada e sem pull-up interno.
 - A tela e o cartão ficam em barramentos SPI separados, para um não disputar o barramento com o outro.
 
 ## 5. Base do firmware
@@ -272,6 +274,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | RH-14 | 04/11/2026 | Cada parte do firmware é um componente com funções reutilizáveis, testado sozinho antes da integração | Todas | Equipe | Planejado |
 | RH-15 | out/2026 | Ligar e desligar por um botão de silicone, sem chave deslizante, usando o sono profundo | 6 | Equipe | Planejado |
 | RH-16 | 04/11/2026 | A apresentação do hardware funciona pelo cabo USB, sem baterias | Marco | Equipe | Planejado |
+| RH-17 | 20/11/2026 | Quatro botões em cruz (direita, esquerda, cima e baixo), com o botão giratório no meio. A função do botão de baixo ainda vai ser definida | 3 | Equipe | Planejado |
 
 ## 8. Decisões
 
@@ -279,6 +282,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 |---|---|---|
 | out/2026 | ESP32 clássico (DevKit com ESP32-WROOM-32) | Só o ESP32 clássico tem o Bluetooth Clássico (A2DP) que toca em fones comuns |
 | out/2026 | Sistema todo em 3,3 V | O ESP32, a tela e o cartão trabalham em 3,3 V, então basta um regulador |
+| 20/11/2026 | Botões em cruz: direita = próxima (GPIO 21), esquerda = anterior (22), cima = playlist (16) e baixo = a definir (34, com resistor de 10 kΩ para o 3V3) | Os pinos com pull-up interno que sobravam já estavam ocupados. O 34 e o 36 são os únicos livres, e são só entrada, sem pull-up: precisam do resistor externo. Assim a vibração (GPIO 17) continua possível |
 | out/2026 | Regulador TPS63020 de 3,3 V (buck-boost) | Funciona em toda a faixa da bateria de lítio (3,0 a 4,2 V). O AMS1117 e os step-down comuns (LM2596, MP1584, Mini-360) não funcionam a partir de 3,7 V |
 | out/2026 | Duas 18650 em paralelo | Dobra a capacidade, e o TP4056 carrega uma célula só (1S) |
 | out/2026 | Cartão microSD por SPI, com módulo de 3,3 V (Adafruit 4682) | Sem regulador nem conversor de nível, não trava o MISO. SPI basta para MP3. O SDIO de 4 bits fica de fora porque usa o GPIO 12 |
@@ -353,3 +357,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | Teste a 20 cm, com a placa e a pessoa paradas: nenhuma travada. Confirma que as quedas que restam são falta de folga no sinal (distância, corpo e movimento), e não do firmware. Segue na P-09 |
 | 12/11/2026 | **Causa do alcance curto: o rádio do primeiro DevKit estava com defeito.** Com outro DevKit ESP32, o mesmo firmware e o mesmo fone, a música toca andando pela casa sem cair. A potência fixa em +9 dBm, o link em 2 Mbps e a reserva de memória foram decididos com a placa defeituosa; continuam valendo como proteção e podem ser revistos na medição da P-09 |
 | 16/11/2026 | **Parte 2 concluída.** Com o DevKit novo, a equipe validou na placa as subpartes 2.4 a 2.6 e a lista tocando até o fim sem engasgar |
+| 20/11/2026 | Requisito RH-17: quatro botões em cruz com o giratório no meio. O botão de baixo fica no GPIO 34, com resistor de 10 kΩ para o 3V3; tabela de pinos atualizada |
