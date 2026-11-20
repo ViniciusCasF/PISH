@@ -15,6 +15,8 @@ firmware/
     storage/              cartão microSD por SPI e lista de músicas (Parte 2)
     player/               decodificação do MP3, buffer e controles (Parte 2)
       minimp3/            decodificador de MP3 de terceiros (domínio público), sem alterações
+    display/              tela redonda GC9A01 (Parte 3; por enquanto, só o teste de cores)
+    hw_check/             teste da montagem: fios dos botões, do giratório e da tela (Parte 3)
 ```
 
 Cada parte do plano vira um componente em `components/`, com o próprio cabeçalho em `include/`.
@@ -69,6 +71,9 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `status` | Mostra a música, o tempo, o formato, o buffer, os engasgos, o modo rádio (e quanto foi pulado sem sinal) e a pilha livre do player |
 | `diag [segundos]` | Com a música (ou o `bt_tone`) tocando, mostra a cada segundo o áudio enviado, a fila do Bluetooth, o sinal, o buffer e os engasgos, e diz onde o áudio trava (padrão: 10 s) |
 | `mp3_info <n> [full]` | Mostra o formato da música `n` e mede a velocidade de decodificação (com `full`, o arquivo inteiro). Só com a música parada |
+| `hw_check` | Procura fios dos botões, do giratório e da tela no GND, no 3V3 ou encostados uns nos outros. Não encoste em nada durante o teste |
+| `pins [segundos]` | Mostra ao vivo cada botão e o giratório, e no fim diz quais responderam (padrão: 30 s) |
+| `lcd_test` | Mostra uma sequência de cores na tela para conferir a ligação |
 
 ## Validar a Parte 0
 
@@ -107,6 +112,19 @@ Validação (marque também as caixas da Parte 1 na [documentação oficial](../
 - [x] 1.2 O `bt_connect` pareia e conecta.
 - [x] 1.3 O tom toca no fone.
 - [x] 1.4 A conexão volta sozinha depois do `restart` e depois de desligar e ligar o fone.
+
+## Testar a montagem da Parte 3
+
+Para conferir os fios antes do firmware dos botões e da tela. Não precisa apagar o `sdkconfig`.
+
+1. Grave o firmware (**Build, Flash and Monitor**).
+2. **`hw_check`**, sem encostar em nada. Ele procura fios no GND, no 3V3 ou encostados uns nos outros, e mostra se o cartão montou. Se aparecer algum problema, desligue o USB, corrija e rode de novo.
+3. **`pins`**. Durante 30 s, aperte cada botão (direita, esquerda, cima e baixo), o clique do giratório, e gire o giratório para a direita e depois para a esquerda. Cada toque aparece na hora, e no fim o resumo diz o que respondeu e o que conferir.
+4. **`lcd_test`**. A tela fica vermelha, verde, azul, branca e preta, e por fim metade branca em cima e vermelha embaixo. Anote o que viu.
+5. **Cartão:** `tracks` e `play 1`, para ver que continua tocando.
+6. Me mande a saída do `hw_check`, o resumo do `pins` e o que a tela mostrou.
+
+Se o `lcd_test` rodar antes do `hw_check`, os fios da tela ficam de fora do `hw_check`: rode `restart` e depois o `hw_check`.
 
 ## Testar a Parte 2
 

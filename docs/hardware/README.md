@@ -130,6 +130,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | `bt_audio` | Busca, pareamento, conexão A2DP e envio do áudio | 1 |
 | `storage` | Cartão SD, arquivos e lista de músicas | 2 |
 | `player` | Decodificação do MP3, fila, tocar, pausar e volume | 2 |
+| `hw_check` | Teste da montagem: fios dos botões, do giratório e da tela | 3 |
 | `input` | Botões e botão giratório | 3 |
 | `display` | Tela redonda | 3 |
 | `transfer` | Wi-Fi, mDNS, servidor HTTP e recebimento de arquivos | 4 |
@@ -206,6 +207,8 @@ Pode ser feita em paralelo com as Partes 1 e 2. Requisito: RH-04.
 
 **Pronto quando:** dá para controlar a música só pelos botões, com a tela mostrando a faixa.
 
+Teste da montagem (20/11/2026): componente `hw_check`, com os comandos `hw_check` (fios no GND, no 3V3 ou encostados) e `pins` (botões e giratório ao vivo), e o começo do componente `display`, com o comando `lcd_test` (sequência de cores na tela). Roteiro no [README do firmware](../../firmware/README.md#testar-a-montagem-da-parte-3).
+
 ### Parte 4 · Envio de músicas pelo Wi-Fi
 
 O app (por enquanto, um script no computador) envia músicas para o cartão pela rede de casa. Requisitos: RH-06, RH-07, RH-08.
@@ -281,6 +284,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | Data | Decisão | Motivo |
 |---|---|---|
 | out/2026 | ESP32 clássico (DevKit com ESP32-WROOM-32) | Só o ESP32 clássico tem o Bluetooth Clássico (A2DP) que toca em fones comuns |
+| 20/11/2026 | Tela iniciada com a sequência de registros do driver `esp_lcd_gc9a01` da Espressif (versão 2.0.4, Apache 2.0), copiada para o componente `display`, e SPI a 20 MHz | A sequência do fabricante é obrigatória para o GC9A01 acender. Copiar a tabela evita baixar um componente da internet a cada compilação. 20 MHz dá folga para os fios da protoboard; dá para subir na placa final |
 | out/2026 | Sistema todo em 3,3 V | O ESP32, a tela e o cartão trabalham em 3,3 V, então basta um regulador |
 | 20/11/2026 | Botões em cruz: direita = próxima (GPIO 21), esquerda = anterior (22), cima = playlist (16) e baixo = a definir (34, com resistor de 10 kΩ para o 3V3) | Os pinos com pull-up interno que sobravam já estavam ocupados. O 34 e o 36 são os únicos livres, e são só entrada, sem pull-up: precisam do resistor externo. Assim a vibração (GPIO 17) continua possível |
 | out/2026 | Regulador TPS63020 de 3,3 V (buck-boost) | Funciona em toda a faixa da bateria de lítio (3,0 a 4,2 V). O AMS1117 e os step-down comuns (LM2596, MP1584, Mini-360) não funcionam a partir de 3,7 V |
@@ -358,3 +362,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | **Causa do alcance curto: o rádio do primeiro DevKit estava com defeito.** Com outro DevKit ESP32, o mesmo firmware e o mesmo fone, a música toca andando pela casa sem cair. A potência fixa em +9 dBm, o link em 2 Mbps e a reserva de memória foram decididos com a placa defeituosa; continuam valendo como proteção e podem ser revistos na medição da P-09 |
 | 16/11/2026 | **Parte 2 concluída.** Com o DevKit novo, a equipe validou na placa as subpartes 2.4 a 2.6 e a lista tocando até o fim sem engasgar |
 | 20/11/2026 | Requisito RH-17: quatro botões em cruz com o giratório no meio. O botão de baixo fica no GPIO 34, com resistor de 10 kΩ para o 3V3; tabela de pinos atualizada |
+| 20/11/2026 | Montagem da Parte 3 na protoboard. Comandos de teste da montagem: `hw_check`, `pins` e `lcd_test` (componentes `hw_check` e `display`) |

@@ -9,6 +9,8 @@
 
 #include "bt_audio.h"
 #include "dev_console.h"
+#include "display.h"
+#include "hw_check.h"
 #include "player.h"
 #include "storage.h"
 
@@ -51,6 +53,10 @@ void app_main(void)
         ESP_LOGE(TAG, "O player não iniciou: %s", esp_err_to_name(err));
     }
     ESP_ERROR_CHECK(player_register_commands());
+
+    // Parte 3: teste da montagem e da tela.
+    ESP_ERROR_CHECK(display_register_commands());
+    ESP_ERROR_CHECK(hw_check_register_commands());
 
     // As próximas partes registram os comandos de teste aqui,
     // antes de o console começar a ler o terminal.
