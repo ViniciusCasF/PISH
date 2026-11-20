@@ -200,18 +200,21 @@ bool display_is_ready(void)
     return s_ready;
 }
 
-esp_err_t display_fill_rows(int y_start, int y_end, uint16_t color)
+static int clamp(int v, int max)
+{
+    return v < 0 ? 0 : (v > max ? max : v);
+}
+
+esp_err_t display_fill_rect(int x_start, int y_start, int x_end, int y_end, uint16_t color)
 {
     if (!s_ready) {
         return ESP_ERR_INVALID_STATE;
     }
-    if (y_start < 0) {
-        y_start = 0;
-    }
-    if (y_end > DISPLAY_HEIGHT) {
-        y_end = DISPLAY_HEIGHT;
-    }
-    if (y_start >= y_end) {
+    x_start = clamp(x_start, DISPLAY_WIDTH);
+    x_end = clamp(x_end, DISPLAY_WIDTH);
+    y_start = clamp(y_start, DISPLAY_HEIGHT);
+    y_end = clamp(y_end, DISPLAY_HEIGHT);
+    if (x_start >= x_end || y_start >= y_end) {
         return ESP_OK;
     }
     uint8_t *band = heap_caps_malloc(BAND_BYTES, MALLOC_CAP_DMA);
@@ -224,11 +227,15 @@ esp_err_t display_fill_rows(int y_start, int y_end, uint16_t color)
         band[i + 1] = (uint8_t)(color & 0xFF);
     }
 
+    int width = x_end - x_start;
+    int band_rows = BAND_BYTES / 2 / width;
+    int last_x = x_end - 1;
+    uint8_t cols[4] = {(uint8_t)(x_start >> 8), (uint8_t)(x_start & 0xFF), (uint8_t)(last_x >> 8),
+                       (uint8_t)(last_x & 0xFF)};
     esp_err_t err = ESP_OK;
-    for (int y = y_start; y < y_end && err == ESP_OK; y += BAND_ROWS) {
-        int rows = y_end - y < BAND_ROWS ? y_end - y : BAND_ROWS;
+    for (int y = y_start; y < y_end && err == ESP_OK; y += band_rows) {
+        int rows = y_end - y < band_rows ? y_end - y : band_rows;
         int last_y = y + rows - 1;
-        uint8_t cols[4] = {0, 0, (DISPLAY_WIDTH - 1) >> 8, (DISPLAY_WIDTH - 1) & 0xFF};
         uint8_t lines[4] = {(uint8_t)(y >> 8), (uint8_t)(y & 0xFF), (uint8_t)(last_y >> 8),
                             (uint8_t)(last_y & 0xFF)};
         err = send(CMD_CASET, cols, sizeof(cols));
@@ -236,7 +243,7 @@ esp_err_t display_fill_rows(int y_start, int y_end, uint16_t color)
             err = send(CMD_RASET, lines, sizeof(lines));
         }
         if (err == ESP_OK) {
-            err = esp_lcd_panel_io_tx_color(s_io, CMD_RAMWR, band, (size_t)rows * DISPLAY_WIDTH * 2);
+            err = esp_lcd_panel_io_tx_color(s_io, CMD_RAMWR, band, (size_t)rows * width * 2);
         }
     }
     // O envio das cores roda em segundo plano: um comando vazio espera ele
@@ -244,6 +251,11 @@ esp_err_t display_fill_rows(int y_start, int y_end, uint16_t color)
     esp_lcd_panel_io_tx_param(s_io, -1, NULL, 0);
     heap_caps_free(band);
     return err;
+}
+
+esp_err_t display_fill_rows(int y_start, int y_end, uint16_t color)
+{
+    return display_fill_rect(0, y_start, DISPLAY_WIDTH, y_end, color);
 }
 
 esp_err_t display_fill(uint16_t color)

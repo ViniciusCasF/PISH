@@ -50,9 +50,17 @@ static int cmd_lcd_test(int argc, char **argv)
         fflush(stdout);  // mostra na hora o que já foi escrito
         vTaskDelay(pdMS_TO_TICKS(STEP_MS));
     }
-    printf("  Agora: metade de CIMA branca e metade de BAIXO vermelha.\n");
-    display_fill_rows(0, DISPLAY_HEIGHT / 2, DISPLAY_WHITE);
-    display_fill_rows(DISPLAY_HEIGHT / 2, DISPLAY_HEIGHT, DISPLAY_RED);
+    // Posição: cada quarto de uma cor. As cores que aparecem em cima dizem se a
+    // imagem está de cabeça para baixo, espelhada ou girada.
+    int half_w = DISPLAY_WIDTH / 2;
+    int half_h = DISPLAY_HEIGHT / 2;
+    display_fill_rect(0, 0, half_w, half_h, DISPLAY_WHITE);
+    display_fill_rect(half_w, 0, DISPLAY_WIDTH, half_h, DISPLAY_RED);
+    display_fill_rect(0, half_h, half_w, DISPLAY_HEIGHT, DISPLAY_GREEN);
+    display_fill_rect(half_w, half_h, DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_BLUE);
+    printf("  Agora: a tela em quatro partes. O certo é BRANCO em cima à esquerda, VERMELHO\n"
+           "  em cima à direita, VERDE embaixo à esquerda e AZUL embaixo à direita.\n"
+           "  Se estiver diferente, me diga as cores de cima (esquerda e direita).\n");
 
     printf("\nComo ler:\n"
            "- Cores certas: a tela está ligada direito.\n"
@@ -62,7 +70,7 @@ static int cmd_lcd_test(int argc, char **argv)
            "  energia, mas os dados não chegam. Confira SCL (14), SDA (13), CS (15), DC (27)\n"
            "  e RST (26), e rode hw_check.\n"
            "- Tela apagada: confira VCC no 3V3 e GND.\n"
-           "- Metades trocadas (vermelho em cima): só a posição; ajusto no código.\n");
+           "- Quatro partes fora do lugar: só a posição; ajusto no código.\n");
     return 0;
 }
 

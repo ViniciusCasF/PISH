@@ -42,6 +42,9 @@ esp_err_t display_fill(uint16_t color);
 // Pinta as linhas de y_start até y_end - 1 de uma cor.
 esp_err_t display_fill_rows(int y_start, int y_end, uint16_t color);
 
+// Pinta o retângulo de (x_start, y_start) até (x_end - 1, y_end - 1).
+esp_err_t display_fill_rect(int x_start, int y_start, int x_end, int y_end, uint16_t color);
+
 // Registra o comando de teste lcd_test. Chame depois de dev_console_init().
 esp_err_t display_register_commands(void);
 

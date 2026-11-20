@@ -365,3 +365,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 20/11/2026 | Montagem da Parte 3 na protoboard. Comandos de teste da montagem: `hw_check`, `pins` e `lcd_test` (componentes `hw_check` e `display`) |
 | 20/11/2026 | Montagem da Parte 3 conferida na placa: `hw_check` sem fios no GND, no 3V3 ou encostados, cartão montado, e a equipe confirmou que os botões, o giratório (`pins`) e a tela (`lcd_test`) funcionam |
 | 20/11/2026 | Giratório medido no `pins`: sentido horário = +4 passos por clique, anti-horário = −4. A e B ficam como estão (32 e 33) |
+| 20/11/2026 | Tela no `lcd_test`: cores certas (vermelho, verde, azul, branco e preto), mas a imagem saiu de cabeça para baixo. O `lcd_test` agora termina com a tela em quatro partes coloridas, para saber se é giro ou espelho antes de corrigir |

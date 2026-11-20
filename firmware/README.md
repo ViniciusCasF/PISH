@@ -120,7 +120,7 @@ Para conferir os fios antes do firmware dos botões e da tela. Não precisa apag
 1. Grave o firmware (**Build, Flash and Monitor**).
 2. **`hw_check`**, sem encostar em nada. Ele procura fios no GND, no 3V3 ou encostados uns nos outros, e mostra se o cartão montou. Se aparecer algum problema, desligue o USB, corrija e rode de novo.
 3. **`pins`**. Durante 30 s, aperte cada botão (direita, esquerda, cima e baixo), o clique do giratório, e gire o giratório para a direita e depois para a esquerda. Cada toque aparece na hora, e no fim o resumo diz o que respondeu e o que conferir.
-4. **`lcd_test`**. A tela fica vermelha, verde, azul, branca e preta, e por fim metade branca em cima e vermelha embaixo. Anote o que viu.
+4. **`lcd_test`**. A tela fica vermelha, verde, azul, branca e preta, e por fim dividida em quatro: branco em cima à esquerda, vermelho em cima à direita, verde embaixo à esquerda e azul embaixo à direita. Anote o que viu.
 5. **Cartão:** `tracks` e `play 1`, para ver que continua tocando.
 6. Me mande a saída do `hw_check`, o resumo do `pins` e o que a tela mostrou.
 
