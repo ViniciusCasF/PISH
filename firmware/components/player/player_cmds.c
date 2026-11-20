@@ -227,6 +227,7 @@ static int cmd_diag(int argc, char **argv)
     printf("seg  enviado  fila  intervalo  sinal  buffer  engasgos  pulado  pausas\n");
     for (long i = 1; i <= seconds; i++) {
         TickType_t start = xTaskGetTickCount();
+        fflush(stdout);  // mostra na hora o que já foi escrito
         vTaskDelay(pdMS_TO_TICKS(1000));
         int8_t delta = 0;
         bool has_signal = bt_audio_read_signal(&delta) == ESP_OK;

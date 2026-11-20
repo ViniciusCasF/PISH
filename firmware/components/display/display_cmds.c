@@ -37,6 +37,7 @@ static int cmd_lcd_test(int argc, char **argv)
             printf("Erro ao pintar a tela: %s\n", esp_err_to_name(err));
             return 1;
         }
+        fflush(stdout);  // mostra na hora o que já foi escrito
         vTaskDelay(pdMS_TO_TICKS(STEP_MS));
     }
     printf("  Agora: metade de CIMA branca e metade de BAIXO vermelha.\n");

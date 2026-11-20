@@ -97,6 +97,7 @@ static int cmd_hw_check(int argc, char **argv)
     int problems = 0;
 
     printf("Não encoste nos botões nem no giratório durante o teste.\n\n");
+    fflush(stdout);  // mostra na hora o que já foi escrito
     vTaskDelay(pdMS_TO_TICKS(500));
 
     // 1. Cada pino sozinho, puxado para cima e depois para baixo.
@@ -301,6 +302,7 @@ static int cmd_pins(int argc, char **argv)
     int32_t shown_steps = 0;
     uint32_t ticks = (uint32_t)(seconds * 1000 / POLL_MS);
     for (uint32_t t = 1; t <= ticks; t++) {
+        fflush(stdout);  // mostra na hora o que já foi escrito
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         for (size_t i = 0; i < nbuttons; i++) {
             button_t *b = &buttons[i];

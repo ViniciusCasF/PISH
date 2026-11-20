@@ -335,6 +335,7 @@ static int cmd_bt_signal(int argc, char **argv)
                 worst = delta;
             }
         }
+        fflush(stdout);  // mostra na hora o que já foi escrito
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
     if (count > 0) {
