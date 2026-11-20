@@ -1,8 +1,10 @@
 // Comando de teste da tela (Parte 3).
 //
-//   lcd_test     mostra uma sequência de cores para conferir a ligação da tela
+//   lcd_test [lento]   mostra uma sequência de cores para conferir a ligação da
+//                      tela; com "lento", usa o SPI a 1 MHz
 
 #include <stdio.h>
+#include <string.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -14,7 +16,15 @@
 
 static int cmd_lcd_test(int argc, char **argv)
 {
-    esp_err_t err = display_init();
+    bool slow = argc == 2 && strcmp(argv[1], "lento") == 0;
+    if (argc > 2 || (argc == 2 && !slow)) {
+        printf("Uso: lcd_test [lento]\n");
+        return 1;
+    }
+    if (slow) {
+        printf("SPI a 1 MHz (normal: 20 MHz).\n");
+    }
+    esp_err_t err = display_init_clock(slow ? 1000000 : 20000000);
     if (err != ESP_OK) {
         printf("A tela não iniciou: %s. Rode hw_check para conferir os fios.\n", esp_err_to_name(err));
         return 1;
@@ -60,7 +70,8 @@ esp_err_t display_register_commands(void)
 {
     static const esp_console_cmd_t cmd = {
         .command = "lcd_test",
-        .help = "Mostra uma sequência de cores na tela para conferir a ligação",
+        .hint = "[lento]",
+        .help = "Mostra uma sequência de cores na tela para conferir a ligação (lento: SPI a 1 MHz)",
         .func = &cmd_lcd_test,
     };
     return dev_console_register(&cmd);

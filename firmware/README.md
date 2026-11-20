@@ -73,7 +73,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `mp3_info <n> [full]` | Mostra o formato da música `n` e mede a velocidade de decodificação (com `full`, o arquivo inteiro). Só com a música parada |
 | `hw_check` | Procura fios dos botões, do giratório e da tela no GND, no 3V3 ou encostados uns nos outros. Não encoste em nada durante o teste |
 | `pins [segundos]` | Mostra ao vivo cada botão e o giratório, e no fim diz quais responderam (padrão: 30 s) |
-| `lcd_test` | Mostra uma sequência de cores na tela para conferir a ligação |
+| `lcd_test [lento]` | Mostra uma sequência de cores na tela para conferir a ligação. Com `lento`, usa o SPI a 1 MHz (normal: 20 MHz), para ver se fios longos estragam o sinal |
 
 ## Validar a Parte 0
 

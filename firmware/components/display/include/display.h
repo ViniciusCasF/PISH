@@ -30,6 +30,10 @@ extern "C" {
 
 // Liga o barramento SPI e inicia a tela. Chamar de novo não faz nada.
 esp_err_t display_init(void);
+
+// Inicia (ou reinicia) a tela com outra velocidade do SPI, em Hz. Serve para
+// testar se fios longos estão estragando o sinal.
+esp_err_t display_init_clock(uint32_t clock_hz);
 bool display_is_ready(void);
 
 // Pinta a tela inteira de uma cor.

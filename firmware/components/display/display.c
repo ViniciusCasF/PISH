@@ -102,6 +102,8 @@ static const init_cmd_t s_init_cmds[] = {
 
 static esp_lcd_panel_io_handle_t s_io;
 static bool s_ready;
+static uint32_t s_clock_hz;
+static bool s_bus_ready;
 
 #define CHECK(call)                                                      \
     do {                                                                 \
@@ -134,25 +136,36 @@ static void hardware_reset(void)
 
 esp_err_t display_init(void)
 {
-    if (s_ready) {
-        return ESP_OK;
+    return s_ready ? ESP_OK : display_init_clock(SPI_CLOCK_HZ);
+}
+
+esp_err_t display_init_clock(uint32_t clock_hz)
+{
+    if (s_io != NULL && clock_hz != s_clock_hz) {
+        // Outra velocidade: refaz a ligação da tela com o SPI.
+        esp_lcd_panel_io_del(s_io);
+        s_io = NULL;
+        s_ready = false;
     }
     if (s_io == NULL) {
-        spi_bus_config_t bus = {
-            .sclk_io_num = PIN_SCL,
-            .mosi_io_num = PIN_SDA,
-            .miso_io_num = -1,
-            .quadwp_io_num = -1,
-            .quadhd_io_num = -1,
-            .max_transfer_sz = BAND_BYTES,
-        };
-        CHECK(spi_bus_initialize(SPI_HOST_ID, &bus, SPI_DMA_CH_AUTO));
+        if (!s_bus_ready) {
+            spi_bus_config_t bus = {
+                .sclk_io_num = PIN_SCL,
+                .mosi_io_num = PIN_SDA,
+                .miso_io_num = -1,
+                .quadwp_io_num = -1,
+                .quadhd_io_num = -1,
+                .max_transfer_sz = BAND_BYTES,
+            };
+            CHECK(spi_bus_initialize(SPI_HOST_ID, &bus, SPI_DMA_CH_AUTO));
+            s_bus_ready = true;
+        }
 
         esp_lcd_panel_io_spi_config_t io_cfg = {
             .cs_gpio_num = PIN_CS,
             .dc_gpio_num = PIN_DC,
             .spi_mode = 0,
-            .pclk_hz = SPI_CLOCK_HZ,
+            .pclk_hz = clock_hz,
             .trans_queue_depth = 4,
             .lcd_cmd_bits = 8,
             .lcd_param_bits = 8,
@@ -160,10 +173,10 @@ esp_err_t display_init(void)
         esp_err_t err = esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI_HOST_ID, &io_cfg, &s_io);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Não foi possível ligar a tela ao SPI: %s", esp_err_to_name(err));
-            spi_bus_free(SPI_HOST_ID);
             s_io = NULL;
             return err;
         }
+        s_clock_hz = clock_hz;
     }
 
     hardware_reset();
