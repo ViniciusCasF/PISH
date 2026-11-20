@@ -363,3 +363,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 20/11/2026 | Requisito RH-17: quatro botões em cruz com o giratório no meio. O botão de baixo fica no GPIO 34, com resistor de 10 kΩ para o 3V3; tabela de pinos atualizada |
 | 20/11/2026 | A montagem ficou sem o resistor do GPIO 34: o botão de baixo passa para o GPIO 17 (pull-up interno), e a vibração (opcional) passa para o GPIO 12 |
 | 20/11/2026 | Montagem da Parte 3 na protoboard. Comandos de teste da montagem: `hw_check`, `pins` e `lcd_test` (componentes `hw_check` e `display`) |
+| 20/11/2026 | Montagem da Parte 3 conferida na placa: `hw_check` sem fios no GND, no 3V3 ou encostados, cartão montado, e a equipe confirmou que os botões, o giratório (`pins`) e a tela (`lcd_test`) funcionam |
