@@ -27,8 +27,8 @@
 | Microcontrolador | ESP32 DevKit (USB-C, CH340C), módulo ESP32-WROOM-32 (confirmado) | Bluetooth Clássico para o fone, Wi-Fi e controle de tudo | USB do computador nas Partes 0 a 5 | Comprado |
 | Tela | LCD TFT redonda 1,28", 240 × 240, controlador GC9A01 (confirmado). Pinos: RST, CS, DC, SDA, SCL, GND e VCC. Sem pino BLK: a luz de fundo fica acesa enquanto houver VCC | Interface | SPI (HSPI), 3,3 V | Comprado |
 | Cartão | Breakout microSD 3V (Adafruit 4682 ou compatível) | Guardar as músicas | SPI (VSPI), 3,3 V | Comprado |
-| Botões | 4 push buttons de silicone, toque suave, em cruz com o botão giratório no meio | Direita: próxima; esquerda: anterior; cima: playlist; baixo: a definir | GPIO com pull-up interno | Comprado |
-| Botão giratório | Encoder EC11 com clique: 3 pinos de um lado (A, comum, B), 2 do outro (clique) e 2 abas de metal só para fixar | Volume; o clique toca, pausa e liga ou desliga | GPIO com pull-up interno | Comprado |
+| Botões | 4 push buttons de silicone, toque suave, em cruz com o botão giratório no meio | Direita: próxima; esquerda: anterior; cima: confirmar; baixo: voltar e volume (ver "Mapa de controles", na Parte 5) | GPIO com pull-up interno | Comprado |
+| Botão giratório | Encoder EC11 com clique: 3 pinos de um lado (A, comum, B), 2 do outro (clique) e 2 abas de metal só para fixar | Navegar nas listas (girar). O clique só é usado nos testes: fica fora do mapa de controles (seção "Mapa de controles", na Parte 5) | GPIO com pull-up interno | Comprado |
 | Regulador | TPS63020, saída de 3,3 V (buck-boost) | Bateria para 3,3 V | Pino 3V3 do DevKit | Comprado · só na Parte 6 |
 | Carregador | TP4056 com proteção, USB-C | Carregar e proteger a bateria | B+/B− na bateria, OUT+/OUT− na carga | Comprado · só na Parte 6 |
 | Bateria | 2 × 18650 iguais, em paralelo | Energia | TP4056 | Planejado · Parte 6 |
@@ -96,11 +96,11 @@ Proposta, a confirmar na montagem.
 | Botão giratório | A | 32 | Pull-up interno |
 | | B | 33 | Pull-up interno |
 | | Comum (pino do meio) | GND | |
-| | Clique | 4 | O outro pino do clique vai no GND. Tocar/pausar; segurar = liga/desliga. Acorda do sono profundo |
+| | Clique | 4 | O outro pino do clique vai no GND. Só para os testes; fora do mapa de controles. O 4 é um pino RTC (acorda o ESP32 do sono profundo): no projeto oficial, fica reservado para o botão de liga/desliga |
 | Botões (em cruz, com o giratório no meio) | Direita: próxima | 21 | Pull-up interno. O outro pino do botão vai no GND |
 | | Esquerda: anterior | 22 | Pull-up interno |
-| | Cima: playlist | 16 | Pull-up interno |
-| | Baixo: a definir | 17 | Pull-up interno |
+| | Cima: confirmar | 16 | Pull-up interno |
+| | Baixo: voltar e volume | 17 | Pull-up interno |
 | Vibração | Transistor | 12 | Opcional. Pino lido ao ligar: só pode ir na base do transistor NPN, pelo resistor de 1 kΩ (nada que o puxe para o 3V3) |
 | Tela | Liga/desliga da tela | 25 | Parte 6. Corta o VCC da tela por um transistor, porque ela não tem pino BLK |
 | Bateria | Divisor de tensão | 35 | Parte 6. ADC1, que funciona com o Wi-Fi ligado |
@@ -202,7 +202,7 @@ Pode ser feita em paralelo com as Partes 1 e 2. Requisito: RH-04.
 - [ ] 3.2 Botões com filtro de ruído e os eventos clique, duplo clique e segurar.
 - [ ] 3.3 Botão giratório pelo contador de pulsos do ESP32 (PCNT): giro e clique.
 - [ ] 3.4 Tela redonda: desenhar texto e formas. Sem pino BLK, a tela só apaga na Parte 6.
-- [ ] 3.5 Ligar os controles ao player da Parte 2.
+- [ ] 3.5 Ligar os controles ao player da Parte 2, seguindo o mapa de controles (Parte 5).
 
 **Pronto quando:** dá para controlar a música só pelos botões, com a tela mostrando a faixa.
 
@@ -236,13 +236,33 @@ Requisito: RH-11.
 
 **Pronto quando:** o uso completo funciona sem o terminal, só com os botões e a tela.
 
+#### Mapa de controles do protótipo (RH-18)
+
+Definido pela equipe em 21/11/2026. A tela inicial é a lista de playlists. A tela "Tocando" abre sozinha quando uma música começa, e qualquer outra tela volta sozinha para ela depois de 10 s sem mexer em nada.
+
+| Controle | Lista de playlists | Dentro da playlist | Tela "Tocando" |
+|---|---|---|---|
+| Girar | Mover a seleção | Mover a seleção | — |
+| Cima, toque (confirmar) | Abrir a playlist | Tocar a partir desta música, em ordem | Tocar / pausar |
+| Cima, segurar 0,8 s e soltar | Tocar a playlist em ordem aleatória | Começar por esta música, o resto em ordem aleatória | — |
+| Baixo, toque (voltar) | Ir para "Tocando" | Voltar às playlists | Voltar à lista de onde veio |
+| Baixo, segurar | Abrir o volume | Abrir o volume | Abrir o volume |
+| Direita / esquerda | Próxima / anterior | Próxima / anterior | Próxima / anterior |
+
+- **Volume:** segurar o baixo abre a barra de volume; girar no sentido horário aumenta, e no anti-horário diminui. A barra fecha sozinha 2 s depois do último giro, ou com um toque no baixo. Com ela aberta, as laterais continuam valendo próxima e anterior.
+- **Próxima e anterior** funcionam em todas as telas e nunca recebem outra função. O "anterior" volta ao começo da música se ela já passou de 3 s.
+- **Ajustes:** último item da lista de playlists, aberto com o confirmar. Reúne trocar o fone Bluetooth e o modo de download pelo Wi-Fi (Parte 4).
+- **Bateria e conexão** ficam sempre na borda da tela.
+- **Sem duplo clique** no mapa: ele atrasa o clique simples em 0,3 s e é fácil errar com a mão em movimento.
+- **Liga/desliga:** fica fora do protótipo. No projeto oficial (RH-19), ele vai para um botão lateral próprio.
+
 ### Parte 6 · Energia (por último)
 
 Fica para depois da apresentação, para não arriscar as baterias. Requisitos: RH-10, RH-15.
 
 - [ ] 6.1 Alimentar pela bateria (TP4056, TPS63020 e pino 3V3) e medir o consumo.
 - [ ] 6.2 Medir a carga pelo divisor de tensão no GPIO 35 e calibrar a leitura.
-- [ ] 6.3 Liga/desliga pelo clique do botão giratório, com sono profundo e a tela desligada pelo transistor no GPIO 25.
+- [ ] 6.3 Liga/desliga por um botão num pino RTC (GPIO 4), com sono profundo e a tela desligada pelo transistor no GPIO 25. No projeto oficial, um botão lateral próprio (RH-19); no protótipo, fica de fora.
 - [ ] 6.4 Teste de autonomia tocando música.
 - [ ] 6.5 Opcional: desligamento de verdade pelo pino EN do TPS63020 ([P-07](#9-pendências)).
 
@@ -279,6 +299,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | RH-15 | out/2026 | Ligar e desligar por um botão de silicone, sem chave deslizante, usando o sono profundo | 6 | Equipe | Planejado |
 | RH-16 | 04/11/2026 | A apresentação do hardware funciona pelo cabo USB, sem baterias | Marco | Equipe | Planejado |
 | RH-17 | 20/11/2026 | Quatro botões em cruz (direita, esquerda, cima e baixo), com o botão giratório no meio. A função do botão de baixo ainda vai ser definida | 3 | Equipe | Planejado |
+| RH-18 | 21/11/2026 | Mapa de controles do protótipo: girar navega; cima confirma (segurar e soltar = ordem aleatória; na tela "Tocando", tocar/pausar); baixo volta (segurar = volume); laterais sempre próxima e anterior. Tela "Tocando" que abre ao começar uma música e para onde a interface volta depois de 10 s sem uso. Detalhes no "Mapa de controles", na Parte 5 | 3 e 5 | Equipe | Planejado |
+| RH-19 | 21/11/2026 | Projeto oficial: botões laterais próprios para ligar/desligar e para o volume, tirando essas funções dos quatro botões da frente. O de liga/desliga vai num pino RTC (como o GPIO 4), o único tipo que acorda o ESP32 do sono profundo. No protótipo não há liga/desliga pelo botão | Depois do plano | Equipe | Planejado |
 
 ## 8. Decisões
 
@@ -288,6 +310,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 20/11/2026 | Tela iniciada com a sequência de registros do driver `esp_lcd_gc9a01` da Espressif (versão 2.0.4, Apache 2.0), copiada para o componente `display`, e SPI a 20 MHz | A sequência do fabricante é obrigatória para o GC9A01 acender. Copiar a tabela evita baixar um componente da internet a cada compilação. 20 MHz dá folga para os fios da protoboard; dá para subir na placa final |
 | 21/11/2026 | Botões lidos a cada 10 ms (tick do FreeRTOS), com filtro de repique de 20 ms; duplo clique se o segundo aperto vier em até 300 ms; segurar a partir de 800 ms | Ler de tempos em tempos já filtra o repique e não precisa de interrupção; 10 ms é rápido para um dedo. O duplo clique conta no segundo aperto, para responder rápido. Com o duplo clique ligado, o clique simples só sai 300 ms depois de soltar; ele pode ser desligado por botão (`input_set_double_click`) onde a resposta precisa ser imediata, como próxima e anterior |
 | 21/11/2026 | Um botão que já está apertado quando a placa liga só conta depois de ser solto | Evita um evento falso se o botão estiver preso ou for apertado durante o boot |
+| 21/11/2026 | Protótipo sem liga/desliga pelo botão; no projeto oficial, ele vai para um botão lateral num pino RTC (o GPIO 4 fica reservado, já que o clique do giratório não entra no mapa de controles) | Decisão da equipe (RH-19). Só os pinos RTC acordam o ESP32 do sono profundo, e nenhum dos quatro botões da frente (21, 22, 16 e 17) é RTC. Desenho aprovado para quando entrar: segurar 3 s; e, se ficar no mesmo botão de outra função de segurar, essa outra só age ao soltar, para as duas não brigarem |
 | out/2026 | Sistema todo em 3,3 V | O ESP32, a tela e o cartão trabalham em 3,3 V, então basta um regulador |
 | 20/11/2026 | Botões em cruz: direita = próxima (GPIO 21), esquerda = anterior (22), cima = playlist (16) e baixo = a definir (17). A vibração (opcional) passa do 17 para o 12 | Primeiro o botão de baixo foi para o GPIO 34, mas ele não tem resistor interno e a montagem ficou sem o resistor externo. O 17 tem pull-up interno. O 12 é lido ao ligar e não pode estar em 3,3 V nessa hora; a base de um transistor NPN só o puxa para o GND, então ele serve para a vibração |
 | out/2026 | Regulador TPS63020 de 3,3 V (buck-boost) | Funciona em toda a faixa da bateria de lítio (3,0 a 4,2 V). O AMS1117 e os step-down comuns (LM2596, MP1584, Mini-360) não funcionam a partir de 3,7 V |
@@ -371,3 +394,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 20/11/2026 | Giratório medido no `pins`: sentido horário = +4 passos por clique, anti-horário = −4. A e B ficam como estão (32 e 33) |
 | 20/11/2026 | Tela no `lcd_test`: cores certas (vermelho, verde, azul, branco e preto), mas a imagem saiu de cabeça para baixo. O `lcd_test` agora termina com a tela em quatro partes coloridas, para saber se é giro ou espelho antes de corrigir |
 | 21/11/2026 | Tela conferida no `lcd_test`: cores e posição certas (as quatro partes no lugar). Código da subparte 3.2: componente `input` (clique, duplo clique e segurar) e comando `input_test`. O `hw_check` e o `pins` pausam a leitura dos botões enquanto usam os mesmos pinos |
+| 21/11/2026 | Requisitos RH-18 (mapa de controles do protótipo, com a tela "Tocando" e a volta automática para ela) e RH-19 (projeto oficial com botões laterais de liga/desliga e volume). O clique do giratório fica só para os testes; o GPIO 4 fica reservado para o liga/desliga do projeto oficial |
