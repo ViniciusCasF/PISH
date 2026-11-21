@@ -15,9 +15,10 @@ firmware/
     storage/              cartão microSD por SPI e lista de músicas (Parte 2)
     player/               decodificação do MP3, buffer e controles (Parte 2)
       minimp3/            decodificador de MP3 de terceiros (domínio público), sem alterações
-    display/              tela redonda GC9A01 (Parte 3; por enquanto, só o teste de cores)
+    display/              tela redonda GC9A01: texto com acentos, retângulos, círculos e anéis (Parte 3)
     hw_check/             teste da montagem: fios dos botões, do giratório e da tela (Parte 3)
-    input/                botões: filtro de repique, clique, duplo clique e segurar (Parte 3)
+    input/                botões e giro do giratório: clique, segurar e giro (Parte 3)
+  tools/make_fonts.py     gera as fontes da tela a partir da DejaVu Sans (precisa do Pillow)
 ```
 
 Cada parte do plano vira um componente em `components/`, com o próprio cabeçalho em `include/`.
@@ -73,6 +74,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `diag [segundos]` | Com a música (ou o `bt_tone`) tocando, mostra a cada segundo o áudio enviado, a fila do Bluetooth, o sinal, o buffer e os engasgos, e diz onde o áudio trava (padrão: 10 s) |
 | `mp3_info <n> [full]` | Mostra o formato da música `n` e mede a velocidade de decodificação (com `full`, o arquivo inteiro). Só com a música parada |
 | `input_test [segundos]` | Mostra os eventos dos botões (clique e segurar) e do giro do giratório, e no fim um resumo (padrão: 30 s) |
+| `lcd_demo` | Desenha um exemplo da tela "Tocando": textos com acento, nome comprido cortado com "…", barra de tempo, círculos e anel |
 | `hw_check` | Procura fios dos botões, do giratório e da tela no GND, no 3V3 ou encostados uns nos outros. Não encoste em nada durante o teste |
 | `pins [segundos]` | Mostra ao vivo cada botão e o giratório, e no fim diz quais responderam (padrão: 30 s) |
 | `lcd_test [lento]` | Mostra uma sequência de cores na tela para conferir a ligação. Com `lento`, usa o SPI a 1 MHz (normal: 20 MHz), para ver se fios longos estragam o sinal |
@@ -137,7 +139,15 @@ Se o `lcd_test` rodar antes do `hw_check`, os fios da tela ficam de fora do `hw_
 3. No resumo, os quatro botões e o giratório devem ter a marca `ok`, e o giratório deve mostrar 5 cliques em cada sentido.
 
 - [x] 3.2 Os quatro botões da frente dão clique e segurar, sem eventos falsos (21/11/2026).
-- [ ] 3.3 Cada clique do giro conta 1, horário positivo e anti-horário negativo, sem perder cliques girando rápido.
+- [x] 3.3 Cada clique do giro conta 1, horário positivo e anti-horário negativo, sem perder cliques girando rápido.
+
+### 3.4 Tela: texto e formas
+
+1. Rode `git pull origin DOC` e `idf.py -p COM7 build flash monitor`.
+2. Rode `lcd_demo`. A tela mostra, de cima para baixo: "Tocando · 3 de 12" pequeno e cinza; "Canção do Exílio" grande e branco; um nome comprido cortado com "…"; a barra de tempo laranja com uma bolinha, 1:23 e 3:20; um círculo laranja com o símbolo de pausa; e um anel fino na borda.
+3. Confira os acentos (ç, ã, í, ú), se as letras estão nítidas e se os círculos estão redondos.
+
+- [ ] 3.4 Textos com acento, corte com "…" e formas aparecem certos na tela.
 
 ## Testar a Parte 2
 

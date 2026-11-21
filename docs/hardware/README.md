@@ -143,7 +143,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | 0 | Ambiente e base | Concluída | 04/11/2026 |
 | 1 | Conexão com o fone | Concluída (1.5 opcional fica para depois) | 11/11/2026 |
 | 2 | Música do cartão no fone (MP3) | Concluída | 16/11/2026 |
-| 3 | Tela, botões e botão giratório | Em andamento (3.1 e 3.2 feitas; 3.3 com código pronto, falta testar na placa) | — |
+| 3 | Tela, botões e botão giratório | Em andamento (3.1 a 3.3 feitas; 3.4 com código pronto, falta testar na placa) | — |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
 | 5 | Interface e integração | Não iniciada | — |
 | 6 | Energia (por último, depois da apresentação) | Não iniciada | — |
@@ -200,11 +200,13 @@ Pode ser feita em paralelo com as Partes 1 e 2. Requisito: RH-04.
 
 - [x] 3.1 Identificar os pinos do botão giratório (feito em 04/11/2026, pela foto). Na montagem, confirmar o clique com o multímetro. Confirmado em 20/11/2026 pelo `pins`: o clique responde, e com A no GPIO 32 e B no 33 o sentido horário dá passos positivos, 4 passos por clique do giratório.
 - [x] 3.2 Botões com filtro de ruído e os eventos clique, duplo clique e segurar (feito em 21/11/2026: os quatro botões da frente deram clique e segurar no `input_test`; o duplo clique existe, mas fica desligado, porque o mapa de controles não usa).
-- [ ] 3.3 Botão giratório pelo contador de pulsos do ESP32 (PCNT): giro e clique.
+- [x] 3.3 Botão giratório pelo contador de pulsos do ESP32 (PCNT): giro e clique (feito em 21/11/2026: no `input_test`, cada clique do giro contou 1, horário positivo).
 - [ ] 3.4 Tela redonda: desenhar texto e formas. Sem pino BLK, a tela só apaga na Parte 6.
 - [ ] 3.5 Ligar os controles ao player da Parte 2, seguindo o mapa de controles (Parte 5).
 
 **Pronto quando:** dá para controlar a música só pelos botões, com a tela mostrando a faixa.
+
+Código da subparte 3.4 (21/11/2026): o componente `display` desenha retângulos, círculos, anéis e texto em UTF-8, com os acentos do português e corte com "…" em nomes compridos. Três fontes geradas da DejaVu Sans (16 px normal, 22 px e 34 px em negrito), com bordas suaves; o gerador fica em `firmware/tools/make_fonts.py`. Comando de teste: `lcd_demo`, que desenha um exemplo da tela "Tocando". O desenho foi conferido no computador, renderizando numa imagem o que seria enviado à tela.
 
 Código da subparte 3.3 (21/11/2026): o giro entra no componente `input`, contado pelo PCNT (contador de pulsos do ESP32) em quadratura, 4 passos por clique, com filtro de pulsos curtos de 10 µs. A tarefa lê o contador a cada 10 ms e gera um evento "girou" com os cliques completos (positivo = horário). Testado no computador com uma simulação do PCNT: sentido, cliques rápidos sem perda e meio passo sem evento.
 
@@ -311,6 +313,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | out/2026 | ESP32 clássico (DevKit com ESP32-WROOM-32) | Só o ESP32 clássico tem o Bluetooth Clássico (A2DP) que toca em fones comuns |
 | 20/11/2026 | Tela iniciada com a sequência de registros do driver `esp_lcd_gc9a01` da Espressif (versão 2.0.4, Apache 2.0), copiada para o componente `display`, e SPI a 20 MHz | A sequência do fabricante é obrigatória para o GC9A01 acender. Copiar a tabela evita baixar um componente da internet a cada compilação. 20 MHz dá folga para os fios da protoboard; dá para subir na placa final |
 | 21/11/2026 | Botões lidos a cada 10 ms (tick do FreeRTOS), com filtro de repique de 20 ms; duplo clique se o segundo aperto vier em até 300 ms; segurar a partir de 800 ms | Ler de tempos em tempos já filtra o repique e não precisa de interrupção; 10 ms é rápido para um dedo. O duplo clique conta no segundo aperto, para responder rápido. Com o duplo clique ligado, o clique simples só sai 300 ms depois de soltar; ele pode ser desligado por botão (`input_set_double_click`) onde a resposta precisa ser imediata, como próxima e anterior |
+| 21/11/2026 | A tela é desenhada direto, sem guardar a imagem inteira: cada texto ou forma é montado num buffer pequeno (até uns 20 KB) e enviado | A imagem inteira ocupa 115 KB, e com o Bluetooth sobram cerca de 95 KB. O texto pinta o próprio fundo, então troca sem piscar |
+| 21/11/2026 | Fontes da DejaVu Sans em 16, 22 e 34 px, com 16 tons nas bordas, gravadas na flash (cerca de 96 KB) | Licença livre (Bitstream Vera, com as mudanças da DejaVu em domínio público), tem todos os acentos do português e fica legível na tela pequena. Sem biblioteca gráfica grande (como a LVGL), que pediria memória que o Bluetooth usa |
 | 21/11/2026 | Giro do giratório pelo PCNT, em quadratura (4 passos por clique), lido a cada 10 ms; um evento por leitura com os cliques completos | O PCNT conta em hardware, então nenhum passo se perde girando rápido, e a tarefa não precisa de interrupção. Juntar os cliques de 10 ms num evento só evita encher a fila |
 | 21/11/2026 | Duplo clique desligado por padrão em todos os botões | O mapa de controles (RH-18) não usa duplo clique; desligado, o clique sai assim que o botão é solto |
 | 21/11/2026 | Um botão que já está apertado quando a placa liga só conta depois de ser solto | Evita um evento falso se o botão estiver preso ou for apertado durante o boot |
@@ -400,3 +404,5 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 21/11/2026 | Tela conferida no `lcd_test`: cores e posição certas (as quatro partes no lugar). Código da subparte 3.2: componente `input` (clique, duplo clique e segurar) e comando `input_test`. O `hw_check` e o `pins` pausam a leitura dos botões enquanto usam os mesmos pinos |
 | 21/11/2026 | Requisitos RH-18 (mapa de controles do protótipo, com a tela "Tocando" e a volta automática para ela) e RH-19 (projeto oficial com botões laterais de liga/desliga e volume). O clique do giratório fica só para os testes; o GPIO 4 fica reservado para o liga/desliga do projeto oficial |
 | 21/11/2026 | Subparte 3.2 feita na placa: os quatro botões da frente deram clique e segurar. Código da 3.3: giro do giratório pelo PCNT, com evento "girou" e teste no `input_test`. Duplo clique desligado por padrão |
+| 21/11/2026 | Subparte 3.3 feita na placa: o giro conta 1 por clique, horário positivo e anti-horário negativo |
+| 21/11/2026 | Código da subparte 3.4: texto com acentos (três tamanhos), retângulos, círculos e anéis na tela redonda; comando `lcd_demo` |

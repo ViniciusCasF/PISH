@@ -18,6 +18,7 @@
 #include "esp_log.h"
 
 #include "display.h"
+#include "display_priv.h"
 
 static const char *TAG = "display";
 
@@ -205,6 +206,49 @@ static int clamp(int v, int max)
     return v < 0 ? 0 : (v > max ? max : v);
 }
 
+// Escolhe a área da tela que recebe os próximos pixels: colunas x0..x1-1 e
+// linhas y0..y1-1. Espera o envio anterior terminar.
+static esp_err_t set_window(int x0, int y0, int x1, int y1)
+{
+    int last_x = x1 - 1;
+    int last_y = y1 - 1;
+    uint8_t cols[4] = {(uint8_t)(x0 >> 8), (uint8_t)(x0 & 0xFF), (uint8_t)(last_x >> 8), (uint8_t)(last_x & 0xFF)};
+    uint8_t lines[4] = {(uint8_t)(y0 >> 8), (uint8_t)(y0 & 0xFF), (uint8_t)(last_y >> 8), (uint8_t)(last_y & 0xFF)};
+    esp_err_t err = send(CMD_CASET, cols, sizeof(cols));
+    if (err == ESP_OK) {
+        err = send(CMD_RASET, lines, sizeof(lines));
+    }
+    return err;
+}
+
+esp_err_t display_send_pixels(int x0, int y0, int x1, int y1, const uint8_t *pixels)
+{
+    esp_err_t err = set_window(x0, y0, x1, y1);
+    if (err == ESP_OK) {
+        err = esp_lcd_panel_io_tx_color(s_io, CMD_RAMWR, pixels, (size_t)(x1 - x0) * (y1 - y0) * 2);
+    }
+    return err;
+}
+
+void display_wait(void)
+{
+    // O envio das cores roda em segundo plano: um comando vazio espera ele terminar.
+    esp_lcd_panel_io_tx_param(s_io, -1, NULL, 0);
+}
+
+uint8_t *display_alloc_color(size_t pixels, uint16_t color)
+{
+    uint8_t *buf = heap_caps_malloc(pixels * 2, MALLOC_CAP_DMA);
+    if (buf != NULL) {
+        // A tela recebe cada pixel com o byte mais alto primeiro.
+        for (size_t i = 0; i < pixels * 2; i += 2) {
+            buf[i] = (uint8_t)(color >> 8);
+            buf[i + 1] = (uint8_t)(color & 0xFF);
+        }
+    }
+    return buf;
+}
+
 esp_err_t display_fill_rect(int x_start, int y_start, int x_end, int y_end, uint16_t color)
 {
     if (!s_ready) {
@@ -217,38 +261,18 @@ esp_err_t display_fill_rect(int x_start, int y_start, int x_end, int y_end, uint
     if (x_start >= x_end || y_start >= y_end) {
         return ESP_OK;
     }
-    uint8_t *band = heap_caps_malloc(BAND_BYTES, MALLOC_CAP_DMA);
+    uint8_t *band = display_alloc_color(BAND_BYTES / 2, color);
     if (band == NULL) {
         return ESP_ERR_NO_MEM;
     }
-    // A tela recebe cada pixel com o byte mais alto primeiro.
-    for (size_t i = 0; i < BAND_BYTES; i += 2) {
-        band[i] = (uint8_t)(color >> 8);
-        band[i + 1] = (uint8_t)(color & 0xFF);
-    }
-
     int width = x_end - x_start;
     int band_rows = BAND_BYTES / 2 / width;
-    int last_x = x_end - 1;
-    uint8_t cols[4] = {(uint8_t)(x_start >> 8), (uint8_t)(x_start & 0xFF), (uint8_t)(last_x >> 8),
-                       (uint8_t)(last_x & 0xFF)};
     esp_err_t err = ESP_OK;
     for (int y = y_start; y < y_end && err == ESP_OK; y += band_rows) {
         int rows = y_end - y < band_rows ? y_end - y : band_rows;
-        int last_y = y + rows - 1;
-        uint8_t lines[4] = {(uint8_t)(y >> 8), (uint8_t)(y & 0xFF), (uint8_t)(last_y >> 8),
-                            (uint8_t)(last_y & 0xFF)};
-        err = send(CMD_CASET, cols, sizeof(cols));
-        if (err == ESP_OK) {
-            err = send(CMD_RASET, lines, sizeof(lines));
-        }
-        if (err == ESP_OK) {
-            err = esp_lcd_panel_io_tx_color(s_io, CMD_RAMWR, band, (size_t)rows * width * 2);
-        }
+        err = display_send_pixels(x_start, y, x_end, y + rows, band);
     }
-    // O envio das cores roda em segundo plano: um comando vazio espera ele
-    // terminar antes de liberar o buffer.
-    esp_lcd_panel_io_tx_param(s_io, -1, NULL, 0);
+    display_wait();
     heap_caps_free(band);
     return err;
 }
@@ -256,6 +280,63 @@ esp_err_t display_fill_rect(int x_start, int y_start, int x_end, int y_end, uint
 esp_err_t display_fill_rows(int y_start, int y_end, uint16_t color)
 {
     return display_fill_rect(0, y_start, DISPLAY_WIDTH, y_end, color);
+}
+
+static int isqrt(int v)
+{
+    int r = 0;
+    while ((r + 1) * (r + 1) <= v) {
+        r++;
+    }
+    return r;
+}
+
+// Pinta um trecho de uma linha, de x0 até x1 inclusive, cortado na tela.
+static esp_err_t span(const uint8_t *row, int x0, int x1, int y)
+{
+    x0 = clamp(x0, DISPLAY_WIDTH);
+    x1 = clamp(x1 + 1, DISPLAY_WIDTH);
+    if (x0 >= x1 || y < 0 || y >= DISPLAY_HEIGHT) {
+        return ESP_OK;
+    }
+    return display_send_pixels(x0, y, x1, y + 1, row);
+}
+
+esp_err_t display_draw_ring(int cx, int cy, int outer_radius, int inner_radius, uint16_t color)
+{
+    if (!s_ready) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (outer_radius <= 0) {
+        return ESP_OK;
+    }
+    uint8_t *row = display_alloc_color(DISPLAY_WIDTH, color);
+    if (row == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    esp_err_t err = ESP_OK;
+    int ro2 = outer_radius * outer_radius;
+    int ri2 = inner_radius > 0 ? inner_radius * inner_radius : -1;
+    for (int dy = -outer_radius; dy <= outer_radius && err == ESP_OK; dy++) {
+        int outer = isqrt(ro2 - dy * dy);
+        if (ri2 >= 0 && dy * dy <= ri2) {
+            int inner = isqrt(ri2 - dy * dy);
+            err = span(row, cx - outer, cx - inner - 1, cy + dy);
+            if (err == ESP_OK) {
+                err = span(row, cx + inner + 1, cx + outer, cy + dy);
+            }
+        } else {
+            err = span(row, cx - outer, cx + outer, cy + dy);
+        }
+    }
+    display_wait();
+    heap_caps_free(row);
+    return err;
+}
+
+esp_err_t display_fill_circle(int cx, int cy, int radius, uint16_t color)
+{
+    return display_draw_ring(cx, cy, radius, 0, color);
 }
 
 esp_err_t display_fill(uint16_t color)
