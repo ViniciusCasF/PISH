@@ -17,6 +17,7 @@ firmware/
       minimp3/            decodificador de MP3 de terceiros (domínio público), sem alterações
     display/              tela redonda GC9A01 (Parte 3; por enquanto, só o teste de cores)
     hw_check/             teste da montagem: fios dos botões, do giratório e da tela (Parte 3)
+    input/                botões: filtro de repique, clique, duplo clique e segurar (Parte 3)
 ```
 
 Cada parte do plano vira um componente em `components/`, com o próprio cabeçalho em `include/`.
@@ -71,6 +72,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `status` | Mostra a música, o tempo, o formato, o buffer, os engasgos, o modo rádio (e quanto foi pulado sem sinal) e a pilha livre do player |
 | `diag [segundos]` | Com a música (ou o `bt_tone`) tocando, mostra a cada segundo o áudio enviado, a fila do Bluetooth, o sinal, o buffer e os engasgos, e diz onde o áudio trava (padrão: 10 s) |
 | `mp3_info <n> [full]` | Mostra o formato da música `n` e mede a velocidade de decodificação (com `full`, o arquivo inteiro). Só com a música parada |
+| `input_test [segundos]` | Mostra os eventos dos botões (clique, duplo clique e segurar) e no fim um resumo por botão (padrão: 30 s) |
 | `hw_check` | Procura fios dos botões, do giratório e da tela no GND, no 3V3 ou encostados uns nos outros. Não encoste em nada durante o teste |
 | `pins [segundos]` | Mostra ao vivo cada botão e o giratório, e no fim diz quais responderam (padrão: 30 s) |
 | `lcd_test [lento]` | Mostra uma sequência de cores na tela para conferir a ligação. Com `lento`, usa o SPI a 1 MHz (normal: 20 MHz), para ver se fios longos estragam o sinal |
@@ -125,6 +127,17 @@ Para conferir os fios antes do firmware dos botões e da tela. Não precisa apag
 6. Me mande a saída do `hw_check`, o resumo do `pins` e o que a tela mostrou.
 
 Se o `lcd_test` rodar antes do `hw_check`, os fios da tela ficam de fora do `hw_check`: rode `restart` e depois o `hw_check`.
+
+## Testar a Parte 3
+
+### 3.2 Botões
+
+1. Rode `git pull origin DOC`, compile e grave. No log do começo deve aparecer `Botões prontos.`
+2. Rode `input_test`. Durante 30 s, em cada botão (direita, esquerda, cima, baixo e o clique do giratório): um clique, um duplo clique (dois cliques rápidos) e segure por 1 s. Cada evento aparece na hora.
+3. No resumo, cada botão deve ter pelo menos um de cada e a marca `ok`.
+4. Me diga se o duplo clique ficou difícil de acertar, ou se um clique às vezes virou duplo: os tempos são ajustáveis.
+
+- [ ] 3.2 Os cinco botões dão clique, duplo clique e segurar, sem eventos falsos.
 
 ## Testar a Parte 2
 

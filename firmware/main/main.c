@@ -11,6 +11,7 @@
 #include "dev_console.h"
 #include "display.h"
 #include "hw_check.h"
+#include "input.h"
 #include "player.h"
 #include "storage.h"
 
@@ -54,7 +55,12 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(player_register_commands());
 
-    // Parte 3: teste da montagem e da tela.
+    // Parte 3: botões, teste da montagem e tela.
+    err = input_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Os botões não iniciaram: %s", esp_err_to_name(err));
+    }
+    ESP_ERROR_CHECK(input_register_commands());
     ESP_ERROR_CHECK(display_register_commands());
     ESP_ERROR_CHECK(hw_check_register_commands());
 

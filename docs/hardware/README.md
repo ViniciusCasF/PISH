@@ -143,7 +143,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | 0 | Ambiente e base | Concluída | 04/11/2026 |
 | 1 | Conexão com o fone | Concluída (1.5 opcional fica para depois) | 11/11/2026 |
 | 2 | Música do cartão no fone (MP3) | Concluída | 16/11/2026 |
-| 3 | Tela, botões e botão giratório | Em andamento (3.1 feita) | — |
+| 3 | Tela, botões e botão giratório | Em andamento (3.1 feita; 3.2 com código pronto, falta testar na placa) | — |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
 | 5 | Interface e integração | Não iniciada | — |
 | 6 | Energia (por último, depois da apresentação) | Não iniciada | — |
@@ -205,6 +205,8 @@ Pode ser feita em paralelo com as Partes 1 e 2. Requisito: RH-04.
 - [ ] 3.5 Ligar os controles ao player da Parte 2.
 
 **Pronto quando:** dá para controlar a música só pelos botões, com a tela mostrando a faixa.
+
+Código da subparte 3.2 (21/11/2026): componente `input`. A tarefa `input` lê os cinco botões (os quatro em cruz e o clique do giratório) a cada 10 ms, filtra o repique e gera os eventos clique, duplo clique e segurar numa fila, lida com `input_get_event()`. Comando de teste: `input_test`. A lógica dos eventos foi testada no computador (repique, cliques lentos e rápidos, segurar, botão apertado ao ligar).
 
 Teste da montagem (20/11/2026): componente `hw_check`, com os comandos `hw_check` (fios no GND, no 3V3 ou encostados) e `pins` (botões e giratório ao vivo), e o começo do componente `display`, com o comando `lcd_test` (sequência de cores na tela). Roteiro no [README do firmware](../../firmware/README.md#testar-a-montagem-da-parte-3).
 
@@ -284,6 +286,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 |---|---|---|
 | out/2026 | ESP32 clássico (DevKit com ESP32-WROOM-32) | Só o ESP32 clássico tem o Bluetooth Clássico (A2DP) que toca em fones comuns |
 | 20/11/2026 | Tela iniciada com a sequência de registros do driver `esp_lcd_gc9a01` da Espressif (versão 2.0.4, Apache 2.0), copiada para o componente `display`, e SPI a 20 MHz | A sequência do fabricante é obrigatória para o GC9A01 acender. Copiar a tabela evita baixar um componente da internet a cada compilação. 20 MHz dá folga para os fios da protoboard; dá para subir na placa final |
+| 21/11/2026 | Botões lidos a cada 10 ms (tick do FreeRTOS), com filtro de repique de 20 ms; duplo clique se o segundo aperto vier em até 300 ms; segurar a partir de 800 ms | Ler de tempos em tempos já filtra o repique e não precisa de interrupção; 10 ms é rápido para um dedo. O duplo clique conta no segundo aperto, para responder rápido. Com o duplo clique ligado, o clique simples só sai 300 ms depois de soltar; ele pode ser desligado por botão (`input_set_double_click`) onde a resposta precisa ser imediata, como próxima e anterior |
+| 21/11/2026 | Um botão que já está apertado quando a placa liga só conta depois de ser solto | Evita um evento falso se o botão estiver preso ou for apertado durante o boot |
 | out/2026 | Sistema todo em 3,3 V | O ESP32, a tela e o cartão trabalham em 3,3 V, então basta um regulador |
 | 20/11/2026 | Botões em cruz: direita = próxima (GPIO 21), esquerda = anterior (22), cima = playlist (16) e baixo = a definir (17). A vibração (opcional) passa do 17 para o 12 | Primeiro o botão de baixo foi para o GPIO 34, mas ele não tem resistor interno e a montagem ficou sem o resistor externo. O 17 tem pull-up interno. O 12 é lido ao ligar e não pode estar em 3,3 V nessa hora; a base de um transistor NPN só o puxa para o GND, então ele serve para a vibração |
 | out/2026 | Regulador TPS63020 de 3,3 V (buck-boost) | Funciona em toda a faixa da bateria de lítio (3,0 a 4,2 V). O AMS1117 e os step-down comuns (LM2596, MP1584, Mini-360) não funcionam a partir de 3,7 V |
@@ -366,3 +370,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 20/11/2026 | Montagem da Parte 3 conferida na placa: `hw_check` sem fios no GND, no 3V3 ou encostados, cartão montado, e a equipe confirmou que os botões, o giratório (`pins`) e a tela (`lcd_test`) funcionam |
 | 20/11/2026 | Giratório medido no `pins`: sentido horário = +4 passos por clique, anti-horário = −4. A e B ficam como estão (32 e 33) |
 | 20/11/2026 | Tela no `lcd_test`: cores certas (vermelho, verde, azul, branco e preto), mas a imagem saiu de cabeça para baixo. O `lcd_test` agora termina com a tela em quatro partes coloridas, para saber se é giro ou espelho antes de corrigir |
+| 21/11/2026 | Tela conferida no `lcd_test`: cores e posição certas (as quatro partes no lugar). Código da subparte 3.2: componente `input` (clique, duplo clique e segurar) e comando `input_test`. O `hw_check` e o `pins` pausam a leitura dos botões enquanto usam os mesmos pinos |

@@ -19,6 +19,7 @@
 #include "dev_console.h"
 #include "display.h"
 #include "hw_check.h"
+#include "input.h"
 #include "storage.h"
 
 // Pinos da tabela de docs/hardware/README.md.
@@ -96,6 +97,7 @@ static int cmd_hw_check(int argc, char **argv)
     bool can_drive[PIN_COUNT];
     int problems = 0;
 
+    input_pause(true);  // os botões ficam com este teste até o fim
     printf("Não encoste nos botões nem no giratório durante o teste.\n\n");
     fflush(stdout);  // mostra na hora o que já foi escrito
     vTaskDelay(pdMS_TO_TICKS(500));
@@ -188,6 +190,7 @@ static int cmd_hw_check(int argc, char **argv)
                                                 : "não montado (rode sd_mount para testar)");
     printf("\nEste teste não acha fio solto nem todos os fios encostados da tela: para isso, rode\n"
            "pins (botões e giratório) e lcd_test (tela).\n");
+    input_pause(false);
     return 0;
 }
 
@@ -261,6 +264,7 @@ static int cmd_pins(int argc, char **argv)
         return 1;
     }
 
+    input_pause(true);  // os botões ficam com este teste até o fim
     button_t buttons[BUTTON_COUNT];
     size_t nbuttons = 0;
     for (size_t i = 0; i < PIN_COUNT; i++) {
@@ -286,6 +290,7 @@ static int cmd_pins(int argc, char **argv)
     esp_err_t err = gpio_install_isr_service(0);
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {  // INVALID_STATE: já instalado
         printf("Não foi possível ligar a interrupção do giratório: %s\n", esp_err_to_name(err));
+        input_pause(false);
         return 1;
     }
     gpio_isr_handler_add(PIN_ENC_A, encoder_isr, NULL);
@@ -386,6 +391,7 @@ static int cmd_pins(int argc, char **argv)
     }
     printf("\nSe o giratório deu \"+\" girando para a direita, A e B estão na ordem certa. Se deu \"-\",\n"
            "tudo bem: me avise que eu inverto no código.\n");
+    input_pause(false);
     return 0;
 }
 
