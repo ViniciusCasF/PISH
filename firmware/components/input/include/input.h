@@ -68,6 +68,10 @@ void input_set_double_click(input_button_t button, bool enabled);
 // depois de ser solto.
 void input_pause(bool paused);
 
+// Verdadeiro enquanto o comando input_test estiver rodando: ele lê os eventos,
+// e a interface não deve ler junto (cada evento só chega a um dos dois).
+bool input_test_running(void);
+
 const char *input_button_name(input_button_t button);
 const char *input_event_name(input_event_type_t type);
 

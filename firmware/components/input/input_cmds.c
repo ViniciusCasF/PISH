@@ -11,6 +11,13 @@
 #include "dev_console.h"
 #include "input.h"
 
+static volatile bool s_test_running;
+
+bool input_test_running(void)
+{
+    return s_test_running;
+}
+
 static int cmd_input_test(int argc, char **argv)
 {
     long seconds = 30;
@@ -30,6 +37,8 @@ static int cmd_input_test(int argc, char **argv)
            "  - em cada botão (direita, esquerda, cima e baixo): um clique e segure por 1 s;\n"
            "  - gire o giratório 5 cliques no sentido horário e 5 no anti-horário.\n\n", seconds);
     fflush(stdout);
+    s_test_running = true;
+    vTaskDelay(pdMS_TO_TICKS(150));  // a interface para de ler os eventos
     input_flush();
 
     uint32_t counts[INPUT_BTN_COUNT][3] = {{0}};
@@ -57,6 +66,8 @@ static int cmd_input_test(int argc, char **argv)
         }
         fflush(stdout);
     }
+
+    s_test_running = false;
 
     printf("\nResumo:              clique  segurou\n");
     for (int i = 0; i < INPUT_BTN_COUNT; i++) {

@@ -15,3 +15,6 @@ void display_wait(void);
 
 // Buffer acessível por DMA com "pixels" pixels de uma cor. Libere com heap_caps_free().
 uint8_t *display_alloc_color(size_t pixels, uint16_t color);
+
+// Marca que um comando de teste desenhou na tela (ver display_test_screen()).
+void display_mark_test_screen(void);

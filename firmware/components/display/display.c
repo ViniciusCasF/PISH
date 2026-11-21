@@ -4,6 +4,7 @@
 // A tela só recebe dados (não tem pino de leitura): o ESP32 manda comandos e
 // cores pelo SPI. O pino DC diz se o byte é comando (0) ou dado (1).
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -390,6 +391,114 @@ esp_err_t display_draw_ring(int cx, int cy, int outer_radius, int inner_radius, 
 esp_err_t display_fill_circle(int cx, int cy, int radius, uint16_t color)
 {
     return display_draw_ring(cx, cy, radius, 0, color);
+}
+
+esp_err_t display_fill_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t color)
+{
+    if (!s_ready) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    uint8_t *row = display_alloc_color(DISPLAY_WIDTH, color);
+    if (row == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    int xs[3] = {x0, x1, x2};
+    int ys[3] = {y0, y1, y2};
+    int top = ys[0] < ys[1] ? (ys[0] < ys[2] ? ys[0] : ys[2]) : (ys[1] < ys[2] ? ys[1] : ys[2]);
+    int bottom = ys[0] > ys[1] ? (ys[0] > ys[2] ? ys[0] : ys[2]) : (ys[1] > ys[2] ? ys[1] : ys[2]);
+    esp_err_t err = ESP_OK;
+    for (int y = top; y <= bottom && err == ESP_OK; y++) {
+        // Onde cada lado do triângulo cruza esta linha (no meio do pixel).
+        int lo = DISPLAY_WIDTH * 4;
+        int hi = -DISPLAY_WIDTH * 4;
+        for (int e = 0; e < 3; e++) {
+            int ax = xs[e], ay = ys[e], bx = xs[(e + 1) % 3], by = ys[(e + 1) % 3];
+            if (ay == by) {
+                if (y == ay) {
+                    lo = ax < lo ? ax : lo;
+                    lo = bx < lo ? bx : lo;
+                    hi = ax > hi ? ax : hi;
+                    hi = bx > hi ? bx : hi;
+                }
+                continue;
+            }
+            if ((y < ay && y < by) || (y > ay && y > by)) {
+                continue;
+            }
+            int x = ax + (bx - ax) * (y - ay) / (by - ay);
+            lo = x < lo ? x : lo;
+            hi = x > hi ? x : hi;
+        }
+        if (lo <= hi) {
+            err = span(row, lo, hi, y);
+        }
+    }
+    display_wait();
+    heap_caps_free(row);
+    return err;
+}
+
+esp_err_t display_draw_arc(int cx, int cy, int outer_radius, int inner_radius, int start_deg, int sweep_deg,
+                           uint16_t color)
+{
+    if (!s_ready) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (sweep_deg <= 0 || outer_radius <= 0) {
+        return ESP_OK;
+    }
+    if (sweep_deg >= 360) {
+        return display_draw_ring(cx, cy, outer_radius, inner_radius, color);
+    }
+    uint8_t *row = display_alloc_color(DISPLAY_WIDTH, color);
+    if (row == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    start_deg = ((start_deg % 360) + 360) % 360;
+    int ro2 = outer_radius * outer_radius;
+    int ri2 = inner_radius > 0 ? inner_radius * inner_radius : -1;
+    esp_err_t err = ESP_OK;
+    for (int dy = -outer_radius; dy <= outer_radius && err == ESP_OK; dy++) {
+        int outer = isqrt(ro2 - dy * dy);
+        int run_start = 0;
+        bool in_run = false;
+        for (int dx = -outer; dx <= outer + 1 && err == ESP_OK; dx++) {
+            bool inside = false;
+            if (dx <= outer && !(ri2 >= 0 && dx * dx + dy * dy <= ri2)) {
+                // Ângulo a partir de cima, no sentido horário (y cresce para baixo).
+                float deg = atan2f((float)dx, (float)-dy) * 57.29578f;
+                int a = (int)(deg < 0 ? deg + 360.0f : deg);
+                inside = ((a - start_deg + 360) % 360) < sweep_deg;
+            }
+            if (inside && !in_run) {
+                in_run = true;
+                run_start = dx;
+            } else if (!inside && in_run) {
+                in_run = false;
+                err = span(row, cx + run_start, cx + dx - 1, cy + dy);
+            }
+        }
+    }
+    display_wait();
+    heap_caps_free(row);
+    return err;
+}
+
+static volatile bool s_test_screen;
+
+bool display_test_screen(void)
+{
+    return s_test_screen;
+}
+
+void display_clear_test_screen(void)
+{
+    s_test_screen = false;
+}
+
+void display_mark_test_screen(void)
+{
+    s_test_screen = true;
 }
 
 esp_err_t display_fill(uint16_t color)

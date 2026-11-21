@@ -14,11 +14,13 @@
 
 #include "dev_console.h"
 #include "display.h"
+#include "display_priv.h"
 
 #define STEP_MS 2500
 
 static int cmd_lcd_test(int argc, char **argv)
 {
+    display_mark_test_screen();
     bool slow = argc == 2 && strcmp(argv[1], "lento") == 0;
     if (argc > 2 || (argc == 2 && !slow)) {
         printf("Uso: lcd_test [lento]\n");
@@ -87,6 +89,7 @@ static int cmd_lcd_test(int argc, char **argv)
 // Exemplo da tela "Tocando", para conferir texto e formas. Os números são de mentira.
 static esp_err_t display_demo(void)
 {
+    display_mark_test_screen();
     esp_err_t err = display_init();
     if (err != ESP_OK) {
         return err;

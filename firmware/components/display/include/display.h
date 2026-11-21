@@ -63,6 +63,20 @@ esp_err_t display_fill_rect(int x_start, int y_start, int x_end, int y_end, uint
 esp_err_t display_fill_circle(int cx, int cy, int radius, uint16_t color);
 esp_err_t display_draw_ring(int cx, int cy, int outer_radius, int inner_radius, uint16_t color);
 
+// Triângulo cheio com os três cantos dados.
+esp_err_t display_fill_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t color);
+
+// Pedaço de um anel: começa em start_deg (0° = em cima, no sentido horário)
+// e anda sweep_deg graus no sentido horário.
+esp_err_t display_draw_arc(int cx, int cy, int outer_radius, int inner_radius, int start_deg, int sweep_deg,
+                           uint16_t color);
+
+// Os comandos de teste (lcd_test, lcd_demo, lcd_girar) marcam que a tela está
+// com um desenho de teste. A interface não redesenha por cima até alguém
+// apertar um botão (ela chama display_clear_test_screen()).
+bool display_test_screen(void);
+void display_clear_test_screen(void);
+
 // Fontes, com os acentos do português. Altura da linha: 19, 27 e 41 pixels.
 typedef struct display_font display_font_t;
 extern const display_font_t display_font_small;   // 16 px, normal

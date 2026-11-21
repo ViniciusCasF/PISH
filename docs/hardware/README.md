@@ -143,7 +143,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | 0 | Ambiente e base | Concluída | 04/11/2026 |
 | 1 | Conexão com o fone | Concluída (1.5 opcional fica para depois) | 11/11/2026 |
 | 2 | Música do cartão no fone (MP3) | Concluída | 16/11/2026 |
-| 3 | Tela, botões e botão giratório | Em andamento (3.1 a 3.3 feitas; 3.4 com código pronto, falta testar na placa) | — |
+| 3 | Tela, botões e botão giratório | Em andamento (3.1 a 3.4 feitas; 3.5 com código pronto, falta testar na placa) | — |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
 | 5 | Interface e integração | Não iniciada | — |
 | 6 | Energia (por último, depois da apresentação) | Não iniciada | — |
@@ -201,10 +201,12 @@ Pode ser feita em paralelo com as Partes 1 e 2. Requisito: RH-04.
 - [x] 3.1 Identificar os pinos do botão giratório (feito em 04/11/2026, pela foto). Na montagem, confirmar o clique com o multímetro. Confirmado em 20/11/2026 pelo `pins`: o clique responde, e com A no GPIO 32 e B no 33 o sentido horário dá passos positivos, 4 passos por clique do giratório.
 - [x] 3.2 Botões com filtro de ruído e os eventos clique, duplo clique e segurar (feito em 21/11/2026: os quatro botões da frente deram clique e segurar no `input_test`; o duplo clique existe, mas fica desligado, porque o mapa de controles não usa).
 - [x] 3.3 Botão giratório pelo contador de pulsos do ESP32 (PCNT): giro e clique (feito em 21/11/2026: no `input_test`, cada clique do giro contou 1, horário positivo).
-- [ ] 3.4 Tela redonda: desenhar texto e formas. Sem pino BLK, a tela só apaga na Parte 6.
+- [x] 3.4 Tela redonda: desenhar texto e formas. Sem pino BLK, a tela só apaga na Parte 6 (feito em 21/11/2026: `lcd_demo` com acentos, corte com "…", barra, círculos e anel, depois da correção do espelhamento).
 - [ ] 3.5 Ligar os controles ao player da Parte 2, seguindo o mapa de controles (Parte 5).
 
 **Pronto quando:** dá para controlar a música só pelos botões, com a tela mostrando a faixa.
+
+Código da subparte 3.5 (21/11/2026): componente `ui`, o começo da interface da Parte 5. A tarefa `ui` lê os eventos dos botões e mostra a tela "Tocando" (estado, número da música, nome sem o ".mp3", barra de tempo e ícone de tocar ou pausar), seguindo o mapa de controles: laterais = próxima e anterior; cima = tocar/pausar; segurar o baixo = volume (anel na borda que enche no sentido horário e o número no meio; o giro muda de 5 em 5; fecha 2 s depois do último giro ou com um toque no baixo). A tela é conferida a cada 250 ms, e só o que mudou é redesenhado. Comando `ui on/off`. Testado no computador numa simulação com botões e player falsos, renderizando cada tela numa imagem.
 
 Código da subparte 3.4 (21/11/2026): o componente `display` desenha retângulos, círculos, anéis e texto em UTF-8, com os acentos do português e corte com "…" em nomes compridos. Três fontes geradas da DejaVu Sans (16 px normal, 22 px e 34 px em negrito), com bordas suaves; o gerador fica em `firmware/tools/make_fonts.py`. Comando de teste: `lcd_demo`, que desenha um exemplo da tela "Tocando". O desenho foi conferido no computador, renderizando numa imagem o que seria enviado à tela.
 
@@ -314,6 +316,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 20/11/2026 | Tela iniciada com a sequência de registros do driver `esp_lcd_gc9a01` da Espressif (versão 2.0.4, Apache 2.0), copiada para o componente `display`, e SPI a 20 MHz | A sequência do fabricante é obrigatória para o GC9A01 acender. Copiar a tabela evita baixar um componente da internet a cada compilação. 20 MHz dá folga para os fios da protoboard; dá para subir na placa final |
 | 21/11/2026 | Botões lidos a cada 10 ms (tick do FreeRTOS), com filtro de repique de 20 ms; duplo clique se o segundo aperto vier em até 300 ms; segurar a partir de 800 ms | Ler de tempos em tempos já filtra o repique e não precisa de interrupção; 10 ms é rápido para um dedo. O duplo clique conta no segundo aperto, para responder rápido. Com o duplo clique ligado, o clique simples só sai 300 ms depois de soltar; ele pode ser desligado por botão (`input_set_double_click`) onde a resposta precisa ser imediata, como próxima e anterior |
 | 21/11/2026 | Orientação da tela: o painel desenha espelhado na horizontal, então o firmware liga o espelho do controlador (registro MADCTL). Padrão: imagem certa com os pinos do módulo para cima; o comando `lcd_girar` gira 180° (pinos para baixo) e fica salvo na NVS | Visto no `lcd_demo` em 21/11/2026: as letras saíram ao contrário. A posição final depende de como a tela vai ficar na pulseira, por isso o giro fica configurável |
+| 21/11/2026 | Interface no componente `ui`: confere o player a cada 250 ms e redesenha só o que mudou; volume de 5 em 5 por clique do giro | Redesenhar a tela inteira manda 175 KB pelo SPI e pisca; só o que mudou dá uns 2 KB por segundo. Com 5 por clique, 20 cliques vão de 0 a 100 |
+| 21/11/2026 | Os comandos de teste da tela (`lcd_test`, `lcd_demo`, `lcd_girar`) ficam na tela até alguém apertar um botão; o `input_test` lê os botões sozinho, sem a interface | Para os testes continuarem funcionando com a interface ligada |
 | 21/11/2026 | A tela é desenhada direto, sem guardar a imagem inteira: cada texto ou forma é montado num buffer pequeno (até uns 20 KB) e enviado | A imagem inteira ocupa 115 KB, e com o Bluetooth sobram cerca de 95 KB. O texto pinta o próprio fundo, então troca sem piscar |
 | 21/11/2026 | Fontes da DejaVu Sans em 16, 22 e 34 px, com 16 tons nas bordas, gravadas na flash (cerca de 96 KB) | Licença livre (Bitstream Vera, com as mudanças da DejaVu em domínio público), tem todos os acentos do português e fica legível na tela pequena. Sem biblioteca gráfica grande (como a LVGL), que pediria memória que o Bluetooth usa |
 | 21/11/2026 | Giro do giratório pelo PCNT, em quadratura (4 passos por clique), lido a cada 10 ms; um evento por leitura com os cliques completos | O PCNT conta em hardware, então nenhum passo se perde girando rápido, e a tarefa não precisa de interrupção. Juntar os cliques de 10 ms num evento só evita encher a fila |
@@ -408,3 +412,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 21/11/2026 | Subparte 3.3 feita na placa: o giro conta 1 por clique, horário positivo e anti-horário negativo |
 | 21/11/2026 | Código da subparte 3.4: texto com acentos (três tamanhos), retângulos, círculos e anéis na tela redonda; comando `lcd_demo` |
 | 21/11/2026 | `lcd_demo` na placa: acentos e formas certos, mas a imagem saiu espelhada (e de cabeça para baixo com os pinos da tela para cima). Correção: espelho ligado no controlador e comando `lcd_girar` para escolher a posição |
+| 21/11/2026 | Subparte 3.4 feita na placa. Código da 3.5: componente `ui`, com a tela "Tocando" e a barra de volume controladas pelos botões (mapa RH-18), e comando `ui on/off` |

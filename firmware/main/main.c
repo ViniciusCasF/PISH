@@ -14,6 +14,7 @@
 #include "input.h"
 #include "player.h"
 #include "storage.h"
+#include "ui.h"
 
 static const char *TAG = "main";
 
@@ -63,6 +64,13 @@ void app_main(void)
     ESP_ERROR_CHECK(input_register_commands());
     ESP_ERROR_CHECK(display_register_commands());
     ESP_ERROR_CHECK(hw_check_register_commands());
+
+    // Interface: os botões controlam a música e a tela mostra a faixa.
+    err = ui_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "A interface não iniciou: %s", esp_err_to_name(err));
+    }
+    ESP_ERROR_CHECK(ui_register_commands());
 
     // As próximas partes registram os comandos de teste aqui,
     // antes de o console começar a ler o terminal.

@@ -18,6 +18,7 @@ firmware/
     display/              tela redonda GC9A01: texto com acentos, retângulos, círculos e anéis (Parte 3)
     hw_check/             teste da montagem: fios dos botões, do giratório e da tela (Parte 3)
     input/                botões e giro do giratório: clique, segurar e giro (Parte 3)
+    ui/                   interface: tela "Tocando", volume e os botões controlando a música (Partes 3 e 5)
   tools/make_fonts.py     gera as fontes da tela a partir da DejaVu Sans (precisa do Pillow)
 ```
 
@@ -75,6 +76,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `mp3_info <n> [full]` | Mostra o formato da música `n` e mede a velocidade de decodificação (com `full`, o arquivo inteiro). Só com a música parada |
 | `input_test [segundos]` | Mostra os eventos dos botões (clique e segurar) e do giro do giratório, e no fim um resumo (padrão: 30 s) |
 | `lcd_demo` | Desenha um exemplo da tela "Tocando": textos com acento, nome comprido cortado com "…", barra de tempo, círculos e anel |
+| `ui [on\|off]` | Liga ou desliga a interface (botões controlando a música e tela "Tocando"). Desligada, os botões e a tela ficam livres para os testes |
 | `lcd_girar` | Gira a imagem da tela 180°, para os pinos da tela para cima ou para baixo. Fica salvo |
 | `hw_check` | Procura fios dos botões, do giratório e da tela no GND, no 3V3 ou encostados uns nos outros. Não encoste em nada durante o teste |
 | `pins [segundos]` | Mostra ao vivo cada botão e o giratório, e no fim diz quais responderam (padrão: 30 s) |
@@ -149,7 +151,27 @@ Se o `lcd_test` rodar antes do `hw_check`, os fios da tela ficam de fora do `hw_
 3. Confira os acentos (ç, ã, í, ú), se as letras estão nítidas e se os círculos estão redondos.
 4. Se a imagem aparecer de cabeça para baixo na posição em que você olha a tela, rode `lcd_girar`. Ele gira 180° e guarda a posição.
 
-- [ ] 3.4 Textos com acento, corte com "…" e formas aparecem certos na tela.
+- [x] 3.4 Textos com acento, corte com "…" e formas aparecem certos na tela (21/11/2026).
+
+### 3.5 Os botões controlam a música
+
+Com a interface ligada (ela liga sozinha ao iniciar), a tela mostra "Tocando" e os botões seguem o mapa de controles (RH-18):
+
+| Botão | O que faz |
+|---|---|
+| Direita | Próxima música |
+| Esquerda | Anterior (depois de 3 s, volta ao começo da atual) |
+| Cima | Tocar / pausar |
+| Baixo (segurar) | Abre o volume: gire para mudar (horário aumenta, de 5 em 5); fecha sozinho 2 s depois do último giro, ou com um toque no baixo |
+
+1. Rode `git pull origin DOC` e `idf.py -p COM7 build flash monitor`. No log do começo deve aparecer `Interface pronta.`
+2. Conecte o fone e aperte o **cima**: a música começa e a tela mostra o nome, o número, a barra andando e o ícone de pausa.
+3. Teste cada botão da tabela, inclusive o volume para cima e para baixo.
+4. **Pronto quando** (Parte 3): dá para tocar a lista só pelos botões, sem o terminal, com a tela mostrando a faixa.
+
+Os testes da tela (`lcd_test`, `lcd_demo`) continuam funcionando: o desenho de teste fica até você apertar um botão. Como a interface liga a tela ao iniciar, o `hw_check` não testa mais os fios da tela; eles já foram conferidos.
+
+- [ ] 3.5 Os botões controlam a música e a tela mostra a faixa, sem o terminal.
 
 ## Testar a Parte 2
 
