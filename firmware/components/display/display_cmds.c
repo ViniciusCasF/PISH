@@ -93,9 +93,6 @@ static esp_err_t display_demo(void)
     const int cx = DISPLAY_WIDTH / 2;
     display_fill(BG);
 
-    // Anel fino na borda da tela redonda.
-    display_draw_ring(cx, cx, 119, 113, TRACK);
-
     display_text(cx, 34, "Tocando · 3 de 12", &display_font_small, MUTED, BG, DISPLAY_ALIGN_CENTER, 0);
     display_text(cx, 62, "Canção do Exílio", &display_font_medium, TEXT, BG, DISPLAY_ALIGN_CENTER, 210);
     display_text(cx, 92, "Uma música com o nome muito comprido demais.mp3", &display_font_small, MUTED, BG,
@@ -115,6 +112,9 @@ static esp_err_t display_demo(void)
     display_fill_circle(cx, 186, 26, ACCENT);
     display_fill_rect(cx - 9, 174, cx - 3, 198, BG);
     display_fill_rect(cx + 3, 174, cx + 9, 198, BG);
+
+    // Anel fino na borda da tela redonda, por último, por cima do fundo dos textos.
+    display_draw_ring(cx, cx, 119, 113, TRACK);
     return ESP_OK;
 }
 
