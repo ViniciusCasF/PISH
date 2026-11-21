@@ -16,6 +16,7 @@
 #include "esp_lcd_io_spi.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_log.h"
+#include "nvs.h"
 
 #include "display.h"
 #include "display_priv.h"
@@ -45,6 +46,17 @@ static const char *TAG = "display";
 #define CMD_COLMOD  0x3A
 
 #define MADCTL_BGR  0x08  // a tela guarda as cores na ordem azul, verde, vermelho
+#define MADCTL_MX   0x40  // espelha na horizontal
+#define MADCTL_MY   0x80  // espelha na vertical
+
+// Este painel desenha espelhado na horizontal. Com MX, a imagem fica certa
+// com os pinos da tela para baixo; com MY, com os pinos para cima (MX e MY
+// juntos giram 180°). Medido na placa em 21/11/2026.
+#define ORIENT_PINS_DOWN  (MADCTL_BGR | MADCTL_MX)
+#define ORIENT_PINS_UP    (MADCTL_BGR | MADCTL_MY)
+
+#define NVS_NAMESPACE "display"
+#define NVS_KEY_FLIP  "pins_down"
 #define COLMOD_16   0x55  // 16 bits por pixel (RGB565)
 
 typedef struct {
@@ -104,6 +116,8 @@ static const init_cmd_t s_init_cmds[] = {
 static esp_lcd_panel_io_handle_t s_io;
 static bool s_ready;
 static uint32_t s_clock_hz;
+static bool s_pins_down;     // tela com os pinos para baixo (girada 180°)
+static bool s_orient_loaded;
 static bool s_bus_ready;
 
 #define CHECK(call)                                                      \
@@ -183,7 +197,18 @@ esp_err_t display_init_clock(uint32_t clock_hz)
     hardware_reset();
     CHECK(send(CMD_SLPOUT, NULL, 0));
     vTaskDelay(pdMS_TO_TICKS(120));
-    CHECK(send(CMD_MADCTL, (const uint8_t[]){MADCTL_BGR}, 1));
+    if (!s_orient_loaded) {
+        s_orient_loaded = true;
+        nvs_handle_t h;
+        uint8_t v = 0;
+        if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) == ESP_OK) {
+            if (nvs_get_u8(h, NVS_KEY_FLIP, &v) == ESP_OK) {
+                s_pins_down = v != 0;
+            }
+            nvs_close(h);
+        }
+    }
+    CHECK(send(CMD_MADCTL, (const uint8_t[]){s_pins_down ? ORIENT_PINS_DOWN : ORIENT_PINS_UP}, 1));
     CHECK(send(CMD_COLMOD, (const uint8_t[]){COLMOD_16}, 1));
     for (size_t i = 0; i < sizeof(s_init_cmds) / sizeof(s_init_cmds[0]); i++) {
         CHECK(send(s_init_cmds[i].cmd, s_init_cmds[i].data, s_init_cmds[i].len));
@@ -194,6 +219,34 @@ esp_err_t display_init_clock(uint32_t clock_hz)
     s_ready = true;
     ESP_LOGI(TAG, "Tela iniciada.");
     return ESP_OK;
+}
+
+esp_err_t display_set_pins_down(bool pins_down)
+{
+    s_pins_down = pins_down;
+    s_orient_loaded = true;
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = nvs_set_u8(h, NVS_KEY_FLIP, pins_down ? 1 : 0);
+        if (err == ESP_OK) {
+            err = nvs_commit(h);
+        }
+        nvs_close(h);
+    }
+    if (s_ready) {
+        // Vale para o que for desenhado daqui em diante.
+        esp_err_t e = send(CMD_MADCTL, (const uint8_t[]){pins_down ? ORIENT_PINS_DOWN : ORIENT_PINS_UP}, 1);
+        if (err == ESP_OK) {
+            err = e;
+        }
+    }
+    return err;
+}
+
+bool display_get_pins_down(void)
+{
+    return s_pins_down;
 }
 
 bool display_is_ready(void)

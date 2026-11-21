@@ -4,6 +4,7 @@
 //                      tela; com "lento", usa o SPI a 1 MHz
 //   lcd_demo           desenha um exemplo da tela "Tocando": textos com acento,
 //                      corte com "…", barra, círculos e anel
+//   lcd_girar          gira a imagem 180° (fica salvo)
 
 #include <stdio.h>
 #include <string.h>
@@ -136,6 +137,20 @@ static int cmd_lcd_demo(int argc, char **argv)
     return 0;
 }
 
+static int cmd_lcd_girar(int argc, char **argv)
+{
+    bool pins_down = !display_get_pins_down();
+    esp_err_t err = display_set_pins_down(pins_down);
+    if (err != ESP_OK) {
+        printf("Não foi possível salvar a posição: %s\n", esp_err_to_name(err));
+    }
+    printf("Imagem certa com os pinos da tela para %s. Fica salvo.\n", pins_down ? "baixo" : "cima");
+    if (display_is_ready()) {
+        display_demo();  // redesenha na posição nova
+    }
+    return err == ESP_OK ? 0 : 1;
+}
+
 esp_err_t display_register_commands(void)
 {
     static const esp_console_cmd_t commands[] = {
@@ -145,6 +160,9 @@ esp_err_t display_register_commands(void)
         {.command = "lcd_demo",
          .help = "Desenha um exemplo da tela \"Tocando\": textos com acento, barra e círculos",
          .func = &cmd_lcd_demo},
+        {.command = "lcd_girar",
+         .help = "Gira a imagem da tela 180° (para os pinos da tela para cima ou para baixo). Fica salvo",
+         .func = &cmd_lcd_girar},
     };
     for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
         esp_err_t err = dev_console_register(&commands[i]);

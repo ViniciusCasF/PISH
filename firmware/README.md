@@ -75,6 +75,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `mp3_info <n> [full]` | Mostra o formato da música `n` e mede a velocidade de decodificação (com `full`, o arquivo inteiro). Só com a música parada |
 | `input_test [segundos]` | Mostra os eventos dos botões (clique e segurar) e do giro do giratório, e no fim um resumo (padrão: 30 s) |
 | `lcd_demo` | Desenha um exemplo da tela "Tocando": textos com acento, nome comprido cortado com "…", barra de tempo, círculos e anel |
+| `lcd_girar` | Gira a imagem da tela 180°, para os pinos da tela para cima ou para baixo. Fica salvo |
 | `hw_check` | Procura fios dos botões, do giratório e da tela no GND, no 3V3 ou encostados uns nos outros. Não encoste em nada durante o teste |
 | `pins [segundos]` | Mostra ao vivo cada botão e o giratório, e no fim diz quais responderam (padrão: 30 s) |
 | `lcd_test [lento]` | Mostra uma sequência de cores na tela para conferir a ligação. Com `lento`, usa o SPI a 1 MHz (normal: 20 MHz), para ver se fios longos estragam o sinal |
@@ -146,6 +147,7 @@ Se o `lcd_test` rodar antes do `hw_check`, os fios da tela ficam de fora do `hw_
 1. Rode `git pull origin DOC` e `idf.py -p COM7 build flash monitor`.
 2. Rode `lcd_demo`. A tela mostra, de cima para baixo: "Tocando · 3 de 12" pequeno e cinza; "Canção do Exílio" grande e branco; um nome comprido cortado com "…"; a barra de tempo laranja com uma bolinha, 1:23 e 3:20; um círculo laranja com o símbolo de pausa; e um anel fino na borda.
 3. Confira os acentos (ç, ã, í, ú), se as letras estão nítidas e se os círculos estão redondos.
+4. Se a imagem aparecer de cabeça para baixo na posição em que você olha a tela, rode `lcd_girar`. Ele gira 180° e guarda a posição.
 
 - [ ] 3.4 Textos com acento, corte com "…" e formas aparecem certos na tela.
 

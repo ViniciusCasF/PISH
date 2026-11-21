@@ -37,6 +37,11 @@ extern "C" {
 #define DISPLAY_GREEN  0x07E0
 #define DISPLAY_BLUE   0x001F
 
+// Posição da tela: com os pinos do módulo para cima (padrão) ou para baixo
+// (a imagem gira 180°). Fica salva na NVS e vale para o próximo desenho.
+esp_err_t display_set_pins_down(bool pins_down);
+bool display_get_pins_down(void);
+
 // Liga o barramento SPI e inicia a tela. Chamar de novo não faz nada.
 esp_err_t display_init(void);
 
@@ -82,7 +87,7 @@ int display_text_width(const display_font_t *font, const char *text);
 esp_err_t display_text(int x, int y, const char *text, const display_font_t *font, uint16_t fg,
                        uint16_t bg, display_align_t align, int max_width);
 
-// Registra os comandos de teste lcd_test e lcd_demo. Chame depois de dev_console_init().
+// Registra os comandos de teste lcd_test, lcd_demo e lcd_girar. Chame depois de dev_console_init().
 esp_err_t display_register_commands(void);
 
 #ifdef __cplusplus
