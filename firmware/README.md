@@ -72,7 +72,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `status` | Mostra a música, o tempo, o formato, o buffer, os engasgos, o modo rádio (e quanto foi pulado sem sinal) e a pilha livre do player |
 | `diag [segundos]` | Com a música (ou o `bt_tone`) tocando, mostra a cada segundo o áudio enviado, a fila do Bluetooth, o sinal, o buffer e os engasgos, e diz onde o áudio trava (padrão: 10 s) |
 | `mp3_info <n> [full]` | Mostra o formato da música `n` e mede a velocidade de decodificação (com `full`, o arquivo inteiro). Só com a música parada |
-| `input_test [segundos]` | Mostra os eventos dos botões (clique, duplo clique e segurar) e no fim um resumo por botão (padrão: 30 s) |
+| `input_test [segundos]` | Mostra os eventos dos botões (clique e segurar) e do giro do giratório, e no fim um resumo (padrão: 30 s) |
 | `hw_check` | Procura fios dos botões, do giratório e da tela no GND, no 3V3 ou encostados uns nos outros. Não encoste em nada durante o teste |
 | `pins [segundos]` | Mostra ao vivo cada botão e o giratório, e no fim diz quais responderam (padrão: 30 s) |
 | `lcd_test [lento]` | Mostra uma sequência de cores na tela para conferir a ligação. Com `lento`, usa o SPI a 1 MHz (normal: 20 MHz), para ver se fios longos estragam o sinal |
@@ -130,14 +130,14 @@ Se o `lcd_test` rodar antes do `hw_check`, os fios da tela ficam de fora do `hw_
 
 ## Testar a Parte 3
 
-### 3.2 Botões
+### 3.2 e 3.3 Botões e giratório
 
-1. Rode `git pull origin DOC`, compile e grave. No log do começo deve aparecer `Botões prontos.`
-2. Rode `input_test`. Durante 30 s, em cada botão (direita, esquerda, cima, baixo e o clique do giratório): um clique, um duplo clique (dois cliques rápidos) e segure por 1 s. Cada evento aparece na hora.
-3. No resumo, cada botão deve ter pelo menos um de cada e a marca `ok`.
-4. Me diga se o duplo clique ficou difícil de acertar, ou se um clique às vezes virou duplo: os tempos são ajustáveis.
+1. Rode `git pull origin DOC`, compile e grave (`idf.py -p COM7 build flash monitor` no terminal do ESP-IDF). No log do começo deve aparecer `Botões prontos.`
+2. Rode `input_test`. Durante 30 s: em cada botão da frente, um clique e segure por 1 s; depois gire o giratório 5 cliques no sentido horário e 5 no anti-horário. Cada evento aparece na hora.
+3. No resumo, os quatro botões e o giratório devem ter a marca `ok`, e o giratório deve mostrar 5 cliques em cada sentido.
 
-- [ ] 3.2 Os cinco botões dão clique, duplo clique e segurar, sem eventos falsos.
+- [x] 3.2 Os quatro botões da frente dão clique e segurar, sem eventos falsos (21/11/2026).
+- [ ] 3.3 Cada clique do giro conta 1, horário positivo e anti-horário negativo, sem perder cliques girando rápido.
 
 ## Testar a Parte 2
 

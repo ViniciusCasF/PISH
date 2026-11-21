@@ -5,6 +5,9 @@
 // - A tarefa "input" lê os cinco botões a cada 10 ms (o tick do FreeRTOS).
 //   Ler de tempos em tempos já filtra o repique e não precisa de interrupção.
 // - Cada botão passa pela lógica de input_buttons.c, que gera os eventos.
+// - O giro é contado pelo PCNT, em hardware, nos quatro passos de cada clique
+//   (quadratura): nenhum passo se perde, mesmo girando rápido. A cada 10 ms a
+//   tarefa lê o contador e gera um evento com os cliques completos.
 // - Os eventos vão para uma fila; quem usa os botões lê com input_get_event().
 
 #include <string.h>
@@ -14,6 +17,7 @@
 #include "freertos/task.h"
 
 #include "driver/gpio.h"
+#include "driver/pulse_cnt.h"
 #include "esp_log.h"
 
 #include "input.h"
@@ -35,6 +39,15 @@ static const int s_pins[INPUT_BTN_COUNT] = {
     [INPUT_BTN_DOWN] = 17,
     [INPUT_BTN_CLICK] = 4,
 };
+#define PIN_ENC_A  32
+#define PIN_ENC_B  33
+
+#define PCNT_LIMIT       10000  // o contador vai de -10000 a +10000
+// Com A no 32 e B no 33, o contador desce no sentido horário (no pins, que
+// usa a outra convenção, o horário deu +4). O sinal é invertido para o
+// horário ser positivo.
+#define ENC_DIRECTION    (-1)
+#define PCNT_GLITCH_NS   10000  // pulsos mais curtos que 10 µs são ruído
 
 static QueueHandle_t s_queue;
 static TaskHandle_t s_task;
@@ -42,6 +55,9 @@ static button_state_t s_buttons[INPUT_BTN_COUNT];
 static volatile bool s_double_click[INPUT_BTN_COUNT];
 static volatile bool s_paused;
 static volatile uint32_t s_dropped;
+static pcnt_unit_handle_t s_pcnt;
+static int s_last_count;   // última leitura do contador
+static int s_steps;        // passos que ainda não completaram um clique
 
 static uint32_t now_ms(void)
 {
@@ -50,7 +66,7 @@ static uint32_t now_ms(void)
 
 static void config_pins(void)
 {
-    uint64_t mask = 0;
+    uint64_t mask = (1ULL << PIN_ENC_A) | (1ULL << PIN_ENC_B);
     for (int i = 0; i < INPUT_BTN_COUNT; i++) {
         mask |= 1ULL << s_pins[i];
     }
@@ -69,6 +85,15 @@ static bool is_pressed(int button)
     return gpio_get_level(s_pins[button]) == 0;
 }
 
+static void reset_encoder(void)
+{
+    if (s_pcnt != NULL) {
+        pcnt_unit_clear_count(s_pcnt);
+    }
+    s_last_count = 0;
+    s_steps = 0;
+}
+
 static void start_buttons(void)
 {
     config_pins();
@@ -76,6 +101,72 @@ static void start_buttons(void)
     uint32_t now = now_ms();
     for (int i = 0; i < INPUT_BTN_COUNT; i++) {
         button_init(&s_buttons[i], is_pressed(i), now, s_double_click[i]);
+    }
+    reset_encoder();
+}
+
+// Contador de pulsos em quadratura, como no exemplo rotary_encoder do ESP-IDF:
+// cada fio conta nas duas bordas, e o nível do outro fio dá o sentido.
+static esp_err_t init_encoder(void)
+{
+    pcnt_unit_config_t unit_cfg = {
+        .low_limit = -PCNT_LIMIT,
+        .high_limit = PCNT_LIMIT,
+    };
+    esp_err_t err = pcnt_new_unit(&unit_cfg, &s_pcnt);
+    if (err != ESP_OK) {
+        return err;
+    }
+    pcnt_glitch_filter_config_t filter = {.max_glitch_ns = PCNT_GLITCH_NS};
+    pcnt_channel_handle_t chan_a = NULL;
+    pcnt_channel_handle_t chan_b = NULL;
+    pcnt_chan_config_t a_cfg = {.edge_gpio_num = PIN_ENC_A, .level_gpio_num = PIN_ENC_B};
+    pcnt_chan_config_t b_cfg = {.edge_gpio_num = PIN_ENC_B, .level_gpio_num = PIN_ENC_A};
+    if ((err = pcnt_unit_set_glitch_filter(s_pcnt, &filter)) != ESP_OK ||
+        (err = pcnt_new_channel(s_pcnt, &a_cfg, &chan_a)) != ESP_OK ||
+        (err = pcnt_new_channel(s_pcnt, &b_cfg, &chan_b)) != ESP_OK ||
+        (err = pcnt_channel_set_edge_action(chan_a, PCNT_CHANNEL_EDGE_ACTION_DECREASE,
+                                            PCNT_CHANNEL_EDGE_ACTION_INCREASE)) != ESP_OK ||
+        (err = pcnt_channel_set_level_action(chan_a, PCNT_CHANNEL_LEVEL_ACTION_KEEP,
+                                             PCNT_CHANNEL_LEVEL_ACTION_INVERSE)) != ESP_OK ||
+        (err = pcnt_channel_set_edge_action(chan_b, PCNT_CHANNEL_EDGE_ACTION_INCREASE,
+                                            PCNT_CHANNEL_EDGE_ACTION_DECREASE)) != ESP_OK ||
+        (err = pcnt_channel_set_level_action(chan_b, PCNT_CHANNEL_LEVEL_ACTION_KEEP,
+                                             PCNT_CHANNEL_LEVEL_ACTION_INVERSE)) != ESP_OK ||
+        (err = pcnt_unit_enable(s_pcnt)) != ESP_OK ||
+        (err = pcnt_unit_clear_count(s_pcnt)) != ESP_OK ||
+        (err = pcnt_unit_start(s_pcnt)) != ESP_OK) {
+        return err;
+    }
+    return ESP_OK;
+}
+
+static void send_event(const input_event_t *evt)
+{
+    if (xQueueSend(s_queue, evt, 0) != pdTRUE) {
+        s_dropped++;  // ninguém está lendo os eventos
+    }
+}
+
+// Lê o contador e gera um evento com os cliques completos do giro. Os passos
+// que sobram ficam guardados: um clique só conta quando os 4 passos chegam.
+static void poll_encoder(void)
+{
+    int count = 0;
+    if (s_pcnt == NULL || pcnt_unit_get_count(s_pcnt, &count) != ESP_OK) {
+        return;
+    }
+    s_steps += ENC_DIRECTION * (count - s_last_count);
+    s_last_count = count;
+    if (count > PCNT_LIMIT / 2 || count < -PCNT_LIMIT / 2) {
+        pcnt_unit_clear_count(s_pcnt);  // longe do limite do contador
+        s_last_count = 0;
+    }
+    int turns = s_steps / INPUT_STEPS_PER_TURN;  // arredonda para o zero
+    if (turns != 0) {
+        s_steps -= turns * INPUT_STEPS_PER_TURN;
+        input_event_t evt = {.type = INPUT_EVT_TURN, .turn = turns};
+        send_event(&evt);
     }
 }
 
@@ -86,9 +177,7 @@ typedef struct {
 static void emit(input_event_type_t type, void *ctx)
 {
     input_event_t evt = {.button = ((emit_ctx_t *)ctx)->button, .type = type};
-    if (xQueueSend(s_queue, &evt, 0) != pdTRUE) {
-        s_dropped++;  // ninguém está lendo os eventos
-    }
+    send_event(&evt);
 }
 
 static void input_task(void *arg)
@@ -113,6 +202,7 @@ static void input_task(void *arg)
             emit_ctx_t ctx = {.button = (input_button_t)i};
             button_update(&s_buttons[i], is_pressed(i), now, emit, &ctx);
         }
+        poll_encoder();
     }
 }
 
@@ -126,7 +216,14 @@ esp_err_t input_init(void)
         return ESP_ERR_NO_MEM;
     }
     for (int i = 0; i < INPUT_BTN_COUNT; i++) {
-        s_double_click[i] = true;
+        s_double_click[i] = false;  // o mapa de controles (RH-18) não usa duplo clique
+    }
+    config_pins();  // o pull-up dos fios do giratório vem antes do contador
+    esp_err_t err = init_encoder();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "O contador do giratório não iniciou: %s. Os botões funcionam sem ele.",
+                 esp_err_to_name(err));
+        s_pcnt = NULL;
     }
     start_buttons();
     for (int i = 0; i < INPUT_BTN_COUNT; i++) {
@@ -205,6 +302,8 @@ const char *input_event_name(input_event_type_t type)
         return "duplo clique";
     case INPUT_EVT_LONG_PRESS:
         return "segurou";
+    case INPUT_EVT_TURN:
+        return "girou";
     }
     return "?";
 }

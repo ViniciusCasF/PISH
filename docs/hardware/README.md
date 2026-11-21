@@ -143,7 +143,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | 0 | Ambiente e base | Concluída | 04/11/2026 |
 | 1 | Conexão com o fone | Concluída (1.5 opcional fica para depois) | 11/11/2026 |
 | 2 | Música do cartão no fone (MP3) | Concluída | 16/11/2026 |
-| 3 | Tela, botões e botão giratório | Em andamento (3.1 feita; 3.2 com código pronto, falta testar na placa) | — |
+| 3 | Tela, botões e botão giratório | Em andamento (3.1 e 3.2 feitas; 3.3 com código pronto, falta testar na placa) | — |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
 | 5 | Interface e integração | Não iniciada | — |
 | 6 | Energia (por último, depois da apresentação) | Não iniciada | — |
@@ -199,12 +199,14 @@ Primeiro teste na placa (12/11/2026): o cartão montou depois de formatado em FA
 Pode ser feita em paralelo com as Partes 1 e 2. Requisito: RH-04.
 
 - [x] 3.1 Identificar os pinos do botão giratório (feito em 04/11/2026, pela foto). Na montagem, confirmar o clique com o multímetro. Confirmado em 20/11/2026 pelo `pins`: o clique responde, e com A no GPIO 32 e B no 33 o sentido horário dá passos positivos, 4 passos por clique do giratório.
-- [ ] 3.2 Botões com filtro de ruído e os eventos clique, duplo clique e segurar.
+- [x] 3.2 Botões com filtro de ruído e os eventos clique, duplo clique e segurar (feito em 21/11/2026: os quatro botões da frente deram clique e segurar no `input_test`; o duplo clique existe, mas fica desligado, porque o mapa de controles não usa).
 - [ ] 3.3 Botão giratório pelo contador de pulsos do ESP32 (PCNT): giro e clique.
 - [ ] 3.4 Tela redonda: desenhar texto e formas. Sem pino BLK, a tela só apaga na Parte 6.
 - [ ] 3.5 Ligar os controles ao player da Parte 2, seguindo o mapa de controles (Parte 5).
 
 **Pronto quando:** dá para controlar a música só pelos botões, com a tela mostrando a faixa.
+
+Código da subparte 3.3 (21/11/2026): o giro entra no componente `input`, contado pelo PCNT (contador de pulsos do ESP32) em quadratura, 4 passos por clique, com filtro de pulsos curtos de 10 µs. A tarefa lê o contador a cada 10 ms e gera um evento "girou" com os cliques completos (positivo = horário). Testado no computador com uma simulação do PCNT: sentido, cliques rápidos sem perda e meio passo sem evento.
 
 Código da subparte 3.2 (21/11/2026): componente `input`. A tarefa `input` lê os cinco botões (os quatro em cruz e o clique do giratório) a cada 10 ms, filtra o repique e gera os eventos clique, duplo clique e segurar numa fila, lida com `input_get_event()`. Comando de teste: `input_test`. A lógica dos eventos foi testada no computador (repique, cliques lentos e rápidos, segurar, botão apertado ao ligar).
 
@@ -309,6 +311,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | out/2026 | ESP32 clássico (DevKit com ESP32-WROOM-32) | Só o ESP32 clássico tem o Bluetooth Clássico (A2DP) que toca em fones comuns |
 | 20/11/2026 | Tela iniciada com a sequência de registros do driver `esp_lcd_gc9a01` da Espressif (versão 2.0.4, Apache 2.0), copiada para o componente `display`, e SPI a 20 MHz | A sequência do fabricante é obrigatória para o GC9A01 acender. Copiar a tabela evita baixar um componente da internet a cada compilação. 20 MHz dá folga para os fios da protoboard; dá para subir na placa final |
 | 21/11/2026 | Botões lidos a cada 10 ms (tick do FreeRTOS), com filtro de repique de 20 ms; duplo clique se o segundo aperto vier em até 300 ms; segurar a partir de 800 ms | Ler de tempos em tempos já filtra o repique e não precisa de interrupção; 10 ms é rápido para um dedo. O duplo clique conta no segundo aperto, para responder rápido. Com o duplo clique ligado, o clique simples só sai 300 ms depois de soltar; ele pode ser desligado por botão (`input_set_double_click`) onde a resposta precisa ser imediata, como próxima e anterior |
+| 21/11/2026 | Giro do giratório pelo PCNT, em quadratura (4 passos por clique), lido a cada 10 ms; um evento por leitura com os cliques completos | O PCNT conta em hardware, então nenhum passo se perde girando rápido, e a tarefa não precisa de interrupção. Juntar os cliques de 10 ms num evento só evita encher a fila |
+| 21/11/2026 | Duplo clique desligado por padrão em todos os botões | O mapa de controles (RH-18) não usa duplo clique; desligado, o clique sai assim que o botão é solto |
 | 21/11/2026 | Um botão que já está apertado quando a placa liga só conta depois de ser solto | Evita um evento falso se o botão estiver preso ou for apertado durante o boot |
 | 21/11/2026 | Protótipo sem liga/desliga pelo botão; no projeto oficial, ele vai para um botão lateral num pino RTC (o GPIO 4 fica reservado, já que o clique do giratório não entra no mapa de controles) | Decisão da equipe (RH-19). Só os pinos RTC acordam o ESP32 do sono profundo, e nenhum dos quatro botões da frente (21, 22, 16 e 17) é RTC. Desenho aprovado para quando entrar: segurar 3 s; e, se ficar no mesmo botão de outra função de segurar, essa outra só age ao soltar, para as duas não brigarem |
 | out/2026 | Sistema todo em 3,3 V | O ESP32, a tela e o cartão trabalham em 3,3 V, então basta um regulador |
@@ -395,3 +399,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 20/11/2026 | Tela no `lcd_test`: cores certas (vermelho, verde, azul, branco e preto), mas a imagem saiu de cabeça para baixo. O `lcd_test` agora termina com a tela em quatro partes coloridas, para saber se é giro ou espelho antes de corrigir |
 | 21/11/2026 | Tela conferida no `lcd_test`: cores e posição certas (as quatro partes no lugar). Código da subparte 3.2: componente `input` (clique, duplo clique e segurar) e comando `input_test`. O `hw_check` e o `pins` pausam a leitura dos botões enquanto usam os mesmos pinos |
 | 21/11/2026 | Requisitos RH-18 (mapa de controles do protótipo, com a tela "Tocando" e a volta automática para ela) e RH-19 (projeto oficial com botões laterais de liga/desliga e volume). O clique do giratório fica só para os testes; o GPIO 4 fica reservado para o liga/desliga do projeto oficial |
+| 21/11/2026 | Subparte 3.2 feita na placa: os quatro botões da frente deram clique e segurar. Código da 3.3: giro do giratório pelo PCNT, com evento "girou" e teste no `input_test`. Duplo clique desligado por padrão |
