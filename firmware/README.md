@@ -162,7 +162,7 @@ Com a interface ligada (ela liga sozinha ao iniciar), a tela mostra "Tocando" e 
 | Direita | Próxima música |
 | Esquerda | Anterior (depois de 3 s, volta ao começo da atual) |
 | Cima | Tocar / pausar |
-| Baixo (segurar) | Abre o volume: gire para mudar (horário aumenta, de 5 em 5); fecha sozinho 2 s depois do último giro, ou com um toque no baixo |
+| Baixo (segurar) | Abre o volume: gire para mudar (horário aumenta, de 5 em 5). Fecha com um toque no baixo |
 
 1. Rode `git pull origin DOC` e `idf.py -p COM7 build flash monitor`. No log do começo deve aparecer `Interface pronta.`
 2. Conecte o fone e aperte o **cima**: a música começa e a tela mostra o nome, o número, a barra andando e o ícone de pausa.
@@ -171,7 +171,7 @@ Com a interface ligada (ela liga sozinha ao iniciar), a tela mostra "Tocando" e 
 
 Os testes da tela (`lcd_test`, `lcd_demo`) continuam funcionando: o desenho de teste fica até você apertar um botão. Como a interface liga a tela ao iniciar, o `hw_check` não testa mais os fios da tela; eles já foram conferidos.
 
-- [ ] 3.5 Os botões controlam a música e a tela mostra a faixa, sem o terminal.
+- [x] 3.5 Os botões controlam a música e a tela mostra a faixa, sem o terminal (22/11/2026).
 
 ## Testar a Parte 2
 

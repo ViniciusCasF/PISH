@@ -6,8 +6,8 @@
 //   cada 250 ms, confere o estado do player e redesenha só o que mudou.
 // - Tela "Tocando": laterais = próxima e anterior; cima = tocar/pausar;
 //   segurar baixo = abre o volume.
-// - Volume: o giro muda o volume de 5 em 5; fecha 2 s depois do último giro
-//   ou com um toque no baixo. As laterais e o cima continuam valendo.
+// - Volume: o giro muda o volume de 5 em 5; fecha só com um toque no baixo
+//   (voltar). As laterais e o cima continuam valendo.
 
 #include <stdio.h>
 #include <string.h>
@@ -29,7 +29,6 @@ static const char *TAG = "ui";
 #define TASK_STACK       5120
 #define TASK_PRIORITY    3      // abaixo dos botões, do player e do Bluetooth
 #define REFRESH_MS       250
-#define VOLUME_CLOSE_MS  2000
 #define VOLUME_STEP      5
 
 // Cores.
@@ -71,7 +70,6 @@ typedef struct {
 static volatile bool s_enabled = true;
 static screen_t s_screen = SCREEN_PLAYING;
 static shown_t s_shown;
-static TickType_t s_volume_since;
 
 static uint32_t ms_since(TickType_t since)
 {
@@ -250,7 +248,6 @@ static void handle_event(const input_event_t *evt)
             int volume = player_get_volume() + evt->turn * VOLUME_STEP;
             volume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
             player_set_volume(volume);
-            s_volume_since = xTaskGetTickCount();
         }
         return;  // na tela "Tocando", o giro não faz nada (RH-18)
     }
@@ -272,7 +269,6 @@ static void handle_event(const input_event_t *evt)
         break;
     case INPUT_BTN_DOWN:
         if (evt->type == INPUT_EVT_LONG_PRESS) {
-            s_volume_since = xTaskGetTickCount();
             show(SCREEN_VOLUME);
         } else if (evt->type == INPUT_EVT_CLICK && s_screen == SCREEN_VOLUME) {
             show(SCREEN_PLAYING);
@@ -305,9 +301,6 @@ static void ui_task(void *arg)
         }
         if (display_test_screen()) {
             continue;  // um comando de teste está usando a tela
-        }
-        if (s_screen == SCREEN_VOLUME && ms_since(s_volume_since) >= VOLUME_CLOSE_MS) {
-            show(SCREEN_PLAYING);
         }
         if (force || !s_shown.valid || ms_since(last_refresh) >= REFRESH_MS) {
             bool full = force || !s_shown.valid;

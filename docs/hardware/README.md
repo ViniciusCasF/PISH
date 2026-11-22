@@ -2,7 +2,7 @@
 
 > **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
 >
-> **Última atualização:** 16/11/2026 · **Fase atual:** Parte 3 em andamento (Parte 2 concluída)
+> **Última atualização:** 22/11/2026 · **Fase atual:** Parte 3 concluída; próxima: Parte 4 ou 5 (ordem a decidir, ver P-06)
 
 ## 1. Regras de uso
 
@@ -143,7 +143,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | 0 | Ambiente e base | Concluída | 04/11/2026 |
 | 1 | Conexão com o fone | Concluída (1.5 opcional fica para depois) | 11/11/2026 |
 | 2 | Música do cartão no fone (MP3) | Concluída | 16/11/2026 |
-| 3 | Tela, botões e botão giratório | Em andamento (3.1 a 3.4 feitas; 3.5 com código pronto, falta testar na placa) | — |
+| 3 | Tela, botões e botão giratório | Concluída | 22/11/2026 |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
 | 5 | Interface e integração | Não iniciada | — |
 | 6 | Energia (por último, depois da apresentação) | Não iniciada | — |
@@ -202,11 +202,11 @@ Pode ser feita em paralelo com as Partes 1 e 2. Requisito: RH-04.
 - [x] 3.2 Botões com filtro de ruído e os eventos clique, duplo clique e segurar (feito em 21/11/2026: os quatro botões da frente deram clique e segurar no `input_test`; o duplo clique existe, mas fica desligado, porque o mapa de controles não usa).
 - [x] 3.3 Botão giratório pelo contador de pulsos do ESP32 (PCNT): giro e clique (feito em 21/11/2026: no `input_test`, cada clique do giro contou 1, horário positivo).
 - [x] 3.4 Tela redonda: desenhar texto e formas. Sem pino BLK, a tela só apaga na Parte 6 (feito em 21/11/2026: `lcd_demo` com acentos, corte com "…", barra, círculos e anel, depois da correção do espelhamento).
-- [ ] 3.5 Ligar os controles ao player da Parte 2, seguindo o mapa de controles (Parte 5).
+- [x] 3.5 Ligar os controles ao player da Parte 2, seguindo o mapa de controles (Parte 5) (feito em 22/11/2026: a equipe confirmou na placa a música, o cartão, a tela e os botões funcionando juntos).
 
-**Pronto quando:** dá para controlar a música só pelos botões, com a tela mostrando a faixa.
+**Pronto quando:** dá para controlar a música só pelos botões, com a tela mostrando a faixa. Cumprido em 22/11/2026.
 
-Código da subparte 3.5 (21/11/2026): componente `ui`, o começo da interface da Parte 5. A tarefa `ui` lê os eventos dos botões e mostra a tela "Tocando" (estado, número da música, nome sem o ".mp3", barra de tempo e ícone de tocar ou pausar), seguindo o mapa de controles: laterais = próxima e anterior; cima = tocar/pausar; segurar o baixo = volume (anel na borda que enche no sentido horário e o número no meio; o giro muda de 5 em 5; fecha 2 s depois do último giro ou com um toque no baixo). A tela é conferida a cada 250 ms, e só o que mudou é redesenhado. Comando `ui on/off`. Testado no computador numa simulação com botões e player falsos, renderizando cada tela numa imagem.
+Código da subparte 3.5 (21/11/2026): componente `ui`, o começo da interface da Parte 5. A tarefa `ui` lê os eventos dos botões e mostra a tela "Tocando" (estado, número da música, nome sem o ".mp3", barra de tempo e ícone de tocar ou pausar), seguindo o mapa de controles: laterais = próxima e anterior; cima = tocar/pausar; segurar o baixo = volume (anel na borda que enche no sentido horário e o número no meio; o giro muda de 5 em 5; fecha com um toque no baixo). A tela é conferida a cada 250 ms, e só o que mudou é redesenhado. Comando `ui on/off`. Testado no computador numa simulação com botões e player falsos, renderizando cada tela numa imagem.
 
 Código da subparte 3.4 (21/11/2026): o componente `display` desenha retângulos, círculos, anéis e texto em UTF-8, com os acentos do português e corte com "…" em nomes compridos. Três fontes geradas da DejaVu Sans (16 px normal, 22 px e 34 px em negrito), com bordas suaves; o gerador fica em `firmware/tools/make_fonts.py`. Comando de teste: `lcd_demo`, que desenha um exemplo da tela "Tocando". O desenho foi conferido no computador, renderizando numa imagem o que seria enviado à tela.
 
@@ -255,7 +255,7 @@ Definido pela equipe em 21/11/2026. A tela inicial é a lista de playlists. A te
 | Baixo, segurar | Abrir o volume | Abrir o volume | Abrir o volume |
 | Direita / esquerda | Próxima / anterior | Próxima / anterior | Próxima / anterior |
 
-- **Volume:** segurar o baixo abre a barra de volume; girar no sentido horário aumenta, e no anti-horário diminui. A barra fecha sozinha 2 s depois do último giro, ou com um toque no baixo. Com ela aberta, as laterais continuam valendo próxima e anterior.
+- **Volume:** segurar o baixo abre a barra de volume; girar no sentido horário aumenta, e no anti-horário diminui. A barra só fecha com um toque no baixo (voltar): ela não fecha sozinha, nem pela volta automática de 10 s (mudança da equipe em 22/11/2026). Com ela aberta, as laterais continuam valendo próxima e anterior.
 - **Próxima e anterior** funcionam em todas as telas e nunca recebem outra função. O "anterior" volta ao começo da música se ela já passou de 3 s.
 - **Ajustes:** último item da lista de playlists, aberto com o confirmar. Reúne trocar o fone Bluetooth e o modo de download pelo Wi-Fi (Parte 4).
 - **Bateria e conexão** ficam sempre na borda da tela.
@@ -305,7 +305,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | RH-15 | out/2026 | Ligar e desligar por um botão de silicone, sem chave deslizante, usando o sono profundo | 6 | Equipe | Planejado |
 | RH-16 | 04/11/2026 | A apresentação do hardware funciona pelo cabo USB, sem baterias | Marco | Equipe | Planejado |
 | RH-17 | 20/11/2026 | Quatro botões em cruz (direita, esquerda, cima e baixo), com o botão giratório no meio. A função do botão de baixo ainda vai ser definida | 3 | Equipe | Planejado |
-| RH-18 | 21/11/2026 | Mapa de controles do protótipo: girar navega; cima confirma (segurar e soltar = ordem aleatória; na tela "Tocando", tocar/pausar); baixo volta (segurar = volume); laterais sempre próxima e anterior. Tela "Tocando" que abre ao começar uma música e para onde a interface volta depois de 10 s sem uso. Detalhes no "Mapa de controles", na Parte 5 | 3 e 5 | Equipe | Planejado |
+| RH-18 | 21/11/2026 | Mapa de controles do protótipo: girar navega; cima confirma (segurar e soltar = ordem aleatória; na tela "Tocando", tocar/pausar); baixo volta (segurar = volume); laterais sempre próxima e anterior. Tela "Tocando" que abre ao começar uma música e para onde a interface volta depois de 10 s sem uso. A barra de volume só fecha com o voltar (alterado em 22/11/2026). Detalhes no "Mapa de controles", na Parte 5 | 3 e 5 | Equipe | Planejado |
 | RH-19 | 21/11/2026 | Projeto oficial: botões laterais próprios para ligar/desligar e para o volume, tirando essas funções dos quatro botões da frente. O de liga/desliga vai num pino RTC (como o GPIO 4), o único tipo que acorda o ESP32 do sono profundo. No protótipo não há liga/desliga pelo botão | Depois do plano | Equipe | Planejado |
 
 ## 8. Decisões
@@ -416,3 +416,5 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 21/11/2026 | Subparte 3.4 feita na placa. Código da 3.5: componente `ui`, com a tela "Tocando" e a barra de volume controladas pelos botões (mapa RH-18), e comando `ui on/off` |
 | 22/11/2026 | O cartão não montou ao ligar: a montagem passa a tentar 3 vezes, e o README ganhou o passo a passo para quando o cartão não monta |
 | 22/11/2026 | O `hw_check` testa também os fios do cartão quando ele não está montado |
+| 22/11/2026 | O cartão não montava porque o módulo recebia 1,8 V em vez de 3,3 V: o 3V do módulo não estava ligado ao 3V3 do ESP32, e o módulo se alimentava pelos fios de dados. Corrigido na montagem. Cuidado: em muitas protoboards, as trilhas de alimentação das laterais são cortadas no meio |
+| 22/11/2026 | **Parte 3 concluída.** Música, cartão, tela e botões funcionando juntos na placa. Mudança da equipe no mapa de controles (RH-18): a barra de volume só fecha com o voltar, sem tempo |
