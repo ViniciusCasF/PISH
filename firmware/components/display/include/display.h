@@ -101,6 +101,12 @@ int display_text_width(const display_font_t *font, const char *text);
 esp_err_t display_text(int x, int y, const char *text, const display_font_t *font, uint16_t fg,
                        uint16_t bg, display_align_t align, int max_width);
 
+// Pinta a caixa de (x0, y0) até (x1 - 1, y1 - 1) com bg e escreve o texto
+// dentro dela, no meio da altura, cortado com "…" se não couber. Tudo vai
+// para a tela de uma vez, sem piscar: serve para as linhas das listas.
+esp_err_t display_text_box(int x0, int y0, int x1, int y1, const char *text, const display_font_t *font,
+                           uint16_t fg, uint16_t bg, display_align_t align);
+
 // Registra os comandos de teste lcd_test, lcd_demo e lcd_girar. Chame depois de dev_console_init().
 esp_err_t display_register_commands(void);
 

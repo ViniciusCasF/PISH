@@ -53,6 +53,7 @@ static QueueHandle_t s_queue;
 static TaskHandle_t s_task;
 static button_state_t s_buttons[INPUT_BTN_COUNT];
 static volatile bool s_double_click[INPUT_BTN_COUNT];
+static volatile uint32_t s_long_ms[INPUT_BTN_COUNT];
 static volatile bool s_paused;
 static volatile uint32_t s_dropped;
 static pcnt_unit_handle_t s_pcnt;
@@ -199,6 +200,7 @@ static void input_task(void *arg)
         uint32_t now = now_ms();
         for (int i = 0; i < INPUT_BTN_COUNT; i++) {
             s_buttons[i].double_click = s_double_click[i];
+            s_buttons[i].long_ms = s_long_ms[i];
             emit_ctx_t ctx = {.button = (input_button_t)i};
             button_update(&s_buttons[i], is_pressed(i), now, emit, &ctx);
         }
@@ -217,6 +219,7 @@ esp_err_t input_init(void)
     }
     for (int i = 0; i < INPUT_BTN_COUNT; i++) {
         s_double_click[i] = false;  // o mapa de controles (RH-18) não usa duplo clique
+        s_long_ms[i] = INPUT_LONG_PRESS_MS;
     }
     config_pins();  // o pull-up dos fios do giratório vem antes do contador
     esp_err_t err = init_encoder();
@@ -259,6 +262,13 @@ void input_set_double_click(input_button_t button, bool enabled)
 {
     if (button < INPUT_BTN_COUNT) {
         s_double_click[button] = enabled;
+    }
+}
+
+void input_set_long_press_ms(input_button_t button, uint32_t ms)
+{
+    if (button < INPUT_BTN_COUNT && ms > 0) {
+        s_long_ms[button] = ms;
     }
 }
 

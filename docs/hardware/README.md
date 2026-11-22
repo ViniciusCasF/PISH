@@ -2,7 +2,7 @@
 
 > **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
 >
-> **Última atualização:** 22/11/2026 · **Fase atual:** Parte 3 concluída; próxima: Parte 4 ou 5 (ordem a decidir, ver P-06)
+> **Última atualização:** 22/11/2026 · **Fase atual:** Parte 5 em andamento (Parte 4 depois)
 
 ## 1. Regras de uso
 
@@ -28,7 +28,7 @@
 | Tela | LCD TFT redonda 1,28", 240 × 240, controlador GC9A01 (confirmado). Pinos: RST, CS, DC, SDA, SCL, GND e VCC. Sem pino BLK: a luz de fundo fica acesa enquanto houver VCC | Interface | SPI (HSPI), 3,3 V | Comprado |
 | Cartão | Breakout microSD 3V (Adafruit 4682 ou compatível) | Guardar as músicas | SPI (VSPI), 3,3 V | Comprado |
 | Botões | 4 push buttons de silicone, toque suave, em cruz com o botão giratório no meio | Direita: próxima; esquerda: anterior; cima: confirmar; baixo: voltar e volume (ver "Mapa de controles", na Parte 5) | GPIO com pull-up interno | Comprado |
-| Botão giratório | Encoder EC11 com clique: 3 pinos de um lado (A, comum, B), 2 do outro (clique) e 2 abas de metal só para fixar | Navegar nas listas (girar). O clique só é usado nos testes: fica fora do mapa de controles (seção "Mapa de controles", na Parte 5) | GPIO com pull-up interno | Comprado |
+| Botão giratório | Encoder EC11 com clique: 3 pinos de um lado (A, comum, B), 2 do outro (clique) e 2 abas de metal só para fixar | Navegar nas listas e mudar o volume (girar). Segurar o clique 5 s abre o Bluetooth (seção "Mapa de controles", na Parte 5) | GPIO com pull-up interno | Comprado |
 | Regulador | TPS63020, saída de 3,3 V (buck-boost) | Bateria para 3,3 V | Pino 3V3 do DevKit | Comprado · só na Parte 6 |
 | Carregador | TP4056 com proteção, USB-C | Carregar e proteger a bateria | B+/B− na bateria, OUT+/OUT− na carga | Comprado · só na Parte 6 |
 | Bateria | 2 × 18650 iguais, em paralelo | Energia | TP4056 | Planejado · Parte 6 |
@@ -96,7 +96,7 @@ Proposta, a confirmar na montagem.
 | Botão giratório | A | 32 | Pull-up interno |
 | | B | 33 | Pull-up interno |
 | | Comum (pino do meio) | GND | |
-| | Clique | 4 | O outro pino do clique vai no GND. Só para os testes; fora do mapa de controles. O 4 é um pino RTC (acorda o ESP32 do sono profundo): no projeto oficial, fica reservado para o botão de liga/desliga |
+| | Clique | 4 | O outro pino do clique vai no GND. Segurar 5 s abre a tela do Bluetooth, e nela o clique conecta o fone escolhido (RH-20). O 4 é um pino RTC (acorda o ESP32 do sono profundo): no projeto oficial, fica reservado para o botão de liga/desliga (RH-19) |
 | Botões (em cruz, com o giratório no meio) | Direita: próxima | 21 | Pull-up interno. O outro pino do botão vai no GND |
 | | Esquerda: anterior | 22 | Pull-up interno |
 | | Cima: confirmar | 16 | Pull-up interno |
@@ -145,7 +145,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | 2 | Música do cartão no fone (MP3) | Concluída | 16/11/2026 |
 | 3 | Tela, botões e botão giratório | Concluída | 22/11/2026 |
 | 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
-| 5 | Interface e integração | Não iniciada | — |
+| 5 | Interface e integração | Em andamento (5.2 e 5.2a com código pronto, falta testar na placa) | — |
 | 6 | Energia (por último, depois da apresentação) | Não iniciada | — |
 
 ### Parte 0 · Ambiente e base
@@ -233,14 +233,17 @@ O app (por enquanto, um script no computador) envia músicas para o cartão pela
 
 ### Parte 5 · Interface e integração
 
-Requisito: RH-11.
+Requisitos: RH-11, RH-18, RH-20.
 
 - [ ] 5.1 Máquina de estados: ligando, parado, tocando, modo de download e dormindo.
 - [ ] 5.2 Interface na tela: tocando agora, playlists, volume e bateria.
+- [ ] 5.2a Tela do Bluetooth: buscar e escolher o fone sem o computador (RH-20).
 - [ ] 5.3 Marca da academia parceira na interface.
 - [ ] 5.4 Juntar tudo e testar o uso completo, do envio das músicas até tocar no fone.
 
 **Pronto quando:** o uso completo funciona sem o terminal, só com os botões e a tela.
+
+Código de 22/11/2026 (5.2 e 5.2a, falta testar na placa): o componente `ui` ganhou as telas de playlists, de músicas da playlist e do Bluetooth, e o `player` passou a tocar por playlist. Cada pasta do cartão é uma playlist, em ordem alfabética, depois de "Todas as músicas" (o cartão inteiro). A playlist e a música atuais ficam salvas e voltam ao reiniciar. A bateria entra na Parte 6. Testado no computador: o player numa simulação com cartão falso, e a interface numa simulação com botões, player e Bluetooth falsos, renderizando cada tela numa imagem.
 
 #### Mapa de controles do protótipo (RH-18)
 
@@ -257,7 +260,10 @@ Definido pela equipe em 21/11/2026. A tela inicial é a lista de playlists. A te
 
 - **Volume:** segurar o baixo abre a barra de volume; girar no sentido horário aumenta, e no anti-horário diminui. A barra só fecha com um toque no baixo (voltar): ela não fecha sozinha, nem pela volta automática de 10 s (mudança da equipe em 22/11/2026). Com ela aberta, as laterais continuam valendo próxima e anterior.
 - **Próxima e anterior** funcionam em todas as telas e nunca recebem outra função. O "anterior" volta ao começo da música se ela já passou de 3 s.
-- **Ajustes:** último item da lista de playlists, aberto com o confirmar. Reúne trocar o fone Bluetooth e o modo de download pelo Wi-Fi (Parte 4).
+- **Bluetooth (RH-20):** segurar o clique do giratório por 5 s, em qualquer tela, abre a tela do Bluetooth. Ela busca os fones (uns 10 s) e mostra em cima quantos achou; girar passa de um fone para outro (com o nome, o sinal e "conectado" no que estiver em uso); o clique do giratório (ou o cima) conecta; o baixo volta para a tela de antes. Depois de conectar, ela volta sozinha. O fone conectado aparece sempre primeiro, porque fone conectado não responde à busca.
+- **Ajustes:** último item da lista de playlists, aberto com o confirmar. Vai reunir o modo de download pelo Wi-Fi (Parte 4). O fone já é trocado pela tela do Bluetooth.
+- **Segurar o cima** (ordem aleatória) age aos 0,8 s, sem precisar soltar, enquanto o liga/desliga não estiver nesse botão.
+- **Volta automática para "Tocando"** só quando há música tocando ou pausada; com o player parado, as listas ficam.
 - **Bateria e conexão** ficam sempre na borda da tela.
 - **Sem duplo clique** no mapa: ele atrasa o clique simples em 0,3 s e é fácil errar com a mão em movimento.
 - **Liga/desliga:** fica fora do protótipo. No projeto oficial (RH-19), ele vai para um botão lateral próprio.
@@ -305,8 +311,9 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | RH-15 | out/2026 | Ligar e desligar por um botão de silicone, sem chave deslizante, usando o sono profundo | 6 | Equipe | Planejado |
 | RH-16 | 04/11/2026 | A apresentação do hardware funciona pelo cabo USB, sem baterias | Marco | Equipe | Planejado |
 | RH-17 | 20/11/2026 | Quatro botões em cruz (direita, esquerda, cima e baixo), com o botão giratório no meio. A função do botão de baixo ainda vai ser definida | 3 | Equipe | Planejado |
-| RH-18 | 21/11/2026 | Mapa de controles do protótipo: girar navega; cima confirma (segurar e soltar = ordem aleatória; na tela "Tocando", tocar/pausar); baixo volta (segurar = volume); laterais sempre próxima e anterior. Tela "Tocando" que abre ao começar uma música e para onde a interface volta depois de 10 s sem uso. A barra de volume só fecha com o voltar (alterado em 22/11/2026). Detalhes no "Mapa de controles", na Parte 5 | 3 e 5 | Equipe | Planejado |
+| RH-18 | 21/11/2026 | Mapa de controles do protótipo: girar navega; cima confirma (segurar e soltar = ordem aleatória; na tela "Tocando", tocar/pausar); baixo volta (segurar = volume); laterais sempre próxima e anterior. Tela "Tocando" que abre ao começar uma música e para onde a interface volta depois de 10 s sem uso. A barra de volume só fecha com o voltar, e o clique do giratório (segurar 5 s) abre o Bluetooth (alterado em 22/11/2026). Cada pasta do cartão é uma playlist. Detalhes no "Mapa de controles", na Parte 5 | 3 e 5 | Equipe | Planejado |
 | RH-19 | 21/11/2026 | Projeto oficial: botões laterais próprios para ligar/desligar e para o volume, tirando essas funções dos quatro botões da frente. O de liga/desliga vai num pino RTC (como o GPIO 4), o único tipo que acorda o ESP32 do sono profundo. No protótipo não há liga/desliga pelo botão | Depois do plano | Equipe | Planejado |
+| RH-20 | 22/11/2026 | Tela do Bluetooth sem o computador: segurar o clique do giratório 5 s abre a tela; em cima, quantos fones foram encontrados; girar mostra o nome de cada um; o clique do giratório conecta; o voltar retorna à tela de antes | 5 | Equipe | Planejado |
 
 ## 8. Decisões
 
@@ -316,6 +323,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 20/11/2026 | Tela iniciada com a sequência de registros do driver `esp_lcd_gc9a01` da Espressif (versão 2.0.4, Apache 2.0), copiada para o componente `display`, e SPI a 20 MHz | A sequência do fabricante é obrigatória para o GC9A01 acender. Copiar a tabela evita baixar um componente da internet a cada compilação. 20 MHz dá folga para os fios da protoboard; dá para subir na placa final |
 | 21/11/2026 | Botões lidos a cada 10 ms (tick do FreeRTOS), com filtro de repique de 20 ms; duplo clique se o segundo aperto vier em até 300 ms; segurar a partir de 800 ms | Ler de tempos em tempos já filtra o repique e não precisa de interrupção; 10 ms é rápido para um dedo. O duplo clique conta no segundo aperto, para responder rápido. Com o duplo clique ligado, o clique simples só sai 300 ms depois de soltar; ele pode ser desligado por botão (`input_set_double_click`) onde a resposta precisa ser imediata, como próxima e anterior |
 | 21/11/2026 | Orientação da tela: o painel desenha espelhado na horizontal, então o firmware liga o espelho do controlador (registro MADCTL). Padrão: imagem certa com os pinos do módulo para cima; o comando `lcd_girar` gira 180° (pinos para baixo) e fica salvo na NVS | Visto no `lcd_demo` em 21/11/2026: as letras saíram ao contrário. A posição final depende de como a tela vai ficar na pulseira, por isso o giro fica configurável |
+| 22/11/2026 | Playlists = pastas do cartão, em ordem alfabética, depois de "Todas as músicas" (o cartão inteiro); músicas soltas na raiz ficam só em "Todas as músicas". A playlist e a música atuais ficam salvas na NVS | Decisão da equipe: dá para montar playlists só copiando pastas, até o app existir. O player toca uma fila (a playlist em ordem, ou embaralhada com a música escolhida em primeiro) |
+| 22/11/2026 | A busca do Bluetooth mostra só aparelhos de áudio, dura uns 10 s e roda numa tarefa à parte; o fone conectado entra sempre em primeiro | Celulares e computadores não servem de fone. Fone conectado não responde à busca, então seria sumido da lista. A busca pode fazer a música engasgar enquanto dura |
 | 22/11/2026 | A montagem do cartão tenta 3 vezes, com 200 ms entre as tentativas, quando o cartão não responde | Depois de um reinício sem tirar o USB, o cartão pode estar no meio de um comando e não responder à primeira tentativa. Se ele responder e não estiver em FAT32, não adianta repetir |
 | 21/11/2026 | Interface no componente `ui`: confere o player a cada 250 ms e redesenha só o que mudou; volume de 5 em 5 por clique do giro | Redesenhar a tela inteira manda 175 KB pelo SPI e pisca; só o que mudou dá uns 2 KB por segundo. Com 5 por clique, 20 cliques vão de 0 a 100 |
 | 21/11/2026 | Os comandos de teste da tela (`lcd_test`, `lcd_demo`, `lcd_girar`) ficam na tela até alguém apertar um botão; o `input_test` lê os botões sozinho, sem a interface | Para os testes continuarem funcionando com a interface ligada |
@@ -418,3 +427,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 22/11/2026 | O `hw_check` testa também os fios do cartão quando ele não está montado |
 | 22/11/2026 | O cartão não montava porque o módulo recebia 1,8 V em vez de 3,3 V: o 3V do módulo não estava ligado ao 3V3 do ESP32, e o módulo se alimentava pelos fios de dados. Corrigido na montagem. Cuidado: em muitas protoboards, as trilhas de alimentação das laterais são cortadas no meio |
 | 22/11/2026 | **Parte 3 concluída.** Música, cartão, tela e botões funcionando juntos na placa. Mudança da equipe no mapa de controles (RH-18): a barra de volume só fecha com o voltar, sem tempo |
+| 22/11/2026 | Parte 5 começou. Requisito RH-20 (tela do Bluetooth no giratório). Código: playlists por pasta no player; telas de playlists, músicas, "Tocando", volume e Bluetooth na interface; tempo de segurar por botão no `input` |

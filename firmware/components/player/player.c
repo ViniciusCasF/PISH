@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -22,6 +23,7 @@
 #include "freertos/task.h"
 
 #include "esp_log.h"
+#include "esp_random.h"
 #include "esp_timer.h"
 #include "nvs.h"
 #include "sdkconfig.h"
@@ -56,6 +58,9 @@ static const char *TAG = "player";
 #define NVS_KEY_PATH     "path"
 #define NVS_KEY_OFFSET   "offset"
 #define NVS_KEY_VOLUME   "volume"
+#define NVS_KEY_PLAYLIST "playlist"
+
+#define ALL_PLAYLIST     "Todas as músicas"   // a primeira playlist: o cartão inteiro
 
 typedef enum {
     CMD_PLAY,
@@ -66,14 +71,24 @@ typedef enum {
     CMD_PREV,
     CMD_LOAD,
     CMD_INFO,
+    CMD_PLAY_LIST,
 } cmd_type_t;
 
 typedef struct {
     cmd_type_t type;
-    int index;
+    int index;           // música (CMD_PLAY, CMD_INFO) ou playlist (CMD_PLAY_LIST)
+    int pos;             // CMD_PLAY_LIST: música da playlist por onde começar (-1 = a primeira)
+    bool shuffle;        // CMD_PLAY_LIST: ordem aleatória
     uint32_t decode_ms;
     player_file_info_t *info;
 } cmd_t;
+
+// Playlist: uma pasta do cartão (ou o cartão inteiro, na primeira).
+typedef struct {
+    char *name;          // caminho da pasta, sem o /sdcard
+    int *items;          // índices em s_tracks, na ordem natural
+    size_t count;
+} playlist_t;
 
 static TaskHandle_t s_task;
 static QueueHandle_t s_cmds;
@@ -96,6 +111,14 @@ static size_t s_track_count;
 static int s_current = -1;
 static char s_name[96];
 static mp3_info_t s_info;
+static playlist_t *s_playlists;
+static size_t s_playlist_count;
+// Fila em reprodução: as músicas da playlist escolhida, em ordem ou embaralhadas.
+static int *s_queue;
+static size_t s_queue_len;
+static int s_queue_pos = -1;
+static int s_playlist;
+static bool s_shuffle;
 
 static volatile player_state_t s_state = PLAYER_STOPPED;
 static volatile bool s_draining;    // fim da lista: esperando o buffer esvaziar
@@ -120,6 +143,7 @@ static volatile uint64_t s_dropped;      // total de bytes descartados sem sinal
 static bool s_open;                 // há um arquivo aberto
 static uint32_t s_resume_offset;    // de onde continuar a última música
 static char s_saved_path[STORAGE_PATH_MAX];
+static char s_saved_playlist[STORAGE_PATH_MAX];
 static TickType_t s_last_save;
 static TickType_t s_last_yield;
 
@@ -178,6 +202,10 @@ static void load_settings(void)
     if (nvs_get_str(h, NVS_KEY_PATH, s_saved_path, &len) != ESP_OK) {
         s_saved_path[0] = '\0';
     }
+    len = sizeof(s_saved_playlist);
+    if (nvs_get_str(h, NVS_KEY_PLAYLIST, s_saved_playlist, &len) != ESP_OK) {
+        s_saved_playlist[0] = '\0';
+    }
     uint32_t offset;
     if (nvs_get_u32(h, NVS_KEY_OFFSET, &offset) == ESP_OK) {
         s_resume_offset = offset;
@@ -205,11 +233,15 @@ static void save_position(uint32_t offset)
         return;
     }
     snprintf(s_saved_path, sizeof(s_saved_path), "%s", s_tracks[s_current]);
+    if (s_playlist >= 0 && (size_t)s_playlist < s_playlist_count) {
+        snprintf(s_saved_playlist, sizeof(s_saved_playlist), "%s", s_playlists[s_playlist].name);
+    }
     unlock();
 
     nvs_handle_t h;
     if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h) == ESP_OK) {
         nvs_set_str(h, NVS_KEY_PATH, s_saved_path);
+        nvs_set_str(h, NVS_KEY_PLAYLIST, s_saved_playlist);
         nvs_set_u32(h, NVS_KEY_OFFSET, offset);
         nvs_commit(h);
         nvs_close(h);
@@ -310,17 +342,150 @@ static void stop_playback(void)
     }
 }
 
+// ---------------------------------------------------------------------------
+// Playlists: o cartão inteiro e cada pasta com músicas
+// ---------------------------------------------------------------------------
+
+static void free_playlists(playlist_t *lists, size_t count)
+{
+    for (size_t i = 0; i < count; i++) {
+        free(lists[i].name);
+        free(lists[i].items);
+    }
+    free(lists);
+}
+
+static bool add_item(playlist_t *pl, int track)
+{
+    int *items = realloc(pl->items, (pl->count + 1) * sizeof(int));
+    if (items == NULL) {
+        return false;
+    }
+    items[pl->count++] = track;
+    pl->items = items;
+    return true;
+}
+
+static int compare_playlists(const void *a, const void *b)
+{
+    return strcasecmp(((const playlist_t *)a)->name, ((const playlist_t *)b)->name);
+}
+
+// Monta as playlists a partir da lista de músicas (já em ordem natural):
+// a primeira tem todas; depois, uma por pasta, na ordem em que aparecem.
+static esp_err_t build_playlists(char **tracks, size_t count, playlist_t **out, size_t *out_count)
+{
+    *out = NULL;
+    *out_count = 0;
+    if (count == 0) {
+        return ESP_OK;
+    }
+    size_t n = 0;
+    playlist_t *lists = calloc(1, sizeof(playlist_t));
+    if (lists == NULL || (lists[0].name = strdup(ALL_PLAYLIST)) == NULL) {
+        free(lists);
+        return ESP_ERR_NO_MEM;
+    }
+    n = 1;
+    for (size_t t = 0; t < count; t++) {
+        if (!add_item(&lists[0], (int)t)) {
+            free_playlists(lists, n);
+            return ESP_ERR_NO_MEM;
+        }
+        const char *rel = short_name(tracks[t]);
+        const char *slash = strrchr(rel, '/');
+        if (slash == NULL) {
+            continue;  // música solta na raiz: só na primeira playlist
+        }
+        size_t dir_len = (size_t)(slash - rel);
+        size_t p = 1;
+        while (p < n && !(strlen(lists[p].name) == dir_len && strncmp(lists[p].name, rel, dir_len) == 0)) {
+            p++;
+        }
+        if (p == n) {
+            playlist_t *grown = realloc(lists, (n + 1) * sizeof(playlist_t));
+            if (grown == NULL) {
+                free_playlists(lists, n);
+                return ESP_ERR_NO_MEM;
+            }
+            lists = grown;
+            memset(&lists[n], 0, sizeof(playlist_t));
+            lists[n].name = strndup(rel, dir_len);
+            if (lists[n].name == NULL) {
+                free_playlists(lists, n);
+                return ESP_ERR_NO_MEM;
+            }
+            n++;
+        }
+        if (!add_item(&lists[p], (int)t)) {
+            free_playlists(lists, n);
+            return ESP_ERR_NO_MEM;
+        }
+    }
+    // As pastas em ordem alfabética, depois de "Todas as músicas".
+    qsort(&lists[1], n - 1, sizeof(playlist_t), compare_playlists);
+    *out = lists;
+    *out_count = n;
+    return ESP_OK;
+}
+
+// Monta a fila com a playlist "pl". Em ordem, a fila começa na música "start"
+// (posição na playlist; -1 = a primeira). Em ordem aleatória, a música
+// "start" vem primeiro e o resto é embaralhado. Devolve a posição na fila
+// por onde começar. Chamar com s_lock.
+static int set_queue(int pl, int start, bool shuffle)
+{
+    if (pl < 0 || (size_t)pl >= s_playlist_count) {
+        pl = 0;
+    }
+    const playlist_t *list = &s_playlists[pl];
+    s_playlist = pl;
+    s_shuffle = shuffle;
+    s_queue_len = list->count;
+    memcpy(s_queue, list->items, list->count * sizeof(int));
+    if (start < 0 || (size_t)start >= list->count) {
+        start = shuffle ? -1 : 0;
+    }
+    if (!shuffle) {
+        s_queue_pos = start;
+        return start;
+    }
+    size_t first = 0;
+    if (start >= 0) {
+        int tmp = s_queue[0];
+        s_queue[0] = s_queue[start];
+        s_queue[start] = tmp;
+        first = 1;  // a escolhida fica em primeiro
+    }
+    for (size_t i = s_queue_len; i > first + 1; i--) {
+        size_t j = first + esp_random() % (i - first);
+        int tmp = s_queue[i - 1];
+        s_queue[i - 1] = s_queue[j];
+        s_queue[j] = tmp;
+    }
+    s_queue_pos = 0;
+    return 0;
+}
+
 static void clear_tracks(void)
 {
     lock();
     char **old = s_tracks;
     size_t count = s_track_count;
+    playlist_t *old_lists = s_playlists;
+    size_t old_lists_count = s_playlist_count;
     s_tracks = NULL;
     s_track_count = 0;
+    s_playlists = NULL;
+    s_playlist_count = 0;
+    s_queue_len = 0;
+    s_queue_pos = -1;
+    s_playlist = 0;
     s_current = -1;
     s_name[0] = '\0';
     unlock();
     storage_free_tracks(old, count);
+    free_playlists(old_lists, old_lists_count);
 }
 
 static void card_removed(void)
@@ -331,12 +496,13 @@ static void card_removed(void)
     storage_unmount();
 }
 
-// Abre a música "index" (ou a próxima que abrir). Com wrap, volta ao começo
-// da lista depois da última. Com flush, descarta o áudio do buffer.
+// Abre a música da posição "index" da fila (ou a próxima que abrir). Com
+// wrap, volta ao começo da fila depois da última. Com flush, descarta o
+// áudio do buffer.
 static bool start_track(int index, uint32_t offset, bool flush, bool wrap)
 {
     char path[STORAGE_PATH_MAX];
-    size_t count = s_track_count;
+    size_t count = s_queue_len;
 
     for (size_t tries = 0; tries < count; tries++) {
         int i = index + (int)tries;
@@ -347,7 +513,8 @@ static bool start_track(int index, uint32_t offset, bool flush, bool wrap)
             i %= (int)count;
         }
         lock();
-        snprintf(path, sizeof(path), "%s", s_tracks[i]);
+        int track = s_queue[i];
+        snprintf(path, sizeof(path), "%s", s_tracks[track]);
         unlock();
 
         close_track();
@@ -361,7 +528,8 @@ static bool start_track(int index, uint32_t offset, bool flush, bool wrap)
             s_open = true;
             s_pos_ms = mp3_stream_position_ms(&s_stream);
             lock();
-            s_current = i;
+            s_current = track;
+            s_queue_pos = i;
             s_info = s_stream.info;
             snprintf(s_name, sizeof(s_name), "%s", short_name(path));
             unlock();
@@ -427,7 +595,7 @@ static void pause_playback(void)
 // Fim da música atual (ou erro nela).
 static void on_track_end(mp3_result_t result)
 {
-    int next = s_current + 1;
+    int next = s_queue_pos + 1;
     close_track();
 
     if (result == MP3_ERR_IO && !storage_card_ok()) {
@@ -453,7 +621,8 @@ static void finish_playlist(void)
     ESP_LOGI(TAG, "Fim da lista.");
     stop_playback();
     lock();
-    s_current = s_track_count > 0 ? 0 : -1;
+    s_queue_pos = s_queue_len > 0 ? 0 : -1;
+    s_current = s_queue_len > 0 ? s_queue[0] : -1;
     unlock();
     s_resume_offset = 0;
     save_position(0);
@@ -560,29 +729,64 @@ static esp_err_t load_tracks(void)
         return err;
     }
 
+    playlist_t *lists = NULL;
+    size_t lists_count = 0;
+    err = build_playlists(list, count, &lists, &lists_count);
+    if (err != ESP_OK) {
+        storage_free_tracks(list, count);
+        return err;
+    }
+
     lock();
     char **old = s_tracks;
     size_t old_count = s_track_count;
+    playlist_t *old_lists = s_playlists;
+    size_t old_lists_count = s_playlist_count;
     s_tracks = list;
     s_track_count = count;
-    s_current = count > 0 ? 0 : -1;
+    s_playlists = lists;
+    s_playlist_count = lists_count;
+    s_current = -1;
+    s_queue_len = 0;
+    s_queue_pos = -1;
     s_name[0] = '\0';
-    // Continua de onde parou, se a última música ainda estiver no cartão.
+    // Continua de onde parou, se a última música ainda estiver no cartão: na
+    // mesma playlist, se ela ainda existir; senão, em todas as músicas.
     bool found = false;
-    for (size_t i = 0; i < count; i++) {
-        if (strcmp(list[i], s_saved_path) == 0) {
-            s_current = (int)i;
-            found = true;
+    int pl = 0;
+    for (size_t p = 0; p < lists_count; p++) {
+        if (strcmp(lists[p].name, s_saved_playlist) == 0) {
+            pl = (int)p;
             break;
         }
     }
+    for (int attempt = 0; attempt < 2 && !found && lists_count > 0; attempt++) {
+        if (attempt == 1) {
+            pl = 0;
+        }
+        for (size_t i = 0; i < lists[pl].count; i++) {
+            if (strcmp(list[lists[pl].items[i]], s_saved_path) == 0) {
+                set_queue(pl, (int)i, false);
+                found = true;
+                break;
+            }
+        }
+    }
+    if (!found && lists_count > 0) {
+        set_queue(0, 0, false);
+    }
+    if (s_queue_pos >= 0) {
+        s_current = s_queue[s_queue_pos];
+    }
     unlock();
     storage_free_tracks(old, old_count);
+    free_playlists(old_lists, old_lists_count);
     if (!found) {
         s_resume_offset = 0;
     }
 
-    ESP_LOGI(TAG, "%u músicas no cartão.", (unsigned)count);
+    ESP_LOGI(TAG, "%u músicas no cartão, em %u playlists (contando \"%s\").", (unsigned)count,
+             (unsigned)lists_count, ALL_PLAYLIST);
     if (found) {
         ESP_LOGI(TAG, "Última música: %s. O play continua de onde parou.", short_name(s_saved_path));
     }
@@ -644,13 +848,27 @@ static void handle_cmd(const cmd_t *cmd)
             break;
         }
         if (cmd->index >= 0) {
-            begin_playback(cmd->index, 0);
+            // Pelo número da música no cartão: toca em todas as músicas, em ordem.
+            lock();
+            int pos = set_queue(0, cmd->index, false);
+            unlock();
+            begin_playback(pos, 0);
         } else if (s_state == PLAYER_PAUSED) {
             resume_playback();
         } else if (s_state == PLAYER_STOPPED) {
             uint32_t offset = s_resume_offset;
             s_resume_offset = 0;
-            begin_playback(s_current >= 0 ? s_current : 0, offset);
+            begin_playback(s_queue_pos >= 0 ? s_queue_pos : 0, offset);
+        }
+        break;
+
+    case CMD_PLAY_LIST:
+        if (cmd->index >= 0 && (size_t)cmd->index < s_playlist_count) {
+            lock();
+            int pos = set_queue(cmd->index, cmd->pos, cmd->shuffle);
+            unlock();
+            ESP_LOGI(TAG, "Playlist %s%s.", s_playlists[cmd->index].name, cmd->shuffle ? ", em ordem aleatória" : "");
+            begin_playback(pos, 0);
         }
         break;
 
@@ -679,16 +897,16 @@ static void handle_cmd(const cmd_t *cmd)
         break;
 
     case CMD_NEXT:
-        if (count > 0) {
-            begin_playback(s_current < 0 ? 0 : (s_current + 1) % (int)count, 0);
+        if (s_queue_len > 0) {
+            begin_playback(s_queue_pos < 0 ? 0 : (s_queue_pos + 1) % (int)s_queue_len, 0);
         }
         break;
 
     case CMD_PREV:
-        if (count > 0) {
-            int target = s_current < 0 ? 0 : s_current;
+        if (s_queue_len > 0) {
+            int target = s_queue_pos < 0 ? 0 : s_queue_pos;
             if (!(s_open && s_pos_ms > PREV_RESTART_MS)) {
-                target = (target - 1 + (int)count) % (int)count;
+                target = (target - 1 + (int)s_queue_len) % (int)s_queue_len;
             }
             begin_playback(target, 0);
         }
@@ -734,11 +952,12 @@ esp_err_t player_init(void)
     }
     mp3_stream_init(&s_stream);
     s_in_buf = malloc(MP3_IN_BUF);  // RAM interna, alinhada e acessível por DMA (sem PSRAM)
+    s_queue = malloc(STORAGE_MAX_TRACKS * sizeof(int));
     uint8_t *ring_buf = malloc(RING_SIZE);
     s_cmds = xQueueCreate(QUEUE_LEN, sizeof(cmd_t));
     s_lock = xSemaphoreCreateMutex();
     s_done = xSemaphoreCreateBinary();
-    if (s_in_buf == NULL || ring_buf == NULL || s_cmds == NULL || s_lock == NULL || s_done == NULL) {
+    if (s_in_buf == NULL || s_queue == NULL || ring_buf == NULL || s_cmds == NULL || s_lock == NULL || s_done == NULL) {
         ESP_LOGE(TAG, "Sem memória para o player.");
         return ESP_ERR_NO_MEM;
     }
@@ -802,6 +1021,56 @@ bool player_track_name(size_t index, char *out, size_t size)
     }
     unlock();
     return ok;
+}
+
+size_t player_playlist_count(void)
+{
+    return s_playlist_count;
+}
+
+bool player_playlist_info(size_t pl, char *name, size_t name_size, size_t *count)
+{
+    if (s_lock == NULL) {
+        return false;
+    }
+    lock();
+    bool ok = pl < s_playlist_count;
+    if (ok) {
+        if (name != NULL) {
+            snprintf(name, name_size, "%s", s_playlists[pl].name);
+        }
+        if (count != NULL) {
+            *count = s_playlists[pl].count;
+        }
+    }
+    unlock();
+    return ok;
+}
+
+bool player_playlist_track(size_t pl, size_t pos, char *out, size_t size)
+{
+    if (s_lock == NULL) {
+        return false;
+    }
+    lock();
+    bool ok = pl < s_playlist_count && pos < s_playlists[pl].count;
+    if (ok) {
+        snprintf(out, size, "%s", short_name(s_tracks[s_playlists[pl].items[pos]]));
+    }
+    unlock();
+    return ok;
+}
+
+esp_err_t player_play_playlist(size_t pl, int pos, bool shuffle)
+{
+    if (s_task == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (pl >= s_playlist_count) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    cmd_t cmd = {.type = CMD_PLAY_LIST, .index = (int)pl, .pos = pos, .shuffle = shuffle};
+    return xQueueSend(s_cmds, &cmd, pdMS_TO_TICKS(1000)) == pdTRUE ? ESP_OK : ESP_ERR_TIMEOUT;
 }
 
 esp_err_t player_play(int index)
@@ -871,6 +1140,7 @@ void player_get_status(player_status_t *st)
     st->radio = s_radio;
     st->dropped_ms = (uint32_t)(s_dropped / BYTES_PER_MS);
     st->track = -1;
+    st->queue_pos = -1;
     if (s_lock == NULL) {
         return;
     }
@@ -886,6 +1156,13 @@ void player_get_status(player_status_t *st)
     lock();
     st->track = s_current;
     st->track_count = s_track_count;
+    st->playlist = s_playlist;
+    if ((size_t)s_playlist < s_playlist_count) {
+        snprintf(st->playlist_name, sizeof(st->playlist_name), "%s", s_playlists[s_playlist].name);
+    }
+    st->queue_pos = s_queue_pos;
+    st->queue_len = s_queue_len;
+    st->shuffle = s_shuffle;
     if (s_state != PLAYER_STOPPED) {
         snprintf(st->name, sizeof(st->name), "%s", s_name);
         st->duration_ms = s_info.duration_ms;

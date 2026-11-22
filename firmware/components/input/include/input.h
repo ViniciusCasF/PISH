@@ -63,6 +63,9 @@ void input_flush(void);
 // é solto; ligado, o clique simples espera 300 ms por um segundo clique.
 void input_set_double_click(input_button_t button, bool enabled);
 
+// Muda o tempo de "segurar" de um botão (padrão: INPUT_LONG_PRESS_MS).
+void input_set_long_press_ms(input_button_t button, uint32_t ms);
+
 // Pausa a leitura (para outro teste usar os pinos) e retoma. Ao retomar, os
 // pinos são configurados de novo e um botão que já estiver apertado só conta
 // depois de ser solto.

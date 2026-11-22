@@ -1,13 +1,22 @@
 // Interface da pulseira (Partes 3 e 5).
 // Documentação oficial: docs/hardware/README.md, Parte 5, "Mapa de controles".
 //
-// Como funciona:
-// - A tarefa "ui" espera os eventos dos botões (input) por até 100 ms e, a
-//   cada 250 ms, confere o estado do player e redesenha só o que mudou.
-// - Tela "Tocando": laterais = próxima e anterior; cima = tocar/pausar;
-//   segurar baixo = abre o volume.
-// - Volume: o giro muda o volume de 5 em 5; fecha só com um toque no baixo
-//   (voltar). As laterais e o cima continuam valendo.
+// Telas:
+// - Playlists (a inicial) e as músicas de uma playlist: girar move a seleção;
+//   cima confirma (toque: abre ou toca em ordem; segurar: ordem aleatória);
+//   baixo volta.
+// - "Tocando": cima = tocar/pausar; baixo = volta à lista da playlist. Abre
+//   sozinha quando uma música começa, e as listas voltam para ela depois de
+//   10 s sem uso (se houver música tocando ou pausada).
+// - Volume (segurar o baixo em qualquer tela): o giro muda de 5 em 5; fecha
+//   só com um toque no baixo.
+// - Bluetooth (segurar o clique do giratório por 5 s): busca os fones; girar
+//   passa de um para outro; o clique do giratório (ou o cima) conecta; o
+//   baixo volta para a tela de antes.
+// - As laterais são sempre próxima e anterior, em qualquer tela.
+//
+// A tarefa "ui" espera os eventos dos botões por até 100 ms e, a cada 250 ms,
+// confere o estado e redesenha só o que mudou.
 
 #include <stdio.h>
 #include <string.h>
@@ -26,10 +35,16 @@
 
 static const char *TAG = "ui";
 
-#define TASK_STACK       5120
+#define TASK_STACK       6144
 #define TASK_PRIORITY    3      // abaixo dos botões, do player e do Bluetooth
 #define REFRESH_MS       250
 #define VOLUME_STEP      5
+#define IDLE_RETURN_MS   10000  // listas sem uso voltam para "Tocando"
+#define BT_HOLD_MS       5000   // segurar o clique do giratório abre o Bluetooth
+#define BT_SCAN_SECONDS  8
+#define BT_MAX_FOUND     12
+#define BT_CONNECT_MS    25000  // desiste de conectar depois disso
+#define BT_DONE_MS       1500   // tempo mostrando "Conectado!" antes de voltar
 
 // Cores.
 #define BG      DISPLAY_RGB(10, 14, 28)
@@ -50,12 +65,19 @@ static const char *TAG = "ui";
 #define ICON_Y      186
 #define ICON_R      26
 
+// Listas: 5 linhas, a do meio selecionada.
+#define ROW_H       34
+#define LIST_SIDE   2
+
 typedef enum {
+    SCREEN_PLAYLISTS,
+    SCREEN_TRACKS,
     SCREEN_PLAYING,
     SCREEN_VOLUME,
+    SCREEN_BT,
 } screen_t;
 
-// O que está desenhado agora, para redesenhar só o que mudar.
+// O que está desenhado na tela "Tocando" e na de volume.
 typedef struct {
     bool valid;
     char header[48];
@@ -67,9 +89,58 @@ typedef struct {
     int volume;
 } shown_t;
 
+// O que está desenhado numa lista.
+typedef struct {
+    bool valid;
+    screen_t screen;
+    int playlist;
+    int sel;
+    size_t count;
+    char title[64];
+} list_shown_t;
+
+typedef enum {
+    BT_SCANNING,
+    BT_LIST,
+    BT_CONNECTING,
+    BT_DONE,
+    BT_FAILED,
+} bt_phase_t;
+
+// O que está desenhado na tela do Bluetooth.
+typedef struct {
+    bool valid;
+    char status[48];
+    char name[BT_AUDIO_NAME_MAX];
+    char detail[48];
+    char hint[48];
+    bool arrows;
+} bt_shown_t;
+
 static volatile bool s_enabled = true;
-static screen_t s_screen = SCREEN_PLAYING;
+static screen_t s_screen = SCREEN_PLAYLISTS;
+static screen_t s_volume_return = SCREEN_PLAYING;  // para onde o volume volta
+static screen_t s_bt_return = SCREEN_PLAYLISTS;    // para onde o Bluetooth volta
 static shown_t s_shown;
+static list_shown_t s_list_shown;
+static bt_shown_t s_bt_shown;
+static int s_pl_sel;           // playlist selecionada
+static int s_tr_playlist;      // playlist aberta
+static int s_tr_sel;           // música selecionada na playlist aberta
+static TickType_t s_last_input;
+
+// Bluetooth: a busca roda numa tarefa à parte, porque leva uns 10 s.
+static bt_audio_device_t s_bt_found[BT_MAX_FOUND];
+static volatile size_t s_bt_found_count;
+static volatile bool s_scan_running;
+static volatile bool s_scan_done;
+static TickType_t s_scan_start;
+static bt_audio_device_t s_bt_list[BT_MAX_FOUND + 1];  // o conectado primeiro, depois os achados
+static size_t s_bt_count;
+static int s_bt_sel;
+static bt_phase_t s_bt_phase;
+static TickType_t s_bt_phase_since;
+static uint8_t s_bt_target[6];
 
 static uint32_t ms_since(TickType_t since)
 {
@@ -150,8 +221,8 @@ static void draw_playing(bool full)
         const char *what = st.state == PLAYER_PLAYING ? "Tocando" : st.state == PLAYER_PAUSED ? "Pausado" : "Parado";
         if (!phone_ok) {
             snprintf(now.header, sizeof(now.header), "Sem fone · %s", what);
-        } else if (st.track >= 0) {
-            snprintf(now.header, sizeof(now.header), "%s · %d de %u", what, st.track + 1, (unsigned)st.track_count);
+        } else if (st.queue_pos >= 0) {
+            snprintf(now.header, sizeof(now.header), "%s · %d de %u", what, st.queue_pos + 1, (unsigned)st.queue_len);
         } else {
             snprintf(now.header, sizeof(now.header), "%s", what);
         }
@@ -235,48 +306,470 @@ static void draw_volume(bool full)
     s_shown.volume = volume;
 }
 
+// Fonte grande se o texto couber na largura; senão, a pequena.
+static const display_font_t *fit_font(const char *text, int width)
+{
+    return display_text_width(&display_font_medium, text) <= width - 12 ? &display_font_medium : &display_font_small;
+}
+
+// ---------------------------------------------------------------------------
+// Listas: playlists e músicas de uma playlist
+// ---------------------------------------------------------------------------
+
+// Largura da linha k da lista (k = 0 no meio), para caber na tela redonda.
+static int row_margin(int k)
+{
+    k = k < 0 ? -k : k;
+    return k == 0 ? 18 : (k == 1 ? 26 : 44);
+}
+
+static size_t list_count(screen_t screen)
+{
+    if (screen == SCREEN_PLAYLISTS) {
+        return player_playlist_count();
+    }
+    size_t count = 0;
+    player_playlist_info((size_t)s_tr_playlist, NULL, 0, &count);
+    return count;
+}
+
+static void list_item(screen_t screen, int index, char *out, size_t size)
+{
+    out[0] = '\0';
+    if (screen == SCREEN_PLAYLISTS) {
+        player_playlist_info((size_t)index, out, size, NULL);
+    } else {
+        char name[96];
+        if (player_playlist_track((size_t)s_tr_playlist, (size_t)index, name, sizeof(name))) {
+            song_title(name, out, size);
+        }
+    }
+}
+
+static void draw_list(bool full)
+{
+    screen_t screen = s_screen;
+    size_t count = list_count(screen);
+    int sel = screen == SCREEN_PLAYLISTS ? s_pl_sel : s_tr_sel;
+    if (count > 0 && sel >= (int)count) {
+        sel = (int)count - 1;
+    }
+    char title[64];
+    if (screen == SCREEN_PLAYLISTS) {
+        snprintf(title, sizeof(title), "Playlists");
+    } else if (!player_playlist_info((size_t)s_tr_playlist, title, sizeof(title), NULL)) {
+        title[0] = '\0';
+    }
+    bool same_list = s_list_shown.valid && s_list_shown.screen == screen &&
+                     (screen == SCREEN_PLAYLISTS || s_list_shown.playlist == s_tr_playlist);
+    if (full || !same_list) {
+        display_fill(BG);
+        display_draw_ring(CX, CX, 119, 115, TRACK);
+        memset(&s_list_shown, 0, sizeof(s_list_shown));
+        s_list_shown.sel = -1;
+    }
+    if (strcmp(title, s_list_shown.title) != 0) {
+        display_text_box(66, 12, 174, 34, title, &display_font_small, MUTED, BG, DISPLAY_ALIGN_CENTER);
+    }
+    if (sel != s_list_shown.sel || count != s_list_shown.count) {
+        for (int k = -LIST_SIDE; k <= LIST_SIDE; k++) {
+            int index = sel + k;
+            int yc = CX + k * ROW_H;
+            int m = row_margin(k);
+            char text[96] = "";
+            if (count == 0 && k == 0) {
+                snprintf(text, sizeof(text), screen == SCREEN_PLAYLISTS ? "Nenhuma música" : "Playlist vazia");
+            } else if (index >= 0 && index < (int)count) {
+                list_item(screen, index, text, sizeof(text));
+            }
+            bool selected = k == 0 && count > 0;
+            display_text_box(m, yc - ROW_H / 2 + 1, 240 - m, yc + ROW_H / 2 - 1, text,
+                             k == 0 ? fit_font(text, 240 - 2 * m) : &display_font_small,
+                             selected ? TEXT : (k == 0 || k == 1 || k == -1 ? TEXT : MUTED),
+                             selected ? ACCENT : BG, DISPLAY_ALIGN_CENTER);
+        }
+        char footer[24] = "";
+        if (count > 0) {
+            snprintf(footer, sizeof(footer), "%d de %u", sel + 1, (unsigned)count);
+        }
+        display_text_box(66, 208, 174, 228, footer, &display_font_small, MUTED, BG, DISPLAY_ALIGN_CENTER);
+    }
+    s_list_shown.valid = true;
+    s_list_shown.screen = screen;
+    s_list_shown.playlist = s_tr_playlist;
+    s_list_shown.sel = sel;
+    s_list_shown.count = count;
+    snprintf(s_list_shown.title, sizeof(s_list_shown.title), "%s", title);
+}
+
+// Posição da música atual na playlist (para a lista abrir nela).
+static int current_in_playlist(const player_status_t *st)
+{
+    size_t count = 0;
+    if (!player_playlist_info((size_t)st->playlist, NULL, 0, &count)) {
+        return 0;
+    }
+    if (!st->shuffle && st->queue_pos >= 0 && (size_t)st->queue_pos < count) {
+        return st->queue_pos;
+    }
+    char name[96];
+    for (size_t i = 0; i < count; i++) {
+        if (player_playlist_track((size_t)st->playlist, i, name, sizeof(name)) && strcmp(name, st->name) == 0) {
+            return (int)i;
+        }
+    }
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
+// Bluetooth: busca e escolha do fone
+// ---------------------------------------------------------------------------
+
+static void scan_task(void *arg)
+{
+    size_t n = 0;
+    bt_audio_scan(BT_SCAN_SECONDS, true, s_bt_found, BT_MAX_FOUND, &n);
+    s_bt_found_count = n;
+    s_scan_done = true;
+    s_scan_running = false;
+    vTaskDelete(NULL);
+}
+
+static void start_scan(void)
+{
+    s_bt_phase = BT_SCANNING;
+    s_bt_phase_since = xTaskGetTickCount();
+    if (s_scan_running) {
+        return;  // uma busca já está em andamento: espera ela
+    }
+    s_scan_done = false;
+    s_scan_running = true;
+    s_scan_start = xTaskGetTickCount();
+    if (xTaskCreate(scan_task, "bt_scan", 4096, NULL, 2, NULL) != pdPASS) {
+        s_scan_running = false;
+        s_scan_done = true;
+        s_bt_found_count = 0;
+    }
+}
+
+// Lista do Bluetooth: o fone conectado primeiro (ele não aparece na busca),
+// depois os achados.
+static void build_bt_list(void)
+{
+    s_bt_count = 0;
+    bt_audio_device_t connected;
+    bool has_connected = bt_audio_get_connected(&connected);
+    if (has_connected) {
+        s_bt_list[s_bt_count++] = connected;
+    }
+    for (size_t i = 0; i < s_bt_found_count && s_bt_count < BT_MAX_FOUND + 1; i++) {
+        if (has_connected && memcmp(s_bt_found[i].addr, connected.addr, 6) == 0) {
+            continue;
+        }
+        s_bt_list[s_bt_count++] = s_bt_found[i];
+    }
+    s_bt_sel = 0;
+}
+
+static bool is_connected_to(const uint8_t addr[6])
+{
+    bt_audio_device_t dev;
+    return bt_audio_get_connected(&dev) && memcmp(dev.addr, addr, 6) == 0;
+}
+
+static void bt_choose(void)
+{
+    if (s_bt_phase == BT_SCANNING || s_bt_phase == BT_CONNECTING || s_bt_phase == BT_DONE) {
+        return;
+    }
+    if (s_bt_count == 0) {
+        start_scan();  // nada encontrado: busca de novo
+        return;
+    }
+    const bt_audio_device_t *dev = &s_bt_list[s_bt_sel];
+    memcpy(s_bt_target, dev->addr, 6);
+    s_bt_phase_since = xTaskGetTickCount();
+    if (is_connected_to(dev->addr)) {
+        s_bt_phase = BT_DONE;
+        return;
+    }
+    if (bt_audio_connect(dev->addr, dev->name, 0) == ESP_OK) {
+        s_bt_phase = BT_CONNECTING;
+    } else {
+        s_bt_phase = BT_FAILED;
+    }
+}
+
+static void bt_update(void)
+{
+    if (s_bt_phase == BT_SCANNING && s_scan_done) {
+        build_bt_list();
+        s_bt_phase = BT_LIST;
+    } else if (s_bt_phase == BT_CONNECTING) {
+        if (is_connected_to(s_bt_target)) {
+            s_bt_phase = BT_DONE;
+            s_bt_phase_since = xTaskGetTickCount();
+        } else if (ms_since(s_bt_phase_since) > BT_CONNECT_MS ||
+                   (ms_since(s_bt_phase_since) > 2000 && bt_audio_get_state() == BT_AUDIO_STATE_DISCONNECTED)) {
+            s_bt_phase = BT_FAILED;
+        }
+    }
+}
+
+static const char *signal_text(int8_t rssi)
+{
+    if (rssi == BT_AUDIO_RSSI_UNKNOWN) {
+        return "";
+    }
+    return rssi >= -60 ? "sinal forte" : (rssi >= -75 ? "sinal médio" : "sinal fraco");
+}
+
+static void draw_bt(bool full)
+{
+    bt_shown_t now = {.valid = true};
+    snprintf(now.hint, sizeof(now.hint), "Baixo: voltar");
+    switch (s_bt_phase) {
+    case BT_SCANNING:
+        snprintf(now.status, sizeof(now.status), "Buscando fones... %lu s",
+                 (unsigned long)(ms_since(s_scan_start) / 1000));
+        snprintf(now.name, sizeof(now.name), "Aguarde");
+        break;
+    default:
+        if (s_bt_count == 0) {
+            snprintf(now.status, sizeof(now.status), "Nenhum fone encontrado");
+            snprintf(now.name, sizeof(now.name), "Buscar de novo");
+            snprintf(now.hint, sizeof(now.hint), "Clique para buscar");
+        } else {
+            const bt_audio_device_t *dev = &s_bt_list[s_bt_sel];
+            snprintf(now.status, sizeof(now.status), "%u %s", (unsigned)s_bt_count,
+                     s_bt_count == 1 ? "fone disponível" : "fones disponíveis");
+            if (dev->name[0] != '\0') {
+                snprintf(now.name, sizeof(now.name), "%s", dev->name);
+            } else {
+                bt_audio_addr_to_str(dev->addr, now.name, sizeof(now.name));
+            }
+            bool connected = is_connected_to(dev->addr);
+            snprintf(now.detail, sizeof(now.detail), "%d de %u%s%s", s_bt_sel + 1, (unsigned)s_bt_count,
+                     connected ? " · conectado" : (signal_text(dev->rssi)[0] ? " · " : ""),
+                     connected ? "" : signal_text(dev->rssi));
+            now.arrows = s_bt_count > 1;
+            if (s_bt_phase == BT_CONNECTING) {
+                snprintf(now.hint, sizeof(now.hint), "Conectando...");
+            } else if (s_bt_phase == BT_DONE) {
+                snprintf(now.hint, sizeof(now.hint), "Conectado!");
+            } else if (s_bt_phase == BT_FAILED) {
+                snprintf(now.hint, sizeof(now.hint), "Não conectou");
+            } else {
+                snprintf(now.hint, sizeof(now.hint), connected ? "Já conectado" : "Clique para conectar");
+            }
+        }
+        break;
+    }
+
+    if (full || !s_bt_shown.valid) {
+        display_fill(BG);
+        display_draw_ring(CX, CX, 119, 115, TRACK);
+        display_text_box(40, 20, 200, 46, "Bluetooth", &display_font_medium, TEXT, BG, DISPLAY_ALIGN_CENTER);
+        memset(&s_bt_shown, 0, sizeof(s_bt_shown));
+    }
+    if (strcmp(now.status, s_bt_shown.status) != 0) {
+        display_text_box(30, 52, 210, 74, now.status, &display_font_small, MUTED, BG, DISPLAY_ALIGN_CENTER);
+    }
+    if (strcmp(now.name, s_bt_shown.name) != 0) {
+        bool device = s_bt_phase != BT_SCANNING && s_bt_count > 0;
+        display_text_box(24, 98, 216, 134, now.name, fit_font(now.name, 192), TEXT, device ? ACCENT : BG,
+                         DISPLAY_ALIGN_CENTER);
+    }
+    if (now.arrows != s_bt_shown.arrows || !s_bt_shown.valid) {
+        // Setas dos lados: girar mostra o próximo fone.
+        uint16_t c = now.arrows ? MUTED : BG;
+        display_fill_triangle(18, 108, 18, 124, 9, 116, c);
+        display_fill_triangle(222, 108, 222, 124, 231, 116, c);
+    }
+    if (strcmp(now.detail, s_bt_shown.detail) != 0) {
+        display_text_box(30, 140, 210, 162, now.detail, &display_font_small, MUTED, BG, DISPLAY_ALIGN_CENTER);
+    }
+    if (strcmp(now.hint, s_bt_shown.hint) != 0) {
+        display_text_box(26, 176, 214, 198, now.hint, &display_font_small, TEXT, BG, DISPLAY_ALIGN_CENTER);
+    }
+    s_bt_shown = now;
+}
+
+// ---------------------------------------------------------------------------
+// Troca de tela e botões
+// ---------------------------------------------------------------------------
+
 static void show(screen_t screen)
 {
     s_screen = screen;
     s_shown.valid = false;  // a próxima atualização desenha a tela inteira
+    s_list_shown.valid = false;
+    s_bt_shown.valid = false;
+}
+
+static void open_bt(void)
+{
+    s_bt_return = s_screen == SCREEN_VOLUME ? s_volume_return : s_screen;
+    start_scan();
+    show(SCREEN_BT);
+}
+
+static void move_list(int turn)
+{
+    size_t count = list_count(s_screen);
+    int *sel = s_screen == SCREEN_PLAYLISTS ? &s_pl_sel : &s_tr_sel;
+    int v = *sel + turn;
+    v = v < 0 ? 0 : (count > 0 && v >= (int)count ? (int)count - 1 : v);
+    *sel = count > 0 ? v : 0;
+}
+
+static void play_from_list(bool shuffle)
+{
+    if (s_screen == SCREEN_PLAYLISTS) {
+        if (player_play_playlist((size_t)s_pl_sel, -1, shuffle) == ESP_OK) {
+            show(SCREEN_PLAYING);
+        }
+    } else if (player_play_playlist((size_t)s_tr_playlist, s_tr_sel, shuffle) == ESP_OK) {
+        show(SCREEN_PLAYING);
+    }
 }
 
 static void handle_event(const input_event_t *evt)
 {
-    if (evt->type == INPUT_EVT_TURN) {
-        if (s_screen == SCREEN_VOLUME) {
+    s_last_input = xTaskGetTickCount();
+
+    // Valem em qualquer tela: laterais, volume e Bluetooth.
+    if (evt->type == INPUT_EVT_CLICK && evt->button == INPUT_BTN_RIGHT) {
+        player_next();
+        return;
+    }
+    if (evt->type == INPUT_EVT_CLICK && evt->button == INPUT_BTN_LEFT) {
+        player_prev();
+        return;
+    }
+    if (evt->type == INPUT_EVT_LONG_PRESS && evt->button == INPUT_BTN_CLICK && s_screen != SCREEN_BT) {
+        open_bt();
+        return;
+    }
+    if (evt->type == INPUT_EVT_LONG_PRESS && evt->button == INPUT_BTN_DOWN && s_screen != SCREEN_VOLUME &&
+        s_screen != SCREEN_BT) {
+        s_volume_return = s_screen;
+        show(SCREEN_VOLUME);
+        return;
+    }
+
+    bool turn = evt->type == INPUT_EVT_TURN;
+    bool up = evt->button == INPUT_BTN_UP && !turn;
+    bool down = evt->button == INPUT_BTN_DOWN && !turn;
+    bool knob = evt->button == INPUT_BTN_CLICK && !turn;
+    bool click = evt->type == INPUT_EVT_CLICK;
+    bool hold = evt->type == INPUT_EVT_LONG_PRESS;
+    player_status_t st;
+
+    switch (s_screen) {
+    case SCREEN_PLAYLISTS:
+        if (turn) {
+            move_list(evt->turn);
+        } else if (up && click) {
+            s_tr_playlist = s_pl_sel;
+            s_tr_sel = 0;
+            show(SCREEN_TRACKS);
+        } else if (up && hold) {
+            play_from_list(true);
+        } else if (down && click) {
+            player_get_status(&st);
+            if (st.queue_len > 0) {
+                show(SCREEN_PLAYING);
+            }
+        }
+        break;
+
+    case SCREEN_TRACKS:
+        if (turn) {
+            move_list(evt->turn);
+        } else if (up && click) {
+            play_from_list(false);
+        } else if (up && hold) {
+            play_from_list(true);
+        } else if (down && click) {
+            s_pl_sel = s_tr_playlist;
+            show(SCREEN_PLAYLISTS);
+        }
+        break;
+
+    case SCREEN_PLAYING:
+        if (up && click) {
+            player_toggle();
+        } else if (down && click) {
+            player_get_status(&st);
+            s_tr_playlist = st.playlist;
+            s_tr_sel = current_in_playlist(&st);
+            show(SCREEN_TRACKS);
+        }
+        break;  // na tela "Tocando", o giro não faz nada (RH-18)
+
+    case SCREEN_VOLUME:
+        if (turn) {
             int volume = player_get_volume() + evt->turn * VOLUME_STEP;
             volume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
             player_set_volume(volume);
-        }
-        return;  // na tela "Tocando", o giro não faz nada (RH-18)
-    }
-    switch (evt->button) {
-    case INPUT_BTN_RIGHT:
-        if (evt->type == INPUT_EVT_CLICK) {
-            player_next();
-        }
-        break;
-    case INPUT_BTN_LEFT:
-        if (evt->type == INPUT_EVT_CLICK) {
-            player_prev();
-        }
-        break;
-    case INPUT_BTN_UP:
-        if (evt->type == INPUT_EVT_CLICK) {
+        } else if (up && click) {
             player_toggle();
+        } else if (down && click) {
+            show(s_volume_return);
         }
         break;
-    case INPUT_BTN_DOWN:
-        if (evt->type == INPUT_EVT_LONG_PRESS) {
-            show(SCREEN_VOLUME);
-        } else if (evt->type == INPUT_EVT_CLICK && s_screen == SCREEN_VOLUME) {
+
+    case SCREEN_BT:
+        if (turn && s_bt_count > 0 && (s_bt_phase == BT_LIST || s_bt_phase == BT_FAILED)) {
+            int n = (int)s_bt_count;
+            s_bt_sel = ((s_bt_sel + evt->turn) % n + n) % n;
+            s_bt_phase = BT_LIST;
+        } else if ((knob || up) && click) {
+            bt_choose();
+        } else if (down && click) {
+            show(s_bt_return);
+        }
+        break;
+    }
+}
+
+static void redraw(bool full)
+{
+    switch (s_screen) {
+    case SCREEN_PLAYLISTS:
+    case SCREEN_TRACKS:
+        draw_list(full);
+        break;
+    case SCREEN_PLAYING:
+        draw_playing(full);
+        break;
+    case SCREEN_VOLUME:
+        draw_volume(full);
+        break;
+    case SCREEN_BT:
+        draw_bt(full);
+        break;
+    }
+}
+
+// Mudanças que não vêm dos botões: uma música começou, as listas ficaram sem
+// uso, o Bluetooth terminou a busca ou a conexão.
+static void check_automatic(void)
+{
+    if (s_screen == SCREEN_BT) {
+        bt_update();
+        if (s_bt_phase == BT_DONE && ms_since(s_bt_phase_since) >= BT_DONE_MS) {
+            show(s_bt_return);
+        }
+        return;
+    }
+    if ((s_screen == SCREEN_PLAYLISTS || s_screen == SCREEN_TRACKS) && ms_since(s_last_input) >= IDLE_RETURN_MS) {
+        player_status_t st;
+        player_get_status(&st);
+        if (st.state != PLAYER_STOPPED) {
             show(SCREEN_PLAYING);
         }
-        // O toque no baixo fora do volume volta para as listas (Parte 5).
-        break;
-    default:
-        break;  // o clique do giratório não entra no mapa de controles
     }
 }
 
@@ -284,6 +777,7 @@ static void ui_task(void *arg)
 {
     TickType_t last_refresh = 0;
     bool force = true;
+    s_last_input = xTaskGetTickCount();
     for (;;) {
         if (!s_enabled || input_test_running()) {
             vTaskDelay(pdMS_TO_TICKS(100));
@@ -297,18 +791,13 @@ static void ui_task(void *arg)
                 force = true;
             }
             handle_event(&evt);
-            force = force || !s_shown.valid;
         }
         if (display_test_screen()) {
             continue;  // um comando de teste está usando a tela
         }
-        if (force || !s_shown.valid || ms_since(last_refresh) >= REFRESH_MS) {
-            bool full = force || !s_shown.valid;
-            if (s_screen == SCREEN_VOLUME) {
-                draw_volume(full);
-            } else {
-                draw_playing(full);
-            }
+        check_automatic();
+        if (force || ms_since(last_refresh) >= REFRESH_MS || !s_shown.valid) {
+            redraw(force);
             last_refresh = xTaskGetTickCount();
             force = false;
         }
@@ -322,6 +811,11 @@ esp_err_t ui_init(void)
         ESP_LOGE(TAG, "A tela não iniciou: %s", esp_err_to_name(err));
         return err;
     }
+    input_set_long_press_ms(INPUT_BTN_CLICK, BT_HOLD_MS);
+    // A lista começa na playlist que estava tocando.
+    player_status_t st;
+    player_get_status(&st);
+    s_pl_sel = st.queue_len > 0 ? st.playlist : 0;
     if (xTaskCreate(ui_task, "ui", TASK_STACK, NULL, TASK_PRIORITY, NULL) != pdPASS) {
         return ESP_ERR_NO_MEM;
     }
@@ -335,6 +829,8 @@ void ui_set_enabled(bool enabled)
     if (enabled) {
         display_clear_test_screen();
         s_shown.valid = false;
+        s_list_shown.valid = false;
+        s_bt_shown.valid = false;
     }
 }
 

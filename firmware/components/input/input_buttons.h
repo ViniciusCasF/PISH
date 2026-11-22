@@ -18,6 +18,7 @@ typedef enum {
 
 typedef struct {
     bool double_click;      // duplo clique ligado
+    uint32_t long_ms;       // tempo apertado para contar como "segurou"
     bool raw;               // última leitura (true = apertado)
     bool stable;            // estado depois do filtro
     uint32_t raw_since_ms;  // desde quando a leitura está igual

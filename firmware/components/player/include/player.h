@@ -29,8 +29,13 @@ typedef enum {
 
 typedef struct {
     player_state_t state;
-    int track;               // índice da música atual (0 = primeira), -1 se nenhuma
-    size_t track_count;
+    int track;               // índice da música atual no cartão (0 = primeira), -1 se nenhuma
+    size_t track_count;      // músicas no cartão
+    int playlist;            // playlist em reprodução (0 = todas as músicas)
+    char playlist_name[64];
+    int queue_pos;           // posição da música atual na fila (0 = primeira), -1 se nenhuma
+    size_t queue_len;        // músicas na fila (a playlist em reprodução)
+    bool shuffle;            // fila em ordem aleatória
     char name[96];           // nome do arquivo da música atual
     uint32_t position_ms;    // posição que está saindo no fone
     uint32_t duration_ms;
@@ -69,8 +74,20 @@ size_t player_track_count(void);
 // Copia o nome da música "index" (sem o "/sdcard/"). Devolve false se não existir.
 bool player_track_name(size_t index, char *out, size_t size);
 
-// Toca a música "index" do começo. Com index = -1: continua a pausada ou,
-// parada, retoma a última música de onde parou.
+// Playlists: a primeira ("Todas as músicas") tem o cartão inteiro; depois,
+// uma por pasta com músicas, com o caminho da pasta como nome.
+size_t player_playlist_count(void);
+// Nome e número de músicas da playlist "pl". Devolve false se não existir.
+bool player_playlist_info(size_t pl, char *name, size_t name_size, size_t *count);
+// Nome do arquivo (sem o "/sdcard/") da música "pos" da playlist "pl".
+bool player_playlist_track(size_t pl, size_t pos, char *out, size_t size);
+// Toca a playlist "pl" a partir da música "pos" (-1 = a primeira). Com
+// shuffle, a música "pos" vem primeiro e o resto em ordem aleatória.
+esp_err_t player_play_playlist(size_t pl, int pos, bool shuffle);
+
+// Toca a música "index" do cartão do começo (em todas as músicas, em ordem).
+// Com index = -1: continua a pausada ou, parada, retoma a última música de
+// onde parou.
 esp_err_t player_play(int index);
 esp_err_t player_pause(void);
 esp_err_t player_toggle(void);  // tocar/pausar, para o botão
@@ -94,8 +111,8 @@ void player_get_status(player_status_t *status);
 // (0 = o arquivo inteiro) para medir a velocidade. Só com o player parado.
 esp_err_t player_file_info(size_t index, uint32_t decode_ms, player_file_info_t *info);
 
-// Registra os comandos de teste: tracks, rescan, play, pause, stop, next,
-// prev, vol, radio, status, diag e mp3_info.
+// Registra os comandos de teste: tracks, playlists, pl, rescan, play, pause,
+// stop, next, prev, vol, radio, status, diag e mp3_info.
 esp_err_t player_register_commands(void);
 
 #ifdef __cplusplus

@@ -1,6 +1,8 @@
 // Comandos de teste do player (Parte 2).
 //
 //   tracks                 lista as músicas do cartão
+//   playlists              lista as playlists (pastas do cartão)
+//   pl <n> [aleatorio]     toca a playlist n (em ordem ou aleatória)
 //   rescan                 monta o cartão e atualiza a lista
 //   play [n]               toca a música n, continua a pausada ou retoma a última
 //   pause, stop            pausa ou para
@@ -75,6 +77,43 @@ static int cmd_tracks(int argc, char **argv)
     }
     printf("%u músicas. Para tocar: play <número>\n", (unsigned)count);
     return 0;
+}
+
+static int cmd_playlists(int argc, char **argv)
+{
+    size_t count = player_playlist_count();
+    if (count == 0) {
+        printf("Nenhuma playlist. Coloque pastas com arquivos .mp3 no cartão e rode rescan.\n");
+        return 0;
+    }
+    player_status_t st;
+    player_get_status(&st);
+    for (size_t i = 0; i < count; i++) {
+        char name[64];
+        size_t tracks = 0;
+        if (player_playlist_info(i, name, sizeof(name), &tracks)) {
+            printf("%c %3u  %s (%u músicas)\n", (int)i == st.playlist && st.queue_len > 0 ? '>' : ' ',
+                   (unsigned)(i + 1), name, (unsigned)tracks);
+        }
+    }
+    printf("Para tocar: pl <número> (ou pl <número> aleatorio)\n");
+    return 0;
+}
+
+static int cmd_pl(int argc, char **argv)
+{
+    bool shuffle = argc == 3 && strcmp(argv[2], "aleatorio") == 0;
+    if (argc < 2 || argc > 3 || (argc == 3 && !shuffle)) {
+        printf("Uso: pl <número> [aleatorio]\n");
+        return 1;
+    }
+    char *end = NULL;
+    long n = strtol(argv[1], &end, 10);
+    if (end == argv[1] || *end != '\0' || n < 1 || (size_t)n > player_playlist_count()) {
+        printf("Escolha uma playlist de 1 a %u (veja com playlists).\n", (unsigned)player_playlist_count());
+        return 1;
+    }
+    return report(player_play_playlist((size_t)n - 1, -1, shuffle));
 }
 
 static int cmd_rescan(int argc, char **argv)
@@ -167,8 +206,12 @@ static int cmd_status(int argc, char **argv)
     player_get_status(&st);
 
     printf("Estado:      %s\n", states[st.state]);
+    if (st.queue_len > 0) {
+        printf("Playlist:    %s (%u músicas%s)\n", st.playlist_name, (unsigned)st.queue_len,
+               st.shuffle ? ", aleatória" : "");
+    }
     if (st.track >= 0) {
-        printf("Música:      %d de %u: %s\n", st.track + 1, (unsigned)st.track_count, st.name);
+        printf("Música:      %d de %u: %s\n", st.queue_pos + 1, (unsigned)st.queue_len, st.name);
     } else {
         printf("Música:      nenhuma (%u na lista)\n", (unsigned)st.track_count);
     }
@@ -337,6 +380,10 @@ esp_err_t player_register_commands(void)
 {
     static const esp_console_cmd_t commands[] = {
         {.command = "tracks", .help = "Lista as músicas do cartão", .func = &cmd_tracks},
+        {.command = "playlists", .help = "Lista as playlists (a primeira tem todas; depois, uma por pasta)",
+         .func = &cmd_playlists},
+        {.command = "pl", .hint = "<número> [aleatorio]", .help = "Toca uma playlist, em ordem ou aleatória",
+         .func = &cmd_pl},
         {.command = "rescan", .help = "Monta o cartão e atualiza a lista de músicas", .func = &cmd_rescan},
         {.command = "play", .hint = "[número]",
          .help = "Toca a música escolhida; sem número, continua de onde parou", .func = &cmd_play},

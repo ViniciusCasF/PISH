@@ -5,6 +5,7 @@
 void button_init(button_state_t *b, bool pressed, uint32_t now_ms, bool double_click)
 {
     b->double_click = double_click;
+    b->long_ms = INPUT_LONG_PRESS_MS;
     b->raw = pressed;
     b->stable = pressed;
     b->raw_since_ms = now_ms;
@@ -47,7 +48,7 @@ void button_update(button_state_t *b, bool pressed, uint32_t now_ms, button_emit
                 emit(INPUT_EVT_CLICK, ctx);
                 set_phase(b, BTN_IDLE, now_ms);
             }
-        } else if (elapsed >= INPUT_LONG_PRESS_MS) {
+        } else if (elapsed >= b->long_ms) {
             emit(INPUT_EVT_LONG_PRESS, ctx);
             set_phase(b, BTN_WAIT_RELEASE, now_ms);
         }

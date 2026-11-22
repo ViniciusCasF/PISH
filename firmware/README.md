@@ -65,6 +65,8 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `sd_ls [pasta]` | Lista os arquivos do cartão |
 | `sd_speed <arquivo>` | Lê um arquivo inteiro e mede a velocidade do cartão |
 | `tracks` | Lista as músicas (`.mp3`) do cartão, numeradas |
+| `playlists` | Lista as playlists: "Todas as músicas" e uma por pasta do cartão |
+| `pl <n> [aleatorio]` | Toca a playlist `n`, em ordem ou aleatória |
 | `rescan` | Monta o cartão, se preciso, e atualiza a lista de músicas |
 | `play [n]` | Toca a música `n`. Sem número, continua a pausada ou retoma a última de onde parou |
 | `pause` / `stop` | Pausa / para (o próximo `play` começa a música do início) |
@@ -172,6 +174,25 @@ Com a interface ligada (ela liga sozinha ao iniciar), a tela mostra "Tocando" e 
 Os testes da tela (`lcd_test`, `lcd_demo`) continuam funcionando: o desenho de teste fica até você apertar um botão. Como a interface liga a tela ao iniciar, o `hw_check` não testa mais os fios da tela; eles já foram conferidos.
 
 - [x] 3.5 Os botões controlam a música e a tela mostra a faixa, sem o terminal (22/11/2026).
+
+## Testar a Parte 5
+
+1. Crie pastas no cartão, cada uma com algumas músicas (cada pasta vira uma playlist). Músicas soltas na raiz ficam só em "Todas as músicas".
+2. Rode `git pull origin DOC` e `idf.py -p COM7 build flash monitor`. No log deve aparecer `N músicas no cartão, em M playlists`. Pelo terminal, `playlists` lista as playlists e `pl <número>` toca uma.
+3. A tela começa na lista de **playlists**:
+
+| Tela | Girar | Cima (toque) | Cima (segurar) | Baixo (toque) |
+|---|---|---|---|---|
+| Playlists | Move a seleção | Abre a playlist | Toca a playlist em ordem aleatória | Vai para "Tocando" |
+| Músicas da playlist | Move a seleção | Toca a partir desta música | Começa por esta música, o resto aleatório | Volta às playlists |
+| Tocando | — | Tocar / pausar | — | Volta à lista da playlist |
+
+Em qualquer tela: as **laterais** são próxima e anterior; **segurar o baixo** abre o volume (fecha com um toque no baixo); **segurar o clique do giratório por 5 s** abre o Bluetooth. Sem mexer por 10 s, as listas voltam para "Tocando" se houver música tocando ou pausada.
+
+4. **Bluetooth:** segure o clique do giratório 5 s. A tela busca os fones por uns 10 s e mostra quantos achou. Gire para ver cada fone (nome, sinal, e "conectado" no que estiver em uso), clique no giratório para conectar e use o baixo para voltar. Depois de conectar, a tela volta sozinha. Durante a busca, a música pode engasgar.
+
+- [ ] 5.2 As playlists, as músicas, "Tocando" e o volume funcionam só pelos botões.
+- [ ] 5.2a A tela do Bluetooth encontra e conecta o fone sem o computador.
 
 ## Testar a Parte 2
 
