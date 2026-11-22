@@ -78,7 +78,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `lcd_demo` | Desenha um exemplo da tela "Tocando": textos com acento, nome comprido cortado com "…", barra de tempo, círculos e anel |
 | `ui [on\|off]` | Liga ou desliga a interface (botões controlando a música e tela "Tocando"). Desligada, os botões e a tela ficam livres para os testes |
 | `lcd_girar` | Gira a imagem da tela 180°, para os pinos da tela para cima ou para baixo. Fica salvo |
-| `hw_check` | Procura fios dos botões, do giratório e da tela no GND, no 3V3 ou encostados uns nos outros. Não encoste em nada durante o teste |
+| `hw_check` | Procura fios dos botões, do giratório, da tela e do cartão no GND, no 3V3 ou encostados uns nos outros. A tela e o cartão só entram se não estiverem funcionando. Não encoste em nada durante o teste |
 | `pins [segundos]` | Mostra ao vivo cada botão e o giratório, e no fim diz quais responderam (padrão: 30 s) |
 | `lcd_test [lento]` | Mostra uma sequência de cores na tela para conferir a ligação. Com `lento`, usa o SPI a 1 MHz (normal: 20 MHz), para ver se fios longos estragam o sinal |
 
@@ -213,7 +213,7 @@ Os testes da tela (`lcd_test`, `lcd_demo`) continuam funcionando: o desenho de t
 
 ### Se der problema
 
-- **O cartão não montou ao ligar** ("Cartão não encontrado"): tire o USB por alguns segundos e ligue de novo (o reinício pelo monitor não desliga o cartão). Se não resolver, rode `sd_mount` e veja a mensagem: "não está em FAT32" é formatação; "Cartão não encontrado" é contato, então confira o cartão encaixado e os fios 3V, GND, CLK (18), DO (19), CMD (23) e D3 (5) com o multímetro, de pino a pino. Depois que montar, `rescan` atualiza a lista.
+- **O cartão não montou ao ligar** ("Cartão não encontrado"): tire o USB por alguns segundos e ligue de novo (o reinício pelo monitor não desliga o cartão). Se não resolver, rode `sd_mount` e veja a mensagem: "não está em FAT32" é formatação; "Cartão não encontrado" é contato, então rode `hw_check` (com o cartão sem montar, ele testa os fios do cartão também) e confira o cartão encaixado e os fios 3V, GND, CLK (18), DO (19), CMD (23) e D3 (5) com o multímetro, de pino a pino. Depois que montar, `rescan` atualiza a lista.
 
 - **"Cartão não encontrado":** confira os fios e se o módulo está no 3V3. Teste fios mais curtos ou outro cartão.
 - **"não está em FAT32"** (no log, `failed to mount card (13)`): o cartão está em exFAT ou NTFS, que o ESP-IDF não lê. Copie para o computador o que quiser guardar, porque formatar apaga tudo, e formate em FAT32:

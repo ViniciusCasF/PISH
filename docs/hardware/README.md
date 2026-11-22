@@ -415,3 +415,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 21/11/2026 | `lcd_demo` na placa: acentos e formas certos, mas a imagem saiu espelhada (e de cabeça para baixo com os pinos da tela para cima). Correção: espelho ligado no controlador e comando `lcd_girar` para escolher a posição |
 | 21/11/2026 | Subparte 3.4 feita na placa. Código da 3.5: componente `ui`, com a tela "Tocando" e a barra de volume controladas pelos botões (mapa RH-18), e comando `ui on/off` |
 | 22/11/2026 | O cartão não montou ao ligar: a montagem passa a tentar 3 vezes, e o README ganhou o passo a passo para quando o cartão não monta |
+| 22/11/2026 | O `hw_check` testa também os fios do cartão quando ele não está montado |

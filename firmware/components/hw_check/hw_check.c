@@ -35,6 +35,7 @@ typedef enum {
     KIND_BUTTON,      // botão para o GND, com pull-up interno
     KIND_ENCODER,     // A ou B do giratório
     KIND_DISPLAY,     // saída para a tela
+    KIND_SD,          // fio do cartão
 } pin_kind_t;
 
 typedef struct {
@@ -56,6 +57,10 @@ static const pin_info_t s_pins[] = {
     {15, "tela CS", KIND_DISPLAY},
     {27, "tela DC", KIND_DISPLAY},
     {26, "tela RST", KIND_DISPLAY},
+    {18, "cartão CLK", KIND_SD},
+    {19, "cartão DO", KIND_SD},
+    {23, "cartão CMD", KIND_SD},
+    {5, "cartão D3", KIND_SD},
 };
 #define PIN_COUNT    (sizeof(s_pins) / sizeof(s_pins[0]))
 #define BUTTON_COUNT 5  // os quatro botões e o clique
@@ -84,12 +89,17 @@ static int read_settled(const pin_info_t *p)
 
 static int cmd_hw_check(int argc, char **argv)
 {
-    // Se a tela já foi iniciada, os pinos dela estão com o SPI: ficam de fora.
-    // Os pinos da tela são os últimos da tabela.
+    // A tela e o cartão, se estiverem funcionando, estão usando os pinos
+    // deles pelo SPI: esses ficam de fora.
     bool skip_display = display_is_ready();
+    bool skip_sd = storage_is_mounted();
+    const pin_info_t *pins[PIN_COUNT];
     size_t count = 0;
-    while (count < PIN_COUNT && !(skip_display && s_pins[count].kind == KIND_DISPLAY)) {
-        count++;
+    for (size_t i = 0; i < PIN_COUNT; i++) {
+        if ((s_pins[i].kind == KIND_DISPLAY && skip_display) || (s_pins[i].kind == KIND_SD && skip_sd)) {
+            continue;
+        }
+        pins[count++] = &s_pins[i];
     }
 
     int high_with_pullup[PIN_COUNT];
@@ -104,23 +114,23 @@ static int cmd_hw_check(int argc, char **argv)
 
     // 1. Cada pino sozinho, puxado para cima e depois para baixo.
     for (size_t i = 0; i < count; i++) {
-        set_input(&s_pins[i], true, false);
+        set_input(pins[i], true, false);
     }
     for (size_t i = 0; i < count; i++) {
-        high_with_pullup[i] = read_settled(&s_pins[i]);
+        high_with_pullup[i] = read_settled(pins[i]);
     }
     for (size_t i = 0; i < count; i++) {
-        set_input(&s_pins[i], false, true);
+        set_input(pins[i], false, true);
     }
     for (size_t i = 0; i < count; i++) {
-        high_with_pulldown[i] = read_settled(&s_pins[i]);
+        high_with_pulldown[i] = read_settled(pins[i]);
     }
     for (size_t i = 0; i < count; i++) {
-        set_input(&s_pins[i], true, false);
+        set_input(pins[i], true, false);
     }
 
     for (size_t i = 0; i < count; i++) {
-        const pin_info_t *p = &s_pins[i];
+        const pin_info_t *p = pins[i];
         // Só leva ao GND um pino que não esteja preso no 3V3 (nem tenha um
         // resistor para o 3V3), para nunca fazer um curto.
         can_drive[i] = high_with_pullup[i] && !high_with_pulldown[i];
@@ -139,6 +149,7 @@ static int cmd_hw_check(int argc, char **argv)
                        p->gpio, p->name);
                 break;
             case KIND_DISPLAY:
+            case KIND_SD:
                 printf("GPIO %2d (%s): está ligado no GND.\n", p->gpio, p->name);
                 break;
             }
@@ -155,25 +166,25 @@ static int cmd_hw_check(int argc, char **argv)
         if (!can_drive[i]) {
             continue;
         }
-        gpio_set_level(s_pins[i].gpio, 0);
-        gpio_set_direction(s_pins[i].gpio, GPIO_MODE_INPUT_OUTPUT);
+        gpio_set_level(pins[i]->gpio, 0);
+        gpio_set_direction(pins[i]->gpio, GPIO_MODE_INPUT_OUTPUT);
         esp_rom_delay_us(500);
         for (size_t j = 0; j < count; j++) {
             if (j == i || !high_with_pullup[j]) {
                 continue;
             }
-            if (gpio_get_level(s_pins[j].gpio) == 0 && (j > i || !can_drive[j])) {
+            if (gpio_get_level(pins[j]->gpio) == 0 && (j > i || !can_drive[j])) {
                 problems++;
                 printf("GPIO %2d (%s) e GPIO %2d (%s): estão ligados entre si.\n"
                        "         Os fios estão na mesma fileira da protoboard ou encostados.\n",
-                       s_pins[i].gpio, s_pins[i].name, s_pins[j].gpio, s_pins[j].name);
+                       pins[i]->gpio, pins[i]->name, pins[j]->gpio, pins[j]->name);
             }
         }
-        set_input(&s_pins[i], true, false);
+        set_input(pins[i], true, false);
     }
 
     for (size_t i = 0; i < count; i++) {
-        gpio_reset_pin(s_pins[i].gpio);
+        gpio_reset_pin(pins[i]->gpio);
     }
 
     printf("\n");
@@ -183,11 +194,16 @@ static int cmd_hw_check(int argc, char **argv)
         printf("%d problema(s) encontrado(s). Desligue o USB antes de mexer nos fios.\n", problems);
     }
     if (skip_display) {
-        printf("Os fios da tela não foram testados porque a tela já está ligada. Reinicie a placa\n"
-               "(restart) e rode hw_check antes do lcd_test para testar todos.\n");
+        printf("Os fios da tela ficaram de fora: a tela está ligada (e funcionando) pela interface.\n");
     }
-    printf("Cartão: %s\n", storage_is_mounted() ? (storage_card_ok() ? "montado e respondendo" : "montado, mas não responde")
-                                                : "não montado (rode sd_mount para testar)");
+    if (skip_sd) {
+        printf("Cartão: %s; os fios dele ficaram de fora.\n",
+               storage_card_ok() ? "montado e respondendo" : "montado, mas não responde");
+    } else {
+        printf("Cartão: não montado. Os fios dele entraram no teste acima; se nenhum problema\n"
+               "apareceu, confira o 3V e o GND do módulo, o cartão encaixado e cada fio com o\n"
+               "multímetro (um fio solto não aparece aqui). Depois, sd_mount.\n");
+    }
     printf("\nEste teste não acha fio solto nem todos os fios encostados da tela: para isso, rode\n"
            "pins (botões e giratório) e lcd_test (tela).\n");
     input_pause(false);
@@ -349,8 +365,8 @@ static int cmd_pins(int argc, char **argv)
     gpio_isr_handler_remove(PIN_ENC_A);
     gpio_isr_handler_remove(PIN_ENC_B);
     for (size_t i = 0; i < PIN_COUNT; i++) {
-        if (s_pins[i].kind != KIND_DISPLAY) {
-            gpio_reset_pin(s_pins[i].gpio);
+        if (s_pins[i].kind == KIND_BUTTON || s_pins[i].kind == KIND_ENCODER) {
+            gpio_reset_pin(s_pins[i].gpio);  // a tela e o cartão não são mexidos aqui
         }
     }
 
