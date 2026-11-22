@@ -213,6 +213,8 @@ Os testes da tela (`lcd_test`, `lcd_demo`) continuam funcionando: o desenho de t
 
 ### Se der problema
 
+- **O cartão não montou ao ligar** ("Cartão não encontrado"): tire o USB por alguns segundos e ligue de novo (o reinício pelo monitor não desliga o cartão). Se não resolver, rode `sd_mount` e veja a mensagem: "não está em FAT32" é formatação; "Cartão não encontrado" é contato, então confira o cartão encaixado e os fios 3V, GND, CLK (18), DO (19), CMD (23) e D3 (5) com o multímetro, de pino a pino. Depois que montar, `rescan` atualiza a lista.
+
 - **"Cartão não encontrado":** confira os fios e se o módulo está no 3V3. Teste fios mais curtos ou outro cartão.
 - **"não está em FAT32"** (no log, `failed to mount card (13)`): o cartão está em exFAT ou NTFS, que o ESP-IDF não lê. Copie para o computador o que quiser guardar, porque formatar apaga tudo, e formate em FAT32:
   - **até 32 GB:** no Explorador de Arquivos, clique com o botão direito no cartão, **Formatar**, sistema de arquivos **FAT32**, **Formatação rápida**;

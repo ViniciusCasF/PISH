@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
 #include "driver/gpio.h"
 #include "driver/sdspi_host.h"
 #include "driver/spi_common.h"
@@ -30,6 +33,8 @@ static const char *TAG = "storage";
 #define PIN_MOSI  23
 #define PIN_CS    5
 #define SPI_HOST_ID SPI3_HOST  // VSPI
+#define MOUNT_ATTEMPTS  3
+#define MOUNT_RETRY_MS  200
 
 #define SPEED_BUF_SIZE  8192
 #define SPEED_MAX_BYTES (8 * 1024 * 1024)
@@ -71,7 +76,17 @@ esp_err_t storage_mount(void)
         .disk_status_check_enable = true,  // percebe a retirada do cartão
     };
 
-    err = esp_vfs_fat_sdspi_mount(STORAGE_MOUNT_POINT, &host, &slot, &mount, &s_card);
+    // Depois de um reinício sem tirar o USB, o cartão pode estar no meio de um
+    // comando e não responder à primeira tentativa: tenta mais duas vezes.
+    for (int attempt = 1; attempt <= MOUNT_ATTEMPTS; attempt++) {
+        err = esp_vfs_fat_sdspi_mount(STORAGE_MOUNT_POINT, &host, &slot, &mount, &s_card);
+        if (err == ESP_OK || err == ESP_FAIL || attempt == MOUNT_ATTEMPTS) {
+            break;  // ESP_FAIL: o cartão respondeu, então tentar de novo não adianta
+        }
+        ESP_LOGW(TAG, "O cartão não respondeu (%s). Tentando de novo...", esp_err_to_name(err));
+        s_card = NULL;
+        vTaskDelay(pdMS_TO_TICKS(MOUNT_RETRY_MS));
+    }
     if (err != ESP_OK) {
         s_card = NULL;
         spi_bus_free(SPI_HOST_ID);
