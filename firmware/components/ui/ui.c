@@ -80,7 +80,7 @@ typedef enum {
 // O que está desenhado na tela "Tocando" e na de volume.
 typedef struct {
     bool valid;
-    char header[48];
+    char header[64];
     char title[96];
     char pos[12];
     char dur[12];
@@ -112,7 +112,7 @@ typedef struct {
     bool valid;
     char status[48];
     char name[BT_AUDIO_NAME_MAX];
-    char detail[48];
+    char detail[64];
     char hint[48];
     bool arrows;
 } bt_shown_t;
@@ -277,8 +277,8 @@ static void draw_playing(bool full)
 static void draw_volume(bool full)
 {
     int volume = player_get_volume();
-    char text[8];
-    char old[8];
+    char text[12];
+    char old[12];
     snprintf(text, sizeof(text), "%d", volume);
     snprintf(old, sizeof(old), "%d", s_shown.volume);
     int sweep_now = volume * 360 / 100;
@@ -388,7 +388,7 @@ static void draw_list(bool full)
                              selected ? TEXT : (k == 0 || k == 1 || k == -1 ? TEXT : MUTED),
                              selected ? ACCENT : BG, DISPLAY_ALIGN_CENTER);
         }
-        char footer[24] = "";
+        char footer[32] = "";
         if (count > 0) {
             snprintf(footer, sizeof(footer), "%d de %u", sel + 1, (unsigned)count);
         }
