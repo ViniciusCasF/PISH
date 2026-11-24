@@ -97,10 +97,8 @@ story = []
 story += [
     Spacer(1, 0.6 * cm),
     P("SoundWatch", "title"),
-    P("Projeto de Hardware da pulseira de música", "sub"),
     Spacer(1, 4),
     P("Rammid Andrew · Vinicius Castro · Vitor Augusto", "small"),
-    P("Novembro de 2026 · protótipo alimentado pelo cabo USB", "small"),
     Spacer(1, 10),
 ]
 
