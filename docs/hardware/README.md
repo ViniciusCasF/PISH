@@ -2,7 +2,7 @@
 
 > **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
 >
-> **Última atualização:** 22/11/2026 · **Fase atual:** Parte 5 em andamento (Parte 4 depois)
+> **Última atualização:** 06/12/2026 · **Fase atual:** Parte 5 em andamento (Parte 4 depois)
 
 ## 1. Regras de uso
 
@@ -314,6 +314,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | RH-18 | 21/11/2026 | Mapa de controles do protótipo: girar navega; cima confirma (segurar e soltar = ordem aleatória; na tela "Tocando", tocar/pausar); baixo volta (segurar = volume); laterais sempre próxima e anterior. Tela "Tocando" que abre ao começar uma música e para onde a interface volta depois de 10 s sem uso. A barra de volume só fecha com o voltar, e o clique do giratório (segurar 5 s) abre o Bluetooth (alterado em 22/11/2026). Cada pasta do cartão é uma playlist. Detalhes no "Mapa de controles", na Parte 5 | 3 e 5 | Equipe | Planejado |
 | RH-19 | 21/11/2026 | Projeto oficial: botões laterais próprios para ligar/desligar e para o volume, tirando essas funções dos quatro botões da frente. O de liga/desliga vai num pino RTC (como o GPIO 4), o único tipo que acorda o ESP32 do sono profundo. No protótipo não há liga/desliga pelo botão | Depois do plano | Equipe | Planejado |
 | RH-20 | 22/11/2026 | Tela do Bluetooth sem o computador: segurar o clique do giratório 5 s abre a tela; em cima, quantos fones foram encontrados; girar mostra o nome de cada um; o clique do giratório conecta; o voltar retorna à tela de antes | 5 | Equipe | Planejado |
+| RH-21 | 06/12/2026 | Caixa do protótipo impressa em 3D, modelada em OpenSCAD e exportada em STL: imprime em FDM comum (PLA), sem suportes difíceis e com folgas de encaixe; acomoda o ESP32 DevKit, a tela redonda, o breakout microSD e os 4 botões em cruz com o EC11 no meio; tem abertura para o USB-C e acesso ao cartão; a antena do ESP32 não fica coberta por metal. Medidas das peças como variáveis no topo do arquivo, a confirmar com paquímetro. A bateria entra só na Parte 6 | Caixa 3D | Equipe | Em andamento |
 
 ## 8. Decisões
 
@@ -370,6 +371,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 12/11/2026 | Comandos `diag` (mede cada etapa do caminho do áudio, segundo a segundo) e `bt_power` (potência `max`, `auto` ou `baixa`); o `bt_status` mostra os pacotes que o link aceitou | Para achar onde o áudio trava sem adivinhar: no player (buffer), na pilha Bluetooth (intervalo entre pedidos) ou no rádio (fila de envio). A fila é estimada pela memória: cada pacote parado ocupa 4112 bytes |
 | 12/11/2026 | `bt_link 3m` (só pacotes de 3 Mbps) para teste | Hipótese da equipe: com mais folga no ar para reenviar pacotes, a música picota menos de perto. Em troca, alcança menos. No teste, o `3m` não funcionou com o Baseus Bowie MA10: o `bt_status` mostrou que ele só aceita pacotes de até 2 Mbps (até 2-DH5), então com esse fone `auto` e `2m` dão no mesmo. O padrão continua `2m` |
 | 12/11/2026 | Leitura do cartão direto no buffer do player, com o endereço alinhado como a posição no arquivo | Sem alinhamento, o driver do cartão aloca memória a cada leitura. Com o sinal fraco, a fila do Bluetooth esgota a memória e a leitura podia falhar e pular a música |
+| 06/12/2026 | Caixa 3D começa como caixa de demonstração com as peças atuais (`docs/hardware/caixa-3d/`), com a tela e a cruz de botões na tampa, o ESP32 embaixo da cruz (antena na ponta livre de metal) e o microSD embaixo da tela; USB-C e cartão na mesma parede. A escolha final entre caixa de demonstração e pulseira com peças menores fica com a equipe ([P-10](#9-pendências)) | É o que existe hoje e não precisa comprar nada. Com o ESP32 embaixo da cruz, a caixa fica mais baixa (a placa dos botões é mais fina que a tela com os pinos). Tela, botões e EC11 presos na tampa: a base fica só com as placas e os fios |
 
 ## 9. Pendências
 
@@ -384,6 +386,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | P-07 | Ver se o módulo TPS63020 tem o pino EN | Parte 6 |
 | P-09 | (O alcance curto de 12/11/2026 era defeito do rádio do primeiro DevKit; com outro DevKit, a música toca pela casa toda.) Medir o alcance com a placa no pulso e o fone na cabeça, com o `bt_signal`. Se não bastar, avaliar um módulo com conector de antena externa (ESP32-WROOM-32U ou 32UE) e uma antena de 2,4 GHz: ela melhora os dois sentidos do link, o que a potência de transmissão não faz | Placa final |
 | P-08 | Antes de trocar a versão do ESP-IDF, ver se o codec SBC interno do A2DP continua lá. Se tiver saído, passar para o codec externo (`CONFIG_BT_A2DP_USE_EXTERNAL_CODEC`, ver o exemplo `a2dp_source_aac` do v6.1) | Troca de versão do ESP-IDF |
+| P-10 | Decidir o que o protótipo 3D vai ser: caixa de demonstração com as peças atuais ou pulseira de verdade com peças menores (ESP32 compacto, ainda o ESP32 clássico por causa do Bluetooth Clássico, e LiPo achatada). Trocar peças entra nos requisitos e nas decisões | Caixa 3D da Parte 6 |
+| P-11 | Medir as peças reais com o paquímetro e ajustar o modelo (lista em [caixa-3d/README.md](caixa-3d/README.md#medidas-para-tirar-com-o-paquímetro)) antes de mandar imprimir | Impressão da caixa |
 
 ## 10. Histórico
 
@@ -428,3 +432,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 22/11/2026 | O cartão não montava porque o módulo recebia 1,8 V em vez de 3,3 V: o 3V do módulo não estava ligado ao 3V3 do ESP32, e o módulo se alimentava pelos fios de dados. Corrigido na montagem. Cuidado: em muitas protoboards, as trilhas de alimentação das laterais são cortadas no meio |
 | 22/11/2026 | **Parte 3 concluída.** Música, cartão, tela e botões funcionando juntos na placa. Mudança da equipe no mapa de controles (RH-18): a barra de volume só fecha com o voltar, sem tempo |
 | 22/11/2026 | Parte 5 começou. Requisito RH-20 (tela do Bluetooth no giratório). Código: playlists por pasta no player; telas de playlists, músicas, "Tocando", volume e Bluetooth na interface; tempo de segurar por botão no `input` |
+| 06/12/2026 | Requisito RH-21 (caixa impressa em 3D). Primeira versão do modelo da caixa de demonstração em OpenSCAD, paramétrico, com STL e imagens de prévia em `caixa-3d/`. Pendências P-10 (demonstração ou pulseira) e P-11 (medir as peças) |
