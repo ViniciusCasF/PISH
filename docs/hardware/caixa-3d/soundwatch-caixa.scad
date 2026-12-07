@@ -52,12 +52,14 @@ folga_v = 0.3;        // folga vertical do anel dentro da moldura
 pino_d = 3.5;         // pinos que levam o aperto do anel até os push buttons
 pino_aba_d = 7.0;     // aba do pino, que segura por baixo da tampa
 pino_aba_e = 1.0;
-lado_giratorio = 270; // direção do EC11 a partir do centro da tela, em graus (270 = embaixo)
+lado_giratorio = 240; // direção do EC11 a partir do centro da tela, em graus (270 = embaixo; 240 = embaixo, à esquerda, longe da antena)
 pino_ajuste = 0.0;     // alonga (+) ou encurta (−) os pinos; o exportar.sh gera também ±0,5 e ±1,0
 
-/* [Botões laterais (RH-24): liga/desliga e volume, na parede da direita] */
+/* [Botões laterais (RH-24): liga/desliga e volume] */
 laterais = true;
-lat_pos = [-6.35, 6.35, 25.4]; // posição de cada botão em relação ao centro da tela: volume −, volume +, liga/desliga
+lat_parede = "cima";  // [cima, direita] parede dos botões (cima = a das 12 horas, em cima da tela)
+lat_pos = [15.875, 3.175, -15.875]; // posição de cada botão ao longo da parede, a partir do centro da tela: volume −, volume +, liga/desliga
+                      // (na parede de cima, valores negativos ficam à direita)
 lat_tecla_d = 5.0;    // tecla lateral (parte que aparece)
 lat_aba_d = 8.5;      // aba da tecla, por dentro da parede
 lat_aba_e = 0.8;
@@ -198,21 +200,23 @@ dk_y1 = dk_y0 + dk_l;
 meio_y0 = dk_y1 + 1.5;               // começo da faixa do meio
 meio_l = max(sd_l, tp_l, tps_l) + 2 * guia;
 bat_y0 = meio_y0 + meio_l + 1.5;     // começo do suporte das pilhas (já com a guia)
-in_L = max(dk_c + 1.0, 2 * (r_bolso_anel + 1), 2 * (sup_rout + margem_aba),
-           bateria ? bat_c + 2 * guia + 1 : 0,
-           bateria ? 0.5 + sd_c + 1.5 + tps_c + 1.5 + tp_c + 0.5 : 0,
-           // botões laterais: tecla, push button, plaquinha e trilho entre o suporte dos botões e a parede
-           laterais ? max(r_bolso_anel + 1, sup_rout + margem_aba) + sup_rout
-                      + lat_aba_e + 1.4 + 0.1 + bt_h + lat_placa_e + folga + 1.6 + 1.0 : 0);
-// tela encostada no lado x = 0, para o EC11 ficar longe da antena (na ponta x = dk_c)
-tela_x = max(r_bolso_anel + 1, sup_rout + margem_aba);
 gx = cos(lado_giratorio) * dist_eng;
 gy = sin(lado_giratorio) * dist_eng;
-tela_y_min = max(r_bolso_anel + 1, sup_rout + margem_aba, -gy + r_bolso_pin + 1, -gy + enc_corpo / 2 + 4 + margem_aba);
-tela_acima = max(r_bolso_anel + 1, sup_rout + margem_aba, gy + r_bolso_pin + 1);
-in_W = max(tela_y_min + tela_acima,
+enc_raio = max(r_bolso_pin + 1, enc_corpo / 2 + 4 + margem_aba);   // EC11 e pinhão, a partir do centro deles
+lat_prof = lat_aba_e + 1.4 + 0.1 + bt_h + lat_placa_e + folga + 1.6;   // tecla, botão, plaquinha e trilho
+bt_cima = bt_r + bt_extra_aba + bt_corpo / 2 + 3;                    // borda de cima do suporte (botão de cima)
+// a tela e o anel ficam no centro da tampa: cada lado precisa caber em meia caixa
+meio_x = max(r_bolso_anel + 1, sup_rout + margem_aba, abs(gx) + enc_raio,
+             (laterais && lat_parede == "direita") ? sup_rout + lat_prof + 1 : 0);
+meio_y = max(r_bolso_anel + 1, sup_rout + margem_aba, abs(gy) + enc_raio, bt_cima + margem_aba,
+             (laterais && lat_parede == "cima") ? bt_cima + lat_prof + 1 : 0);
+in_L = max(dk_c + 1.0, 2 * meio_x,
+           bateria ? bat_c + 2 * guia + 1 : 0,
+           bateria ? 0.5 + sd_c + 1.5 + tps_c + 1.5 + tp_c + 0.5 : 0);
+in_W = max(2 * meio_y,
            bateria ? bat_y0 + bat_l + 2 * guia + pilar + 0.5 : 0);   // a bateria não chega nos pilares
-tela_y = tela_y_min + (in_W - tela_y_min - tela_acima) / 2;   // centraliza tela e EC11 na largura
+tela_x = in_L / 2;
+tela_y = in_W / 2;
 enc_x = tela_x + gx;
 enc_y = tela_y + gy;
 
@@ -263,12 +267,19 @@ usb_zc = dk_z + dk_pcb + usb_z;
 usb_yc = (dk_y0 + dk_y1) / 2 + usb_desvio;
 sd_zc = sd_z + sd_pcb + sd_soquete_h / 2;
 eixo_max = enc_bucha_h + bolso_h - 0.3;
-// botões laterais: a plaquinha fica pendurada na tampa, a tecla atravessa a parede x = in_L
+// botões laterais: a plaquinha fica pendurada na tampa e a tecla atravessa a parede.
+// As contas usam coordenadas da parede: x = em direção à parede (face de dentro em lat_W),
+// y = ao longo da parede, a partir do centro da tela. lat_tf() leva para a caixa.
+lat_W = lat_parede == "direita" ? in_L : in_W;
 lat_nub = 1.4 + lat_ajuste;                        // pino atrás da aba da tecla (dá para encurtar até 1,0 mm)
-lat_xf = in_L - lat_aba_e - 1.4 - 0.1 - bt_h;      // face da plaquinha onde ficam os botões
+lat_xf = lat_W - lat_aba_e - 1.4 - 0.1 - bt_h;     // face da plaquinha onde ficam os botões
 lat_z = z_topo - aba_h - lat_aba_d / 2 - 0.6;      // altura do centro das teclas (abaixo da aba da tampa)
-lat_y0 = tela_y + min(lat_pos) - 7;
-lat_y1 = tela_y + max(lat_pos) + 7;
+lat_y0 = min(lat_pos) - 7;
+lat_y1 = max(lat_pos) + 7;
+module lat_tf() {
+    if (lat_parede == "direita") translate([0, tela_y, 0]) children();
+    else translate([tela_x, 0, 0]) rotate([0, 0, 90]) children();
+}
 lat_zb = lat_z - bt_corpo / 2 - 3;                 // borda de baixo da plaquinha   // comprimento máximo do eixo a partir da face da rosca
 
 echo(str("SoundWatch · caixa externa: ", ext_L, " x ", ext_W, " x ", ext_H, " mm (comprimento x largura x altura), mais ", anel_sai, " mm do anel"));
@@ -277,7 +288,7 @@ echo(str("Anel: ", z_anel, " dentes, pegada de ", pegada_d, " mm · pinhão: ", 
          " (", round(20 * z_anel / z_pinhao), " cliques por volta com um EC11 de 20 posições)"));
 echo(str("Botões a ", bt_r, " mm do centro da tela · EC11 a ", dist_eng, " mm"));
 if (laterais) echo(str("Botões laterais: plaquinha perfurada de ", lat_y1 - lat_y0, " x ", z_topo - 0.2 - lat_zb, " mm, botões a ", lat_pos, " mm do centro da tela"));
-if (laterais && lat_y1 + 2.5 > in_W - pilar)
+if (laterais && max(abs(lat_y0), abs(lat_y1)) + 2.5 > (lat_parede == "direita" ? in_W : in_L) / 2 - pilar)
     echo("AVISO: os botões laterais batem no pilar do canto. Diminua lat_pos.");
 if (placa_principal) echo(str("Placa principal: ", pp_x1 - pp_x0, " x ", pp_y1 - pp_y0, " mm, presa em ", len(furos_placa()), " pinos de ", placa_apoio, " mm"));
 if (bateria) echo(str("Bateria: suporte a ", bat_y0 - (dk_y0 + (dk_l + modulo_l) / 2), " mm do módulo do ESP32 · USB-C de carga na parede da direita"));
@@ -404,8 +415,8 @@ module base() {
             rotate([0, 90, 0]) rotate([0, 0, 90])
                 abertura_arred(sd_abert_l + 6, sd_abert_h + 5, 1.0);
         // furos das teclas laterais
-        if (laterais) for (yy = lat_pos)
-            translate([in_L - 1, tela_y + yy, lat_z]) rotate([0, 90, 0]) cylinder(d = lat_tecla_d + 0.8, h = parede + 2);
+        if (laterais) lat_tf() for (yy = lat_pos)
+            translate([lat_W - 1, yy, lat_z]) rotate([0, 90, 0]) cylinder(d = lat_tecla_d + 0.8, h = parede + 2);
         // abertura do USB-C de carga (TP4056), na parede x = in_L
         if (bateria) translate([in_L - 1, carga_yc, carga_zc])
             rotate([0, 90, 0]) rotate([0, 0, 90])
@@ -479,7 +490,7 @@ module tampa() {
                     translate([p[0], p[1], z_topo - sup_prof])
                         cylinder(d = 5, h = sup_prof + 0.01);
             }
-            if (laterais) trilhos_laterais();
+            if (laterais) lat_tf() trilhos_laterais();
         }
         translate([tela_x, tela_y, 0]) {
             // janela da tela
@@ -704,7 +715,7 @@ module fantasma_devkit(zona = true) {
 module fantasma_tela() {
     translate([tela_x, tela_y, z_topo - tela_vidro_e]) {
         color("#111") cylinder(d = tela_vidro_d, h = tela_vidro_e);
-        color("#3b2a8a") translate([0, 0, tela_vidro_e - 0.06]) cylinder(d = tela_ativa_d, h = 0.05);
+        color("#3b2a8a") translate([0, 0, tela_vidro_e - 0.01]) cylinder(d = tela_ativa_d, h = 0.05);
         translate([0, 0, -tela_pcb_e]) color("#1d4fa0") hull() {
             cylinder(d = tela_pcb_d, h = tela_pcb_e);
             translate([-tela_aba_l / 2, tela_pcb_d / 2 + tela_aba - 2, 0]) cube([tela_aba_l, 2, tela_pcb_e]);
@@ -747,14 +758,14 @@ module fantasma_bateria() {
 
 module fantasma_laterais() {
     color("#2e7d32") translate([lat_xf - lat_placa_e, lat_y0, lat_zb]) cube([lat_placa_e, lat_y1 - lat_y0, z_topo - 0.2 - lat_zb]);
-    for (yy = lat_pos) translate([lat_xf, tela_y + yy, lat_z]) rotate([0, 90, 0]) {
+    for (yy = lat_pos) translate([lat_xf, yy, lat_z]) rotate([0, 90, 0]) {
         color("#222") translate([-bt_corpo / 2, -bt_corpo / 2, 0]) cube([bt_corpo, bt_corpo, bt_h - 1.5]);
         color("#555") cylinder(d = 3.5, h = bt_h);
     }
 }
 
 module teclas_laterais_montadas() {
-    for (yy = lat_pos) translate([in_L - lat_aba_e - max(lat_nub, 0), tela_y + yy, lat_z])
+    for (yy = lat_pos) translate([lat_W - lat_aba_e - max(lat_nub, 0), yy, lat_z])
         rotate([0, 90, 0]) color("#e07b39") tecla_lateral();
 }
 
@@ -866,7 +877,7 @@ module montagem(sobe = 0) {
     fantasma_sd();
     if (bateria) fantasma_bateria();
     if (placa_principal) fantasma_placa();
-    if (laterais) translate([sobe * 0.5, 0, 0]) teclas_laterais_montadas();
+    if (laterais) lat_tf() translate([sobe * 0.5, 0, 0]) teclas_laterais_montadas();
     translate([0, 0, sobe * 0.45]) {
         fantasma_tela();
         fantasma_controles();
@@ -876,7 +887,7 @@ module montagem(sobe = 0) {
     }
     translate([0, 0, sobe]) {
         color("#d8d0c0") tampa();
-        if (laterais) fantasma_laterais();
+        if (laterais) lat_tf() fantasma_laterais();
         pecas_moveis(sobe * 0.8);
         translate([0, 0, sobe * 2.2]) color("#cfc6b4") moldura();
     }

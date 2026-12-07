@@ -20,7 +20,7 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 
 - **Girar:** o anel em volta da tela tem dentes por baixo da moldura.
   - Os dentes giram um pinhão preso no eixo do EC11.
-  - O EC11 fica embaixo da tela, fora do centro: com o eixo no meio, os fios da tela travariam o giro.
+  - O EC11 fica embaixo da tela, à esquerda, fora do centro: com o eixo no meio, os fios da tela travariam o giro. Nessa posição ele fica longe da antena do ESP32.
   - Com as medidas de 07/12/2026, o anel tem 60 dentes e o pinhão 20. Com um EC11 de 20 posições, são 60 cliques por volta do anel.
 - **Apertar:** o anel fica solto na vertical, apoiado em 4 pinos impressos. Cada pino passa pela tampa e encosta num push button.
   - Apertar a borda do anel em cima, embaixo, à esquerda ou à direita aperta o botão daquele lado.
@@ -32,15 +32,15 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 
 ## A caixa
 
-- **Tamanho:** 94 × 124 × 53 mm, mais 2,5 mm do anel. É maior que um relógio: serve para a apresentação.
+- **Tamanho:** 90 × 124 × 53 mm, mais 2,5 mm do anel. A tela e o anel ficam no centro da tampa. É maior que um relógio: serve para a apresentação.
   - A tela medida é maior que a típica (a parte dos pinos passa 8 mm do círculo), então o anel cresceu para 60 dentes. O botão de cima do anel fica 2,5 mm mais para fora, longe dos pinos da tela, e o suporte dos botões tem um recorte para esses pinos. A caixa ficou mais comprida para os botões laterais não baterem no suporte.
-- **Placa principal (RH-25):** 89 × 59,5 mm no fundo, presa em 4 pinos de 3 mm com parafusos M2. O ESP32 e o microSD encaixam em barra de pinos fêmea. Serve a placa de cobre ou uma placa perfurada cortada no mesmo tamanho. Planta em [`../pcb/planta-placa-principal.svg`](../pcb/planta-placa-principal.svg) (escala 1:1, em mm).
+- **Placa principal (RH-25):** 84,5 × 59,5 mm no fundo, presa em 4 pinos de 3 mm com parafusos M2. O ESP32 e o microSD encaixam em barra de pinos fêmea. Serve a placa de cobre ou uma placa perfurada cortada no mesmo tamanho. Planta em [`../pcb/planta-placa-principal.svg`](../pcb/planta-placa-principal.svg) (escala 1:1, em mm).
 - **Parede do lado esquerdo:** abertura do USB-C e do cartão microSD, com um rebaixo para a unha.
 - **Dentro, no fundo, de baixo para cima:**
-  - **ESP32:** fica embaixo do EC11, com a antena na ponta livre. Não há placa da tela nem placa de botões por cima da antena.
+  - **ESP32:** fica embaixo do EC11, com a antena na ponta livre. O EC11 fica do lado do USB, e não há placa da tela nem placa de botões por cima da antena.
   - **Faixa do meio:** microSD (cartão pela parede da esquerda), TPS63020 e TP4056 (USB-C de carga pela parede da direita).
   - **Suporte das 2 pilhas 18650:** fica na parte de cima, a uns 30 mm do módulo do ESP32, preso por 4 cantoneiras e fita dupla-face.
-- **Botões laterais (RH-24):** liga/desliga e volume + e −, na parede da direita.
+- **Botões laterais (RH-24):** liga/desliga e volume + e −, na parede de cima (a das 12 horas, acima da tela): volume − e + à esquerda e liga/desliga à direita. A variável `lat_parede` volta eles para a parede da direita, mas aí a caixa fica uns 10 mm mais comprida para a tela continuar no centro.
   - Os 3 push buttons ficam numa plaquinha perfurada (o console do OpenSCAD mostra o tamanho: 46 × 14 mm com as medidas típicas).
   - A plaquinha entra por baixo em dois trilhos presos embaixo da tampa, com os botões virados para a parede.
   - As teclas impressas atravessam a parede.
@@ -85,7 +85,7 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 4. **Suporte na tampa:** prenda o suporte nos 4 pinos de baixo da tampa com parafusos M2 × 6. A rosca do EC11 passa pelo furo da tampa e termina uns 0,5 mm abaixo da face de cima.
 5. **Engrenagens:** por cima da tampa, encaixe o pinhão no eixo do EC11 e coloque o anel em volta da janela, com os dentes engrenados.
 6. **Placa principal:** prenda a placa nos 4 pinos do fundo com parafusos M2 × 6 e encaixe o ESP32 e o microSD nas barras de pinos fêmea. Sem a placa (`placa_principal = false`), a base volta a ter apoios para os módulos soltos.
-7. **Botões laterais:** coloque as 3 teclas nos furos da parede da direita, por dentro (um pedaço de fita por fora segura enquanto monta). Solde os 3 botões na plaquinha, virados para a parede, e encaixe a plaquinha nos trilhos de baixo da tampa.
+7. **Botões laterais:** coloque as 3 teclas nos furos da parede de cima, por dentro (um pedaço de fita por fora segura enquanto monta). Solde os 3 botões na plaquinha, virados para a parede, e encaixe a plaquinha nos trilhos de baixo da tampa.
 8. **Bateria (só na Parte 6):** o suporte das pilhas encaixa entre as 4 cantoneiras, com fita dupla-face; o TP4056 e o TPS63020 encaixam nas guias da faixa do meio.
 9. **Fechar:** coloque a moldura por cima e feche tudo com 4 parafusos M3 × 18 auto-atarraxantes. Eles passam pela moldura e pela tampa e entram nos pilares da base.
    - O parafuso do canto perto da antena pode ser de nylon, para não ter metal perto dela.

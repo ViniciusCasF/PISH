@@ -38,4 +38,4 @@ Esquema da placa principal da SoundWatch, para fazer em casa com placa de cobre 
 
 ## Próximo passo
 
-Desenhar a placa (PCB) em face única, com trilhas de 0,8 mm (sinal) e 1,2 mm (energia), seguindo a planta: 89 × 59,5 mm, 4 furos de 2,4 mm a 3,5 mm das bordas, e nada de cobre embaixo da antena do ESP32 (área laranja da planta).
+Desenhar a placa (PCB) em face única, com trilhas de 0,8 mm (sinal) e 1,2 mm (energia), seguindo a planta: 84,5 × 59,5 mm, 4 furos de 2,4 mm a 3,5 mm das bordas, e nada de cobre embaixo da antena do ESP32 (área laranja da planta).

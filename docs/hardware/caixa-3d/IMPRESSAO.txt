@@ -27,4 +27,4 @@ Pecas e quantidades:
   tecla_lateral_longo.stl, tecla_lateral_longo1.stl   3 de cada (reserva)
 
 Total aproximado: 180 g de PLA, 13 a 14 h de maquina.
-A peca maior (base) mede 110 x 124 x 44 mm (com as abas da alca).
+A peca maior (base) mede 106 x 124 x 44 mm (com as abas da alca).
