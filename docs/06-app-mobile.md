@@ -6,6 +6,8 @@
 >
 > **É o app que abastece o dispositivo:** no **modo de download**, com os dois na mesma rede Wi-Fi, ele envia as músicas pela rede local ([ADR-003](13-decisoes-de-arquitetura.md#adr-003--modo-de-download-o-app-envia-as-músicas-pela-rede-wi-fi-local)). Também é o controle remoto: de perto, por BLE (a ação vale na hora); de longe, a ação fica na fila e vale no próximo modo de download.
 
+> **Protótipo em desenvolvimento (07/12/2026):** o app está em [`app/`](../app/README.md), em **React Native com Expo** ([ADR-015](13-decisoes-de-arquitetura.md#adr-015--app-em-react-native-com-expo)), e não em Flutter como sugere o §2. Ele faz login com o Spotify, mostra curtidas, playlists e busca, baixa o áudio pelo servidor do spotDL ([ADR-014](13-decisoes-de-arquitetura.md#adr-014--protótipo-áudio-baixado-com-o-spotdl-atrás-de-um-provedor-trocável)) e gerencia as músicas da pulseira pela API local (testada com o [dispositivo simulado](../tools/device-sim/README.md)). Este documento continua sendo o desenho do produto.
+
 ## 1. Responsabilidades
 
 - **Onboarding:** conta, consentimentos, quiz de gosto, conexão de fontes.
@@ -31,7 +33,7 @@
 | Cliente HTTP local | `HttpClient` do `dart:io`, que permite fixar o certificado do dispositivo | `fetch` + módulo nativo para fixar o certificado |
 | Quando escolher | Equipe sem preferência forte; UI consistente nas duas plataformas | Equipe já domina JS/TS |
 
-> **Decisão:** Flutter por padrão. Troque para React Native se a equipe já trabalha com TypeScript. A arquitetura abaixo vale para os dois.
+> **Decisão:** ~~Flutter por padrão. Troque para React Native se a equipe já trabalha com TypeScript.~~ A equipe escolheu **React Native com Expo** em 07/12/2026 ([ADR-015](13-decisoes-de-arquitetura.md#adr-015--app-em-react-native-com-expo)). A arquitetura abaixo vale para os dois.
 
 ## 3. Mapa de navegação
 

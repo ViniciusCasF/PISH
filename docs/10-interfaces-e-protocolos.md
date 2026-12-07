@@ -495,6 +495,36 @@ Resposta `204 No Content` com `Upload-Offset: 262144`. O dispositivo grava o blo
 - **Idempotência:** mudanças levam `X-Change-Id`; envios são identificados por `item_id` + `sha256`.
 - **Energia:** abaixo de 30% de bateria e fora da carga, o dispositivo recusa envios novos (`503`) e encerra o modo.
 
+### 5.8 Regras do protótipo (app, dispositivo simulado e Parte 4 do firmware)
+
+> Definidas em 07/12/2026, ao começar o app. Valem para o [dispositivo simulado](../tools/device-sim/README.md), para o [app](../app/README.md) e para o componente `transfer` da Parte 4 do firmware ([docs/hardware](hardware/README.md)). Onde completam o §5.3 a §5.5, valem estas.
+
+**Chave de pareamento sem BLE.** Até o pareamento por BLE existir, a chave sai de um **código de pareamento** de 6 dígitos que a pulseira mostra na tela ao entrar no modo de download (o simulador mostra no terminal):
+
+- chave = SHA-256(UTF-8(`"soundwatch-pairing:" + código`)), 32 bytes;
+- é fraca de propósito (10⁶ códigos) e só vale no protótipo; a espera progressiva após 3 erros (`429`) limita as tentativas. Com o BLE, a chave passa a ser a de 256 bits da ADR-013.
+
+**Formato do desafio-resposta (§5.3).**
+
+- `device_nonce` e `client_nonce`: textos ASCII aleatórios com pelo menos 16 bytes de entropia (o app manda 32 dígitos hexadecimais).
+- `‖` é a concatenação dos textos em UTF-8, sem separador: `proof` = HMAC-SHA256(chave, `"app" + device_nonce + client_nonce + client_id`), e `device_proof` = HMAC-SHA256(chave, `"dev" + client_nonce + device_nonce`).
+- As provas vão em **hexadecimal minúsculo** (64 caracteres).
+- Exemplo para conferir uma implementação: com o código `123456`, `device_nonce = "dn"`, `client_nonce = "cn"` e `client_id = "c-01"`, o `proof` é `48df8102d1bd4552ff380582a0c0049c8b3a2e42e7c512188819eff9984f5033`.
+
+**Pastas como playlists.** Cada pasta do cartão é uma playlist ([decisão de 22/11/2026](hardware/README.md#8-decisões)). Por isso:
+
+- Os `metadata` do `POST /api/v1/uploads` levam `playlist` (nome da pasta; vazio = raiz), `title`, `artist` e, opcionalmente, `duration_ms`, `origin` e `source_id` (ID da faixa na fonte).
+- No `complete`, o dispositivo grava em `<playlist>/<artist> - <title>.mp3`. Os nomes passam pela regra do FAT32: troca `\ / : * ? " < > |` e caracteres de controle por `_`, tira pontos e espaços das pontas e corta em 80 caracteres (pasta) e 120 (arquivo). Se o nome já existir, acrescenta ` (2)`, ` (3)`...
+- A mesma música em duas playlists são **dois itens** (dois arquivos). O app usa `item_id` = `"sp-"` + os 24 primeiros dígitos hexadecimais de SHA-256(`id_da_faixa + "|" + pasta`).
+- `GET /api/v1/items` devolve, para cada item: `item_id`, `path` (relativo ao cartão, com `/`), `playlist`, `title`, `artist`, `size_bytes`, `sha256` (ou `null`), `origin` (`app` ou `card`, se foi copiado pelo computador), `pinned`, `duration_ms` e `source_id`, mais `next_cursor` (ou `null`) e `total`. MP3 copiados pelo computador também aparecem, com `item_id` próprio.
+- **Novo:** `GET /api/v1/playlists` devolve `{ "playlists": [{ "playlist_id", "name", "item_count", "size_bytes" }] }`. No protótipo, `playlist_id` é o nome da pasta.
+- `DELETE /api/v1/playlists/{nome}` apaga a pasta e as músicas dela. `DELETE /api/v1/items/{id}` apaga o arquivo e, se a pasta ficar vazia, a pasta. O `PUT /api/v1/playlists/{id}` fica para depois (`501`).
+- Os arquivos do dispositivo (índice, envios parciais) ficam numa pasta oculta `.soundwatch/` na raiz do cartão. O player deve ignorar pastas que começam com ponto.
+
+**Respostas.** Erros em JSON `{ "code", "message" }`. A criação do envio devolve também `status`: `created` (`201`), `resuming` (`200`, com o `offset`) ou `already_present` (`200`, com o `item`). O `409` do `PATCH` traz o `offset` certo no corpo e no cabeçalho `Upload-Offset`. O `complete` devolve `201 { "item": { ... } }`.
+
+**Ainda fora do protótipo:** TLS, mDNS (o app usa o IP e a porta digitados), o tempo de 10 min sem sessão (o simulador não fecha sozinho), eventos e `sync/commit` (o simulador responde, mas não guarda nada útil).
+
 ## 6. Telemetria (dispositivo → app → nuvem)
 
 No modo de download, o app lê os eventos gravados pelo dispositivo, guarda-os no próprio banco e só então confirma o recebimento:
@@ -550,3 +580,23 @@ Erros da API da nuvem (`code` no corpo `problem+json`). Os da API local estão e
 | `source_not_connected` | 409 | Fonte de gosto não conectada ou com token expirado |
 | `rate_limited` | 429 | Limite de requisições excedido |
 | `validation_error` | 422 | Corpo inválido (lista de campos em `errors`) |
+
+## 9. Servidor de áudio do protótipo
+
+> [ADR-014](13-decisoes-de-arquitetura.md#adr-014--protótipo-áudio-baixado-com-o-spotdl-atrás-de-um-provedor-trocável). Código em [`server/`](../server/README.md). Roda no computador da equipe; o app acessa pela rede local.
+
+Base: `http://<ip-do-computador>:8700/api/v1`. Corpo em JSON, exceto o MP3. Se o servidor tiver a variável `SOUNDWATCH_TOKEN`, as rotas (menos `/health`) exigem `Authorization: Bearer <token>`.
+
+| Método | Caminho | Descrição |
+|---|---|---|
+| `GET` | `/api/v1/health` | Sem token. `{ status, server_version, auth_required, provider, spotdl_version, ffmpeg, official_api }` |
+| `POST` | `/api/v1/jobs` | Pede o áudio de até 200 faixas: `{ "tracks": [{ track_id, title, artists, album, duration_ms, source_url }] }` → `202 { "jobs": [...] }`. Idempotente: a mesma faixa devolve o mesmo job; se o anterior falhou, tenta de novo |
+| `GET` | `/api/v1/jobs` | Todos os jobs |
+| `GET` | `/api/v1/jobs/{track_id}` | Um job: `{ job_id, track_id, status, error, title, artists, file }`. `status`: `queued`, `downloading`, `done` ou `error`. Com `done`, `file` = `{ url, size_bytes, sha256, content_type }` |
+| `GET` | `/api/v1/files/{track_id}` | O MP3 (`audio/mpeg`), com o cabeçalho `X-Content-SHA256`. `409` se ainda não está pronto |
+| `DELETE` | `/api/v1/files/{track_id}` | Apaga o MP3 do servidor (`409` se ainda está baixando) |
+
+- `track_id` é o ID da faixa no Spotify (letras, números, `_` e `-`, até 64 caracteres). `source_url`, se vier, precisa começar com `https://open.spotify.com/`: o servidor não baixa endereços arbitrários.
+- Um download por vez, na ordem de chegada. Os MP3 prontos ficam em `data/tracks/` e continuam valendo depois de reiniciar.
+- O MP3 sai em 128 kbps, 44,1 kHz e estéreo, o formato preferido da pulseira.
+

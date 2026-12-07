@@ -2,6 +2,8 @@
 
 > Resumo para começar o desenvolvimento do app do SoundWatch (PISH) num chat novo, em 07/12/2026. Os documentos completos estão em `docs/`. O `docs/06-app-mobile.md` e o `docs/10-interfaces-e-protocolos.md` são a base. Onde este resumo muda uma decisão antiga, ele diz isso.
 
+> **Atualização de 07/12/2026:** a equipe trocou o Flutter por **React Native com Expo** ([ADR-015](../13-decisoes-de-arquitetura.md#adr-015--app-em-react-native-com-expo)). O app está em [`app/`](../../app/README.md), o servidor do spotDL em [`server/`](../../server/README.md) e o dispositivo simulado em [`tools/device-sim/`](../../tools/device-sim/README.md). A decisão do spotDL virou a [ADR-014](../13-decisoes-de-arquitetura.md#adr-014--protótipo-áudio-baixado-com-o-spotdl-atrás-de-um-provedor-trocável), e o que foi conferido sobre o spotDL e a API do Spotify está em [spotify-e-spotdl.md](spotify-e-spotdl.md).
+
 ## O projeto
 
 **SoundWatch (PISH):** pulseira que guarda MP3 num cartão microSD e toca num fone Bluetooth, sem o celular. Equipe: Rammid Andrew, Vinicius Castro e Vitor Augusto.
