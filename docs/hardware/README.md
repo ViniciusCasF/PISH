@@ -24,7 +24,7 @@
 
 | Componente | Modelo | Função | Ligação | Situação |
 |---|---|---|---|---|
-| Microcontrolador | ESP32 DevKit (USB-C, CH340C), módulo ESP32-WROOM-32 (confirmado) | Bluetooth Clássico para o fone, Wi-Fi e controle de tudo | USB do computador nas Partes 0 a 5 | Comprado |
+| Microcontrolador | ESP32 DevKit V1 de 30 pinos (micro-USB, CP2102), módulo ESP32-WROOM-32 (confirmado em 07/12/2026) | Bluetooth Clássico para o fone, Wi-Fi e controle de tudo | USB do computador nas Partes 0 a 5 | Comprado |
 | Tela | LCD TFT redonda 1,28", 240 × 240, controlador GC9A01 (confirmado). Pinos: RST, CS, DC, SDA, SCL, GND e VCC. Sem pino BLK: a luz de fundo fica acesa enquanto houver VCC | Interface | SPI (HSPI), 3,3 V | Comprado |
 | Cartão | Breakout microSD 3V (Adafruit 4682 ou compatível) | Guardar as músicas | SPI (VSPI), 3,3 V | Comprado |
 | Botões | 4 push buttons de silicone, toque suave, em cruz com o botão giratório no meio | Direita: próxima; esquerda: anterior; cima: confirmar; baixo: voltar e volume (ver "Mapa de controles", na Parte 5) | GPIO com pull-up interno | Comprado |
@@ -400,9 +400,9 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | P-09 | (O alcance curto de 12/11/2026 era defeito do rádio do primeiro DevKit; com outro DevKit, a música toca pela casa toda.) Medir o alcance com a placa no pulso e o fone na cabeça, com o `bt_signal`. Se não bastar, avaliar um módulo com conector de antena externa (ESP32-WROOM-32U ou 32UE) e uma antena de 2,4 GHz: ela melhora os dois sentidos do link, o que a potência de transmissão não faz | Placa final |
 | P-08 | Antes de trocar a versão do ESP-IDF, ver se o codec SBC interno do A2DP continua lá. Se tiver saído, passar para o codec externo (`CONFIG_BT_A2DP_USE_EXTERNAL_CODEC`, ver o exemplo `a2dp_source_aac` do v6.1) | Troca de versão do ESP-IDF |
 | P-10 | Decidir o que o protótipo 3D vai ser: caixa de demonstração com as peças atuais ou pulseira de verdade com peças menores (ESP32 compacto, ainda o ESP32 clássico por causa do Bluetooth Clássico, e LiPo achatada). Trocar peças entra nos requisitos e nas decisões | Caixa 3D da Parte 6 |
-| P-11 | ~~Medir as peças reais e ajustar o modelo~~ Em parte resolvida em 07/12/2026: ESP32, tela, microSD, EC11, push buttons e TP4056 medidos. Faltam o suporte das pilhas, o TPS63020, a barra de pinos fêmea, o plugue do cabo USB e a espessura do vidro da tela | Impressão da caixa |
+| P-11 | ~~Medir as peças reais e ajustar o modelo~~ Em parte resolvida em 07/12/2026: ESP32, tela, microSD, EC11, push buttons e TP4056 medidos. Barra de pinos fêmea medida (11 mm). Faltam o suporte das pilhas e o TPS63020 (a equipe vai mandar as fotos), o plugue do cabo USB (se não passar, o furo é aberto com a micro-retífica) e a espessura do vidro da tela | Impressão da caixa |
 | P-12 | Definir outro gesto para abrir a tela do Bluetooth: com o anel giratório (RH-22), o clique do EC11 não é usado, e hoje a tela abre segurando esse clique por 5 s (RH-20). Mudar o gesto é decisão da equipe e muda o firmware (componentes `input` e `ui`) | Caixa 3D com o anel |
-| P-13 | Confirmar qual ESP32 vai na caixa. O medido em 07/12/2026 é um DevKit V1 de 30 pinos, com micro-USB e CP2102; a tabela de componentes dizia USB-C e CH340C. A caixa 3D e o esquema da placa já usam o de 30 pinos. Os GPIO usados existem nos dois | Placa e caixa 3D |
+| P-13 | ~~Confirmar qual ESP32 vai na caixa~~ Resolvida em 07/12/2026: é o DevKit V1 de 30 pinos, com micro-USB e CP2102 (o da foto) | — |
 
 ## 10. Histórico
 
@@ -452,3 +452,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 07/12/2026 | Requisito RH-23: espaço da bateria (2 × 18650, TP4056 e TPS63020) na caixa 3D, com o USB-C de carga na parede da direita |
 | 07/12/2026 | Requisitos RH-24 (botões laterais: liga/desliga no GPIO 4, volume no 34 e no 36) e RH-25 (placa caseira). Tabela de pinos com os botões laterais. Caixa 3D com folgas maiores, botões laterais e peças de ajuste. Esquema da placa principal no KiCad em `pcb/` |
 | 07/12/2026 | Medidas das peças (P-11 em parte): caixa 3D e esquema atualizados (anel de 60 dentes, botão de cima do anel 2,5 mm mais para fora, recorte no suporte para os pinos da tela, presilha da tela nos lados e caixa de 94 × 123 × 51 mm, conferida sem peças batendo umas nas outras), placa principal planejada no fundo da caixa (planta em `pcb/planta-placa-principal.svg`). Pendência P-13 (o ESP32 medido é de 30 pinos, com micro-USB) |
+| 07/12/2026 | ESP32 confirmado: DevKit V1 de 30 pinos, micro-USB e CP2102 (P-13). Barra de pinos fêmea de 11 mm: o ESP32 e o microSD sobem 2,5 mm e a caixa fica com 94 × 123 × 53 mm |

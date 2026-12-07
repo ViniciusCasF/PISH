@@ -40,12 +40,12 @@
 
 | Peça | Modelo | Observação para a caixa |
 |---|---|---|
-| Placa | ESP32 DevKit (USB-C, CH340C), módulo ESP32-WROOM-32 | A placa de desenvolvimento é grande para um pulso. A antena do módulo (a ponta sem cobre embaixo) não pode ficar coberta por metal |
+| Placa | ESP32 DevKit V1 de 30 pinos (micro-USB, CP2102), módulo ESP32-WROOM-32 | A placa de desenvolvimento é grande para um pulso. A antena do módulo (a ponta sem cobre embaixo) não pode ficar coberta por metal |
 | Tela | LCD redonda 1,28", 240 × 240, GC9A01, pinos RST, CS, DC, SDA, SCL, GND, VCC | Abertura redonda na frente |
 | Cartão | Breakout microSD 3V (Adafruit 4682 ou compatível) | O cartão precisa ser trocado, então o slot fica acessível, ou a tampa abre |
 | Botões | 4 push buttons de silicone, em cruz | Direita: próxima; esquerda: anterior; cima: confirmar; baixo: voltar e volume |
 | Giratório | Encoder EC11 com clique, no centro da cruz | Precisa de furo para o eixo e espaço para o knob |
-| USB | Conector USB-C do DevKit | Abertura para gravar e alimentar (até a Parte 6, a energia vem só do USB) |
+| USB | Conector micro-USB do DevKit | Abertura para gravar e alimentar (até a Parte 6, a energia vem só do USB) |
 | Bateria (Parte 6) | 2 × 18650 em paralelo, TP4056 com proteção (USB-C) e TPS63020 3,3 V | Cada 18650 mede 18 mm × 65 mm, então as duas juntas são volumosas para um pulso. Ver a decisão em aberto abaixo |
 | Projeto oficial | Botões laterais para ligar/desligar e para o volume (RH-19) | Não estão no protótipo, mas a caixa pode prever o lugar |
 

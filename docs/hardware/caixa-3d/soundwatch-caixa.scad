@@ -144,7 +144,7 @@ bat_fios_h = 3.0;     // fios soldados por cima do TP4056 e do TPS63020
 placa_principal = true; // placa de cobre (ou perfurada) no fundo, com os módulos em barra de pinos fêmea
 placa_e = 1.6;        // espessura da placa de cobre
 placa_apoio = 3.0;    // altura dos pinos do fundo que seguram a placa (parafusos M2)
-barra_femea_h = 8.5;  // MEDIR COM PAQUÍMETRO · altura da barra de pinos fêmea
+barra_femea_h = 11.0; // MEDIDO 07/12/2026 · altura da barra de pinos fêmea
 barra_macho_h = 2.5;  // plástico da barra de pinos macho embaixo do ESP32 e do microSD
 dk_pino1 = 5.8;       // MEDIDO 07/12/2026 (foto) · da ponta da antena até o primeiro pino (EN e D23)
 dk_pinos_n = 15;      // pinos por fileira (DevKit de 30 pinos)
@@ -704,7 +704,7 @@ module fantasma_devkit(zona = true) {
 module fantasma_tela() {
     translate([tela_x, tela_y, z_topo - tela_vidro_e]) {
         color("#111") cylinder(d = tela_vidro_d, h = tela_vidro_e);
-        color("#3b2a8a") translate([0, 0, tela_vidro_e - 0.01]) cylinder(d = tela_ativa_d, h = 0.05);
+        color("#3b2a8a") translate([0, 0, tela_vidro_e - 0.06]) cylinder(d = tela_ativa_d, h = 0.05);
         translate([0, 0, -tela_pcb_e]) color("#1d4fa0") hull() {
             cylinder(d = tela_pcb_d, h = tela_pcb_e);
             translate([-tela_aba_l / 2, tela_pcb_d / 2 + tela_aba - 2, 0]) cube([tela_aba_l, 2, tela_pcb_e]);
