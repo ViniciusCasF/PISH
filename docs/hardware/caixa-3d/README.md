@@ -12,6 +12,7 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 | `exportar.sh` | Gera os STL em `stl/` e as imagens em `previa/` |
 | `stl/` | Peças prontas para imprimir, com as medidas típicas |
 | `previa/` | Imagens: montada, explodida, em corte, engrenagens, lateral (USB-C e cartão), suporte dos botões, base, tampa por baixo e mesa de impressão |
+| `versoes/v1-impressao/` | Cópia congelada da versão enviada para a primeira impressão (07/12/2026), antes das alterações estéticas |
 
 ## Como funciona o anel (RH-22)
 

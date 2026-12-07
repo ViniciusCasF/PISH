@@ -1,0 +1,30 @@
+SoundWatch - caixa de demonstracao - pedido de impressao 3D
+============================================================
+
+Material: PLA (qualquer cor; o anel e as engrenagens podem ser de outra cor)
+Nenhuma peca precisa de suporte. Os STL ja estao na posicao de imprimir.
+
+Configuracao:
+- camada 0,2 mm (anel, pinhao e pinhao_folgado: 0,12 a 0,16 mm)
+- 3 perimetros (paredes), 20% de preenchimento
+- sem "brim" obrigatorio; use se a base ou a moldura levantarem nos cantos
+- nao escalar nenhuma peca (tudo em milimetros, escala 100%)
+
+Pecas e quantidades:
+  base.stl                    1
+  tampa.stl                   1
+  moldura.stl                 1
+  anel.stl                    1   (camada fina)
+  pinhao.stl                  1   (camada fina)
+  pinhao_folgado.stl          1   (camada fina; reserva)
+  suporte_botoes.stl          1
+  presilha_tela.stl           1
+  pino.stl                    4
+  pino_curto1.stl, pino_curto.stl      4 de cada (reserva: 1,0 e 0,5 mm mais curtos)
+  pino_longo.stl, pino_longo1.stl      4 de cada (reserva: 0,5 e 1,0 mm mais longos)
+  tecla_lateral.stl           3
+  tecla_lateral_curto1.stl, tecla_lateral_curto.stl   3 de cada (reserva)
+  tecla_lateral_longo.stl, tecla_lateral_longo1.stl   3 de cada (reserva)
+
+Total aproximado: 180 g de PLA, 13 a 14 h de maquina.
+A peca maior (base) mede 110 x 124 x 44 mm (com as abas da alca).
