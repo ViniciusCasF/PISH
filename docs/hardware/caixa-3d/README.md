@@ -11,43 +11,64 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 | `soundwatch-caixa.scad` | O modelo |
 | `exportar.sh` | Gera os STL em `stl/` e as imagens em `previa/` |
 | `stl/` | Peças prontas para imprimir, com as medidas típicas |
-| `previa/` | Imagens: montada, explodida, lateral (USB-C e cartão), base, tampa por baixo e mesa de impressão |
+| `previa/` | Imagens: montada, explodida, em corte, engrenagens, lateral (USB-C e cartão), suporte dos botões, base, tampa por baixo e mesa de impressão |
+
+## Como funciona o anel (RH-22)
+
+![Vista explodida](previa/explodida.png)
+
+- **Girar:** o anel em volta da tela tem dentes por baixo da moldura.
+  - Os dentes giram um pinhão preso no eixo do EC11.
+  - O EC11 fica embaixo da tela, fora do centro: com o eixo no meio, os fios da tela travariam o giro.
+  - Com as medidas típicas, o anel tem 54 dentes e o pinhão 20. Com um EC11 de 20 posições, são 54 cliques por volta do anel.
+- **Apertar:** o anel fica solto na vertical, apoiado em 4 pinos impressos. Cada pino passa pela tampa e encosta num push button.
+  - Apertar a borda do anel em cima, embaixo, à esquerda ou à direita aperta o botão daquele lado.
+  - As funções continuam as do mapa de controles (RH-18): direita = próxima, esquerda = anterior, cima = confirmar, baixo = voltar e volume.
+- **Centro:** não há botão no centro (a tela fica ali), e o clique do EC11 não é usado.
+  - Hoje a tela do Bluetooth abre segurando esse clique (RH-20). Ela vai precisar de outro gesto: está na pendência P-12 da [documentação](../README.md#9-pendências).
+
+![Corte da caixa](previa/corte.png)
 
 ## A caixa
 
-- **Tamanho com as medidas típicas:** 60 × 97 × 34 mm, sem contar o botão giratório. É maior que um relógio: serve para a apresentação.
-- **Tampa:** janela redonda da tela e, embaixo dela, a cruz de botões com o EC11 no meio.
+- **Tamanho com as medidas típicas:** 77 × 102 × 43 mm, mais 2,5 mm do anel. É maior que um relógio: serve para a apresentação.
 - **Parede do lado esquerdo:** abertura do USB-C e do cartão microSD, com um rebaixo para a unha.
 - **Dentro:**
-  - ESP32 DevKit embaixo da cruz, com a antena virada para a outra ponta da caixa. A ponta da antena não fica embaixo da placa dos botões nem de nenhuma peça de metal.
-  - Breakout microSD embaixo da tela.
-- **Abas no fundo:** rasgo para uma tira de velcro de 20 mm, para prender no pulso na demonstração. Desliga com `alcas = false`.
+  - O ESP32 fica na parte de baixo, embaixo do EC11, com a antena na ponta livre. Não há placa da tela nem placa de botões por cima da antena.
+  - O microSD fica na altura da tela.
+- **Abas no fundo:** rasgo para uma tira de velcro de 20 mm. Desliga com `alcas = false`.
+
+**Peças para imprimir**
 
 | Peça | Quantas | Como imprimir |
 |---|---|---|
 | `base` | 1 | Fundo na mesa |
-| `tampa` | 1 | Já sai virada: a face de fora fica na mesa e as partes de baixo apontam para cima |
-| `tecla` | 4 | Em pé, com a aba na mesa |
-| `botao_giratorio` | 1 | Já sai de cabeça para baixo: o topo fica na mesa |
+| `tampa` | 1 | Já sai virada: a face de fora fica na mesa |
+| `moldura` | 1 | Já sai virada: o topo fica na mesa |
+| `anel` | 1 | Dentes na mesa |
+| `pinhao` | 1 | Deitado |
+| `suporte_botoes` | 1 | Deitado, com as moldurinhas dos botões para cima |
+| `pino` | 4 | Em pé, com a aba na mesa |
 | `presilha_tela` | 1 | Deitada |
 
 - Nenhuma peça precisa de suporte.
-- Configuração sugerida para PLA:
-  - camada de 0,2 mm;
-  - 3 perímetros;
-  - 20% de preenchimento.
-- A folga de encaixe é de 0,3 mm (variável `folga`). Se o serviço de impressão avisar que a máquina dele imprime apertado, suba para 0,4.
+- **Configuração sugerida para PLA:** camada de 0,2 mm (0,12 a 0,16 mm no anel e no pinhão, para os dentes saírem melhores), 3 perímetros e 20% de preenchimento.
+- **Folgas:**
+  - A folga de encaixe é de 0,3 mm (variável `folga`). Se o serviço de impressão avisar que a máquina dele imprime apertado, suba para 0,4.
+  - Se a engrenagem ficar dura, suba `eng_folga` (folga entre os dentes).
 
 **Montagem**
 
-1. **Tela:** o vidro entra no anel embaixo da janela. A presilha prende a placa da tela com 2 parafusos M2 × 6.
-2. **Botões e EC11:** os 4 push buttons e o EC11 vão soldados numa placa perfurada de 40 × 40 mm, com os botões a 6 furos (15,24 mm) do centro.
-   - Fure os 4 cantos da placa a 2,54 mm da borda e prenda nos pinos da tampa com parafusos M2 × 6.
-   - Com a porca do EC11, a placa toda fica presa na tampa.
-3. **Teclas:** entram por baixo da tampa, antes de prender a placa dos botões.
-4. **ESP32 e microSD:** encaixam nos apoios da base. Prenda com uma gota de cola quente ou fita dupla-face.
-   - O ESP32 apoia só nas pontas, onde não há pinos.
-5. **Tampa:** 4 parafusos M3 × 10 auto-atarraxantes nos pilares dos cantos.
+1. **Tela:** o vidro entra no anel embaixo da janela da tampa. A presilha prende a placa da tela, na diagonal, com 2 parafusos M2 × 6.
+2. **Suporte dos botões:**
+   - Encaixe os 4 push buttons e o EC11 nas moldurinhas do suporte. As pernas passam pelos rasgos; solde os fios por baixo.
+   - Dobre as abas de metal do EC11 por baixo para prender.
+   - Corte o eixo do EC11: o console do OpenSCAD mostra o comprimento máximo (9,9 mm a partir da face da rosca, com as medidas típicas).
+3. **Pinos:** coloque os 4 pinos nos furos da tampa, por baixo, antes do suporte.
+4. **Suporte na tampa:** prenda o suporte nos 4 pinos de baixo da tampa com parafusos M2 × 6. A rosca do EC11 passa pelo furo da tampa e termina rente à face de cima.
+5. **Engrenagens:** por cima da tampa, encaixe o pinhão no eixo do EC11 e coloque o anel em volta da janela, com os dentes engrenados.
+6. **ESP32 e microSD:** encaixam nos apoios da base. Prenda com uma gota de cola quente ou fita dupla-face.
+7. **Fechar:** coloque a moldura por cima e feche tudo com 4 parafusos M3 × 18 auto-atarraxantes. Eles passam pela moldura e pela tampa e entram nos pilares da base.
    - O parafuso do canto perto da antena pode ser de nylon, para não ter metal perto dela.
 
 **Ligação:** fios soldados, sem protoboard. Pinos na [tabela de pinos](../README.md#42-pinos).
@@ -60,7 +81,7 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
    - edite as variáveis do topo do arquivo, ou
    - use o painel **Customizer** (menu *Window*).
 4. Escolha a peça na variável `peca`.
-   - `montagem` e `explodida` servem só para ver.
+   - `montagem`, `explodida`, `corte` e `engrenagens` servem só para ver.
    - `placa_impressao` mostra todas as peças na mesa.
 5. Gere o STL:
    - **F5:** prévia;
@@ -69,11 +90,14 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 
 **Pelo terminal:** `./exportar.sh` gera todos os STL e as imagens de uma vez. Use `./exportar.sh so-stl` para gerar só os STL.
 
-**Console do OpenSCAD:** ele mostra o tamanho final da caixa e os avisos (`AVISO: ...`) quando uma medida não fecha. Por exemplo:
+**Console do OpenSCAD:** mostra o tamanho da caixa, os dentes do anel e do pinhão, os cliques por volta e onde cortar o eixo. Quando uma medida não fecha, aparece um `AVISO: ...`.
 
-- botão mais alto que o EC11;
-- tampa grossa demais para a porca;
-- abertura do USB-C invadindo o fundo.
+**O tamanho do anel sai das medidas da tela.** Os botões ficam logo fora da placa da tela e da parte dos 7 pinos dela, e o anel cresce para cobrir os botões. Se a parte dos pinos (`tela_aba`) for menor que os 6 mm típicos, o anel e a caixa diminuem sozinhos.
+
+**Outros ajustes:**
+
+- `lado_giratorio` muda o lado do EC11 em volta da tela (270 = embaixo).
+- `z_pinhao` muda a relação: menos dentes no pinhão dão mais cliques por volta do anel.
 
 ## Medidas para tirar com o paquímetro
 
@@ -84,7 +108,7 @@ Cada item corresponde a uma variável do `.scad`.
 - Comprimento total (`dk_c`). Se o módulo passar da borda da placa, conte até a ponta do módulo.
 - Largura (`dk_l`) e espessura da placa (`dk_pcb`).
 - Altura da peça mais alta em cima da placa, o módulo ou o USB-C (`dk_topo_h`).
-- Espaço embaixo da placa: pinos do header mais os fios soldados (`dk_pinos_h`).
+- Espaço embaixo da placa: pinos do header mais os fios soldados (`dk_pinos_h`). É o que mais pesa na altura da caixa: cortar os pinos ajuda.
 - Borda sem pinos em cada ponta, onde a placa apoia (`dk_apoio`).
 - USB-C:
   - altura do centro acima da placa (`usb_z`);
@@ -95,7 +119,11 @@ Cada item corresponde a uma variável do `.scad`.
 
 - Diâmetro (`tela_vidro_d`) e espessura (`tela_vidro_e`) do vidro, junto com a luz de fundo.
 - Diâmetro (`tela_pcb_d`) e espessura (`tela_pcb_e`) da placa do módulo.
-- Quanto a parte dos 7 pinos passa do círculo (`tela_aba`).
+- Parte dos 7 pinos:
+  - quanto ela passa do círculo (`tela_aba`);
+  - largura (`tela_aba_l`).
+
+  Essas duas definem o tamanho do anel.
 - Altura atrás da placa, com os pinos e os fios (`tela_traseira_h`).
 - Se a placa tem furos de fixação: com eles, dá para trocar a presilha por parafusos.
 
@@ -111,19 +139,19 @@ Cada item corresponde a uma variável do `.scad`.
 **Encoder EC11**
 
 - Lado do corpo (`enc_corpo`).
-- Altura da placa até a face onde começa a rosca (`enc_corpo_h`).
+- Altura da base do corpo até a face onde começa a rosca (`enc_corpo_h`).
 - Comprimento da rosca (`enc_bucha_h`).
-- Espessura da porca (`enc_porca_h`) e a medida entre as faces dela.
-- Comprimento do eixo a partir da face da rosca (`enc_eixo_c`).
 - Tipo do eixo: em D ou serrilhado (`eixo_tipo`). Se for em D, meça a espessura no lado chato (`enc_eixo_chato`).
-- Se tem o pininho de trava ao lado da rosca. Ele pode ser cortado; se ficar, a tampa precisa de um furo para ele.
+- Quantas posições (cliques) ele tem por volta: 20 ou 30.
+- Pinos e abas:
+  - largura da fileira de 3 pinos (`enc_pinos_a`) e da fileira de 2 pinos (`enc_pinos_b`);
+  - distância do centro até cada fileira (`enc_pinos_y`);
+  - distância do centro até cada aba de metal (`enc_abas_x`).
 
 **Push buttons**
 
 - Lado do corpo (`bt_corpo`).
-- Altura da placa até o topo da parte que afunda (`bt_h`).
-- Se têm capa de silicone: o diâmetro da capa. Se tiverem, a capa pode sair pela tampa sem a tecla impressa.
-
-**Outros**
-
-- Espessura da placa perfurada dos botões (`placa_bt_e`).
+- Altura da base até o topo da parte que afunda (`bt_h`).
+- Quanto ele afunda até clicar (`bt_curso`).
+- Distância entre as pernas, de um lado ao outro (`bt_pernas_x`) e do mesmo lado (`bt_pernas_y`).
+- Se têm capa de silicone: com a capa, `bt_h` é medido até o topo dela.
