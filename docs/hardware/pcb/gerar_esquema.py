@@ -83,18 +83,17 @@ def lib_symbol(nome):
     return "\n".join(out)
 
 
-# ESP32 DevKit de 38 pinos (pinagem do ESP32-DevKitC; conferir na placa)
-simbolo("ESP32_DevKit_38", "U", 22.86, [
-    ("1", "3V3", "L"), ("2", "EN", "L"), ("3", "GPIO36_VP", "L"), ("4", "GPIO39_VN", "L"),
-    ("5", "GPIO34", "L"), ("6", "GPIO35", "L"), ("7", "GPIO32", "L"), ("8", "GPIO33", "L"),
-    ("9", "GPIO25", "L"), ("10", "GPIO26", "L"), ("11", "GPIO27", "L"), ("12", "GPIO14", "L"),
-    ("13", "GPIO12", "L"), ("14", "GND", "L"), ("15", "GPIO13", "L"), ("16", "SD2", "L"),
-    ("17", "SD3", "L"), ("18", "CMD", "L"), ("19", "5V", "L"),
-    ("20", "GND", "R"), ("21", "GPIO23", "R"), ("22", "GPIO22", "R"), ("23", "TX0", "R"),
-    ("24", "RX0", "R"), ("25", "GPIO21", "R"), ("26", "GND", "R"), ("27", "GPIO19", "R"),
-    ("28", "GPIO18", "R"), ("29", "GPIO5", "R"), ("30", "GPIO17", "R"), ("31", "GPIO16", "R"),
-    ("32", "GPIO4", "R"), ("33", "GPIO0", "R"), ("34", "GPIO2", "R"), ("35", "GPIO15", "R"),
-    ("36", "SD1", "R"), ("37", "SD0", "R"), ("38", "CLK", "R")])
+# ESP32 DevKit V1 de 30 pinos (DOIT; micro-USB, CP2102), conferido na foto de 07/12/2026.
+# Pino 1 = EN, na ponta da antena; 1 a 15 de um lado, 16 a 30 do outro.
+simbolo("ESP32_DevKit_V1_30", "U", 22.86, [
+    ("1", "EN", "L"), ("2", "VP_GPIO36", "L"), ("3", "VN_GPIO39", "L"), ("4", "D34", "L"),
+    ("5", "D35", "L"), ("6", "D32", "L"), ("7", "D33", "L"), ("8", "D25", "L"),
+    ("9", "D26", "L"), ("10", "D27", "L"), ("11", "D14", "L"), ("12", "D12", "L"),
+    ("13", "D13", "L"), ("14", "GND", "L"), ("15", "VIN", "L"),
+    ("16", "D23", "R"), ("17", "D22", "R"), ("18", "TX0", "R"), ("19", "RX0", "R"),
+    ("20", "D21", "R"), ("21", "D19", "R"), ("22", "D18", "R"), ("23", "D5", "R"),
+    ("24", "TX2_GPIO17", "R"), ("25", "RX2_GPIO16", "R"), ("26", "D4", "R"), ("27", "D2", "R"),
+    ("28", "D15", "R"), ("29", "GND", "R"), ("30", "3V3", "R")])
 simbolo("MicroSD_Breakout", "U", 15.24, [
     ("1", "3V", "L"), ("2", "GND", "L"), ("3", "CLK", "L"), ("4", "DO_DAT0", "L"), ("5", "DI_CMD", "L"),
     ("6", "CS_DAT3", "L"), ("7", "DAT1", "L"), ("8", "DAT2", "L"), ("9", "DET", "L")])
@@ -134,13 +133,13 @@ def peca(ref, sim, valor, x, y, redes, na_placa=True, nao_montar=False, nota="")
 NC = None
 
 # --- Placa principal ---------------------------------------------------
-peca("U1", "ESP32_DevKit_38", "ESP32 DevKit (USB-C, CH340C)", 152.4, 101.6, {
-    "1": "+3V3", "2": NC, "3": "BTN_VOL_DOWN", "4": "SD_DET", "5": "BTN_VOL_UP", "6": "BAT_SENSE",
-    "7": "ENC_A", "8": "ENC_B", "9": "LCD_PWR", "10": "LCD_RST", "11": "LCD_DC", "12": "LCD_SCL",
-    "13": "VIB", "14": "GND", "15": "LCD_SDA", "16": NC, "17": NC, "18": NC, "19": NC,
-    "20": "GND", "21": "SD_MOSI", "22": "BTN_LEFT", "23": NC, "24": NC, "25": "BTN_RIGHT",
-    "26": "GND", "27": "SD_MISO", "28": "SD_SCK", "29": "SD_CS", "30": "BTN_DOWN", "31": "BTN_UP",
-    "32": "BTN_POWER", "33": NC, "34": NC, "35": "LCD_CS", "36": NC, "37": NC, "38": NC})
+peca("U1", "ESP32_DevKit_V1_30", "ESP32 DevKit V1 (30 pinos, micro-USB)", 152.4, 101.6, {
+    "1": NC, "2": "BTN_VOL_DOWN", "3": "SD_DET", "4": "BTN_VOL_UP", "5": "BAT_SENSE",
+    "6": "ENC_A", "7": "ENC_B", "8": "LCD_PWR", "9": "LCD_RST", "10": "LCD_DC", "11": "LCD_SCL",
+    "12": "VIB", "13": "LCD_SDA", "14": "GND", "15": NC,
+    "16": "SD_MOSI", "17": "BTN_LEFT", "18": NC, "19": NC, "20": "BTN_RIGHT", "21": "SD_MISO",
+    "22": "SD_SCK", "23": "SD_CS", "24": "BTN_DOWN", "25": "BTN_UP", "26": "BTN_POWER", "27": NC,
+    "28": "LCD_CS", "29": "GND", "30": "+3V3"})
 
 peca("U2", "MicroSD_Breakout", "Breakout microSD 3V (Adafruit 4682)", 254.0, 50.8, {
     "1": "+3V3", "2": "GND", "3": "SD_SCK", "4": "SD_MISO", "5": "SD_MOSI", "6": "SD_CS",
@@ -201,10 +200,10 @@ peca("BT1", "Bateria_2x18650_Paralelo", "2 × 18650 em paralelo", 345.44, 213.36
 # Textos do esquema
 # ------------------------------------------------------------------
 TEXTOS = [
-    (25.4, 22.86, 2.0, "SoundWatch · esquema da placa principal (proposta 1, 07/12/2026)"),
+    (25.4, 22.86, 2.0, "SoundWatch · esquema da placa principal (proposta 2, 07/12/2026)"),
     (25.4, 30.48, 1.27,
      "Ligações da tabela de pinos (docs/hardware/README.md, seção 4.2). Rótulos iguais = mesma rede.\n"
-     "Pinagem do DevKit de 38 pinos no padrão ESP32-DevKitC: confira na sua placa antes de desenhar a PCB."),
+     "ESP32 DevKit V1 de 30 pinos (micro-USB, CP2102), pinagem conferida na foto de 07/12/2026."),
     (25.4, 38.1, 1.5, "Energia (Parte 6)"),
     (25.4, 172.72, 1.27,
      "JP2 fica ABERTO até a Parte 6: até lá a placa funciona só pelo USB do ESP32.\n"
@@ -228,7 +227,7 @@ TEXTOS = [
 # ------------------------------------------------------------------
 partes = [f'(kicad_sch (version 20230121) (generator eeschema)\n(uuid {ROOT})\n(paper "A3")',
           '(title_block (title "SoundWatch · placa principal") (date "2026-12-07") (rev "1") '
-          '(company "PISH · SoundWatch") (comment 1 "Proposta: conferir pinagens nas peças reais") '
+          '(company "PISH · SoundWatch") (comment 1 "Proposta 2: ESP32 DevKit V1 de 30 pinos") '
           '(comment 2 "Gerado por docs/hardware/pcb/gerar_esquema.py"))',
           "(lib_symbols"]
 usados = sorted({p["sim"] for p in PECAS})

@@ -20,11 +20,11 @@ Pecas e quantidades:
   suporte_botoes.stl          1
   presilha_tela.stl           1
   pino.stl                    4
-  pino_curto.stl              4   (reserva)
-  pino_longo.stl              4   (reserva)
+  pino_curto1.stl, pino_curto.stl      4 de cada (reserva: 1,0 e 0,5 mm mais curtos)
+  pino_longo.stl, pino_longo1.stl      4 de cada (reserva: 0,5 e 1,0 mm mais longos)
   tecla_lateral.stl           3
-  tecla_lateral_curto.stl     3   (reserva)
-  tecla_lateral_longo.stl     3   (reserva)
+  tecla_lateral_curto1.stl, tecla_lateral_curto.stl   3 de cada (reserva)
+  tecla_lateral_longo.stl, tecla_lateral_longo1.stl   3 de cada (reserva)
 
-Total aproximado: 160 g de PLA, 11 a 12 h de maquina.
-A peca maior (base) mede 101 x 117 x 40 mm (com as abas da alca).
+Total aproximado: 180 g de PLA, 13 a 14 h de maquina.
+A peca maior (base) mede 110 x 123 x 42 mm (com as abas da alca).

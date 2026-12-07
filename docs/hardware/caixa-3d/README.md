@@ -2,7 +2,7 @@
 
 Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem hoje. Ele é paramétrico: todas as medidas ficam em variáveis no topo do arquivo.
 
-> **As medidas ainda não foram tiradas.** Os valores marcados `MEDIR COM PAQUÍMETRO` no `.scad` são típicos de catálogo. Meça as peças reais e troque os valores antes de mandar imprimir (lista no fim deste arquivo).
+> **Medidas de 07/12/2026.** ESP32, tela, microSD, EC11, push buttons e TP4056 foram medidos pela equipe (erro de ±1 mm; as folgas cobrem isso). Ainda estão com valores típicos (`MEDIR COM PAQUÍMETRO` no `.scad`): suporte das pilhas, TPS63020, barra de pinos fêmea, plugue do cabo USB e espessura do vidro da tela.
 
 ![Caixa montada](previa/montagem.png)
 
@@ -20,7 +20,7 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 - **Girar:** o anel em volta da tela tem dentes por baixo da moldura.
   - Os dentes giram um pinhão preso no eixo do EC11.
   - O EC11 fica embaixo da tela, fora do centro: com o eixo no meio, os fios da tela travariam o giro.
-  - Com as medidas típicas, o anel tem 54 dentes e o pinhão 20. Com um EC11 de 20 posições, são 54 cliques por volta do anel.
+  - Com as medidas de 07/12/2026, o anel tem 60 dentes e o pinhão 20. Com um EC11 de 20 posições, são 60 cliques por volta do anel.
 - **Apertar:** o anel fica solto na vertical, apoiado em 4 pinos impressos. Cada pino passa pela tampa e encosta num push button.
   - Apertar a borda do anel em cima, embaixo, à esquerda ou à direita aperta o botão daquele lado.
   - As funções continuam as do mapa de controles (RH-18): direita = próxima, esquerda = anterior, cima = confirmar, baixo = voltar e volume.
@@ -31,8 +31,9 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 
 ## A caixa
 
-- **Tamanho com as medidas típicas:** 85 × 117 × 49 mm, mais 2,5 mm do anel. É maior que um relógio: serve para a apresentação.
-  - Sem a bateria (`bateria = false`), a caixa volta para 77 × 102 × 43 mm.
+- **Tamanho:** 94 × 123 × 51 mm, mais 2,5 mm do anel. É maior que um relógio: serve para a apresentação.
+  - A tela medida é maior que a típica (a parte dos pinos passa 8 mm do círculo), então o anel cresceu para 60 dentes. O botão de cima do anel fica 2,5 mm mais para fora, longe dos pinos da tela, e o suporte dos botões tem um recorte para esses pinos. A caixa ficou mais comprida para os botões laterais não baterem no suporte.
+- **Placa principal (RH-25):** 89 × 58,5 mm no fundo, presa em 4 pinos de 3 mm com parafusos M2. O ESP32 e o microSD encaixam em barra de pinos fêmea. Serve a placa de cobre ou uma placa perfurada cortada no mesmo tamanho. Planta em [`../pcb/planta-placa-principal.svg`](../pcb/planta-placa-principal.svg) (escala 1:1, em mm).
 - **Parede do lado esquerdo:** abertura do USB-C e do cartão microSD, com um rebaixo para a unha.
 - **Dentro, no fundo, de baixo para cima:**
   - **ESP32:** fica embaixo do EC11, com a antena na ponta livre. Não há placa da tela nem placa de botões por cima da antena.
@@ -56,9 +57,9 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 | `pinhao_folgado` | 1 (reserva) | Deitado. Use se o `pinhao` ficar duro |
 | `suporte_botoes` | 1 | Deitado, com as moldurinhas dos botões para cima |
 | `pino` | 4 | Em pé, com a aba na mesa |
-| `pino_curto` e `pino_longo` | 4 de cada (reserva) | Em pé. Use se o anel ficar apertando os botões (curto) ou não alcançar (longo) |
+| `pino_curto1`, `pino_curto`, `pino_longo` e `pino_longo1` | 4 de cada (reserva) | Em pé. 1,0 e 0,5 mm mais curtos ou mais longos: use se o anel ficar apertando os botões (curto) ou não alcançar (longo) |
 | `tecla_lateral` | 3 | Em pé, com a aba na mesa |
-| `tecla_lateral_curto` e `tecla_lateral_longo` | 3 de cada (reserva) | Em pé. Mesma ideia dos pinos |
+| `tecla_lateral_curto1`, `tecla_lateral_curto`, `tecla_lateral_longo` e `tecla_lateral_longo1` | 3 de cada (reserva) | Em pé. Mesma ideia dos pinos |
 | `presilha_tela` | 1 | Deitada |
 
 - Nenhuma peça precisa de suporte.
@@ -74,15 +75,15 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 
 **Montagem**
 
-1. **Tela:** o vidro entra no anel embaixo da janela da tampa. A presilha prende a placa da tela, na diagonal, com 2 parafusos M2 × 6.
+1. **Tela:** o vidro entra no anel embaixo da janela da tampa. A presilha prende a placa da tela pelos lados, com 2 parafusos M2 × 6.
 2. **Suporte dos botões:**
    - Encaixe os 4 push buttons e o EC11 nas moldurinhas do suporte. As pernas passam pelos rasgos; solde os fios por baixo.
    - Dobre as abas de metal do EC11 por baixo para prender.
-   - Corte o eixo do EC11: o console do OpenSCAD mostra o comprimento máximo (9,9 mm a partir da face da rosca, com as medidas típicas).
+   - Corte o eixo do EC11: o console do OpenSCAD mostra o comprimento máximo (11,5 mm a partir da face da rosca: o eixo de vocês tem uns 15,5 mm, então cortem uns 4 mm).
 3. **Pinos:** coloque os 4 pinos nos furos da tampa, por baixo, antes do suporte.
 4. **Suporte na tampa:** prenda o suporte nos 4 pinos de baixo da tampa com parafusos M2 × 6. A rosca do EC11 passa pelo furo da tampa e termina uns 0,5 mm abaixo da face de cima.
 5. **Engrenagens:** por cima da tampa, encaixe o pinhão no eixo do EC11 e coloque o anel em volta da janela, com os dentes engrenados.
-6. **ESP32 e microSD:** encaixam nos apoios da base. Prenda com uma gota de cola quente ou fita dupla-face.
+6. **Placa principal:** prenda a placa nos 4 pinos do fundo com parafusos M2 × 6 e encaixe o ESP32 e o microSD nas barras de pinos fêmea. Sem a placa (`placa_principal = false`), a base volta a ter apoios para os módulos soltos.
 7. **Botões laterais:** coloque as 3 teclas nos furos da parede da direita, por dentro (um pedaço de fita por fora segura enquanto monta). Solde os 3 botões na plaquinha, virados para a parede, e encaixe a plaquinha nos trilhos de baixo da tampa.
 8. **Bateria (só na Parte 6):** o suporte das pilhas encaixa entre as 4 cantoneiras, com fita dupla-face; o TP4056 e o TPS63020 encaixam nas guias da faixa do meio.
 9. **Fechar:** coloque a moldura por cima e feche tudo com 4 parafusos M3 × 18 auto-atarraxantes. Eles passam pela moldura e pela tampa e entram nos pilares da base.

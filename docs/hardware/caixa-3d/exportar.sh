@@ -12,13 +12,16 @@ for p in base tampa moldura anel pinhao pinhao_folgado suporte_botoes pino tecla
   echo "STL: $p"
   openscad -D "peca=\"$p\"" -o "stl/$p.stl" "$SCAD"
 done
-# peças pequenas de ajuste: pinos e teclas laterais 0,4 mm mais curtos e mais longos
-for a in curto:-0.4 longo:0.4; do
+# peças pequenas de ajuste: pinos e teclas laterais 0,5 e 1,0 mm mais curtos e mais longos
+for a in curto1:-1.0 curto:-0.5 longo:0.5 longo1:1.0; do
   n=${a%%:*}; v=${a#*:}
   echo "STL: pino_$n, tecla_lateral_$n"
   openscad -D 'peca="pino"' -D "pino_ajuste=$v" -o "stl/pino_$n.stl" "$SCAD"
   openscad -D 'peca="tecla_lateral"' -D "lat_ajuste=$v" -o "stl/tecla_lateral_$n.stl" "$SCAD"
 done
+
+# planta da placa principal em SVG (1:1, em mm), para desenhar a placa no KiCad
+openscad -D 'peca="planta_placa"' -o "../pcb/planta-placa-principal.svg" "$SCAD"
 
 [ "${1:-}" = "so-stl" ] && exit 0
 
@@ -39,3 +42,4 @@ img suporte_botoes  0,0,0,45,0,20,0   suporte-botoes
 img base            0,0,0,50,0,140,0  base
 img tampa           0,0,0,40,0,30,0   tampa-por-baixo
 img placa_impressao 0,0,0,45,0,20,0   placa-impressao
+img planta_placa    0,0,0,0,0,0,0     planta-placa-principal

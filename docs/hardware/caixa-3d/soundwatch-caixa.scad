@@ -22,7 +22,7 @@
 
 /* [Peça para exportar] */
 // montagem, explodida e corte são só para ver; o resto vira STL
-peca = "montagem"; // [montagem, explodida, corte, engrenagens, base, tampa, moldura, anel, pinhao, suporte_botoes, pino, tecla_lateral, presilha_tela, placa_impressao]
+peca = "montagem"; // [montagem, explodida, corte, engrenagens, planta_placa, base, tampa, moldura, anel, pinhao, suporte_botoes, pino, tecla_lateral, presilha_tela, placa_impressao]
 
 /* [Impressão FDM] */
 folga = 0.3;          // folga de encaixe entre peças impressas e as placas
@@ -53,7 +53,7 @@ pino_d = 3.5;         // pinos que levam o aperto do anel até os push buttons
 pino_aba_d = 7.0;     // aba do pino, que segura por baixo da tampa
 pino_aba_e = 1.0;
 lado_giratorio = 270; // direção do EC11 a partir do centro da tela, em graus (270 = embaixo)
-pino_ajuste = 0.0;    // alonga (+) ou encurta (−) os pinos; o exportar.sh gera também −0,4 e +0,4
+pino_ajuste = 0.0;     // alonga (+) ou encurta (−) os pinos; o exportar.sh gera também ±0,5 e ±1,0
 
 /* [Botões laterais (RH-24): liga/desliga e volume, na parede da direita] */
 laterais = true;
@@ -62,20 +62,20 @@ lat_tecla_d = 5.0;    // tecla lateral (parte que aparece)
 lat_aba_d = 8.5;      // aba da tecla, por dentro da parede
 lat_aba_e = 0.8;
 lat_sai = 1.5;        // quanto a tecla sai da parede
-lat_ajuste = 0.0;     // alonga (+) ou encurta (−) a tecla por dentro; o exportar.sh gera também −0,4 e +0,4
+lat_ajuste = 0.0;      // alonga (+) ou encurta (−) a tecla por dentro; o exportar.sh gera também ±0,5 e ±1,0
 lat_placa_e = 1.6;    // MEDIR COM PAQUÍMETRO · espessura da placa perfurada dos botões laterais
 
 /* [ESP32 DevKit (USB-C, CH340C, ESP32-WROOM-32)] */
-dk_c = 55.0;          // MEDIR COM PAQUÍMETRO · comprimento total da placa (incluindo o módulo, se passar da borda)
-dk_l = 28.5;          // MEDIR COM PAQUÍMETRO · largura da placa
+dk_c = 52.0;           // MEDIDO 07/12/2026 · comprimento do ESP32 DevKit V1 de 30 pinos (micro-USB)
+dk_l = 28.0;           // MEDIDO 07/12/2026 · largura (a foto anotava 3,8 cm, mas a escala da foto dá 2,8 cm)
 dk_pcb = 1.6;         // MEDIR COM PAQUÍMETRO · espessura da placa
-dk_topo_h = 3.5;      // MEDIR COM PAQUÍMETRO · peça mais alta em cima da placa (módulo ou USB-C)
+dk_topo_h = 3.5;       // módulo WROOM (~3,2 mm) e o micro-USB
 dk_pinos_h = 11.0;    // MEDIR COM PAQUÍMETRO · espaço embaixo da placa: pinos do header + fios soldados
 dk_apoio = 1.5;       // MEDIR COM PAQUÍMETRO · borda livre de pinos em cada ponta (a placa apoia aí)
-usb_z = 1.6;          // MEDIR COM PAQUÍMETRO · altura do centro do USB-C acima da face de cima da placa
+usb_z = 1.5;           // centro do micro-USB acima da placa (típico)
 usb_desvio = 0.0;     // MEDIR COM PAQUÍMETRO · desvio do USB-C em relação ao centro da largura
-usb_abert_l = 13.0;   // MEDIR COM PAQUÍMETRO · largura do plugue do cabo USB-C (a capa de borracha)
-usb_abert_h = 7.5;    // MEDIR COM PAQUÍMETRO · altura do plugue do cabo USB-C
+usb_abert_l = 12.0;    // capa do plugue micro-USB (típico; medir o cabo)
+usb_abert_h = 8.0;     // capa do plugue micro-USB (típico; medir o cabo)
 modulo_l = 18.0;      // módulo ESP32-WROOM-32 (só para a prévia)
 modulo_c = 25.5;
 antena_c = 6.5;       // ponta do módulo com a antena (sem cobre), só para a prévia
@@ -85,43 +85,44 @@ tela_vidro_d = 36.0;  // MEDIR COM PAQUÍMETRO · diâmetro do painel (vidro)
 tela_vidro_e = 2.0;   // MEDIR COM PAQUÍMETRO · espessura do painel (vidro + luz de fundo)
 tela_ativa_d = 32.4;  // área que acende (datasheet do painel 1,28")
 tela_janela_d = 33.4; // abertura na tampa: área ativa + 1 mm
-tela_pcb_d = 39.0;    // MEDIR COM PAQUÍMETRO · diâmetro da placa do módulo
+tela_pcb_d = 38.0;     // MEDIDO 07/12/2026 · placa redonda (vidro de 36 mm + borda azul)
 tela_pcb_e = 1.6;     // MEDIR COM PAQUÍMETRO · espessura da placa do módulo
-tela_aba = 6.0;       // MEDIR COM PAQUÍMETRO · quanto a parte dos 7 pinos passa do círculo da placa
-tela_aba_l = 20.0;    // MEDIR COM PAQUÍMETRO · largura da parte dos pinos
-tela_traseira_h = 10.0; // MEDIR COM PAQUÍMETRO · altura atrás da placa (pinos do header + fios)
+tela_aba = 8.0;        // MEDIDO 07/12/2026 · comprimento total de 46 mm menos a placa redonda de 38 mm
+tela_aba_l = 24.0;     // MEDIDO 07/12/2026 · largura da parte dos 7 pinos (tem 2 furos de fixação)
+tela_traseira_h = 10.5; // MEDIDO 07/12/2026 · barra de pinos atrás da placa (~2,5 mm de plástico + 6 mm de pino) + fios
 presilha_r = 23.0;    // distância do centro da tela até os pinos da presilha (fica fora da placa)
 
 /* [Breakout microSD (Adafruit 4682 ou compatível)] */
-sd_c = 23.0;          // MEDIR COM PAQUÍMETRO · comprimento, na direção em que o cartão entra
-sd_l = 19.0;          // MEDIR COM PAQUÍMETRO · largura
+sd_c = 23.5;           // MEDIDO 07/12/2026 · placa na direção do cartão (25 mm com o cartão para fora)
+sd_l = 26.0;           // MEDIDO 07/12/2026 · largura, na direção da fileira de 9 pinos
 sd_pcb = 1.6;         // MEDIR COM PAQUÍMETRO · espessura da placa
-sd_soquete_h = 1.9;   // MEDIR COM PAQUÍMETRO · altura do soquete do cartão acima da placa
+sd_soquete_h = 2.0;    // soquete push-push (típico)
 sd_soquete_l = 14.0;  // largura do soquete (só para a prévia)
 sd_traseira_h = 6.0;  // MEDIR COM PAQUÍMETRO · fios soldados por cima da placa
 sd_apoio_h = 3.0;     // altura dos trilhos embaixo da placa (solda dos pinos)
-sd_cartao_sai = 2.5;  // MEDIR COM PAQUÍMETRO · quanto o cartão encaixado passa da borda da placa
-sd_abert_l = 14.0;    // abertura do cartão na parede (cartão tem 11 mm)
-sd_abert_h = 4.0;
+sd_cartao_sai = 1.5;   // MEDIDO 07/12/2026 · o cartão encaixado passa uns 1,5 mm da borda
+sd_abert_l = 15.0;     // abertura do cartão na parede (cartão tem 11 mm; push-push)
+sd_abert_h = 5.0;      // abertura do cartão na parede
 
 /* [Encoder EC11 e push buttons] */
-enc_corpo = 12.5;     // MEDIR COM PAQUÍMETRO · lado do corpo do EC11
-enc_corpo_h = 6.5;    // MEDIR COM PAQUÍMETRO · da base do corpo até a face onde começa a rosca
+enc_corpo = 12.0;      // MEDIDO 07/12/2026 · corpo de 12 mm (14 mm com as abas de metal)
+enc_corpo_h = 6.5;     // MEDIDO 07/12/2026 · base do corpo até a face da rosca (estimado na foto, ±1 mm)
 enc_bucha_d = 7.0;    // rosca M7 do EC11
-enc_bucha_h = 5.0;    // MEDIR COM PAQUÍMETRO · comprimento da rosca
+enc_bucha_h = 6.5;     // MEDIDO 07/12/2026 · rosca (estimado na foto, ±1 mm; total da base até a ponta do eixo: 22 mm)
 enc_eixo_d = 6.0;     // diâmetro do eixo
 enc_eixo_chato = 4.5; // MEDIR COM PAQUÍMETRO · espessura do eixo no lado chato (eixo em D)
-eixo_tipo = "D";      // [D, estriado] eixo com lado chato ou serrilhado
+eixo_tipo = "estriado"; // [D, estriado] eixo serrilhado com fenda (foto de 07/12/2026)
 enc_pinos_a = 5.0;    // MEDIR COM PAQUÍMETRO · largura da fileira de 3 pinos (A, comum, B)
 enc_pinos_b = 5.0;    // MEDIR COM PAQUÍMETRO · largura da fileira de 2 pinos (clique)
 enc_pinos_y = 7.0;    // MEDIR COM PAQUÍMETRO · distância do centro até cada fileira de pinos
-enc_abas_x = 6.0;     // MEDIR COM PAQUÍMETRO · distância do centro até cada aba de metal
-bt_corpo = 6.0;       // MEDIR COM PAQUÍMETRO · lado do corpo do push button
-bt_h = 5.0;           // MEDIR COM PAQUÍMETRO · altura do botão, da base até o topo da parte que afunda
+enc_abas_x = 7.0;      // MEDIDO 07/12/2026 · abas de metal nas laterais (14 mm de uma à outra)
+bt_corpo = 8.0;        // MEDIDO 07/12/2026 · push button de 8 × 8 mm
+bt_h = 6.0;            // MEDIDO 07/12/2026 · da base até o topo da parte que afunda
 bt_curso = 0.5;       // MEDIR COM PAQUÍMETRO · quanto o botão afunda até clicar
-bt_pernas_x = 6.5;    // MEDIR COM PAQUÍMETRO · distância entre as pernas, de um lado ao outro
-bt_pernas_y = 4.5;    // MEDIR COM PAQUÍMETRO · distância entre as pernas do mesmo lado
+bt_pernas_x = 8.0;     // MEDIDO 07/12/2026 · pernas nas bordas do corpo, dobradas para fora
+bt_pernas_y = 5.0;     // distância entre as pernas do mesmo lado (estimado)
 suporte_e = 2.0;      // espessura do suporte impresso dos botões e do EC11
+bt_extra_aba = 2.5;   // o botão de cima (lado dos pinos da tela) fica mais para fora, longe dos pinos dela
 suporte_traseira_h = 3.0; // pernas soldadas e fios embaixo do suporte
 
 /* [Bateria (Parte 6: só o espaço; nada fica ligado antes disso)] */
@@ -129,15 +130,25 @@ bateria = true;       // reserva o espaço do suporte 2 × 18650, do TP4056 e do
 bat_c = 77.0;         // MEDIR COM PAQUÍMETRO · comprimento do suporte de 2 × 18650
 bat_l = 41.0;         // MEDIR COM PAQUÍMETRO · largura do suporte
 bat_h = 20.5;         // MEDIR COM PAQUÍMETRO · altura do suporte com as pilhas
-tp_c = 26.0;          // MEDIR COM PAQUÍMETRO · comprimento do TP4056 (na direção do USB-C)
-tp_l = 17.5;          // MEDIR COM PAQUÍMETRO · largura do TP4056
-tp_pcb = 1.6;         // MEDIR COM PAQUÍMETRO · espessura da placa do TP4056
-tp_usb_z = 1.6;       // MEDIR COM PAQUÍMETRO · altura do centro do USB-C acima da placa do TP4056
+tp_c = 39.0;           // MEDIDO 07/12/2026 · TP4056 na direção do USB-C, com o conector
+tp_l = 20.0;           // MEDIDO 07/12/2026 · largura do TP4056
+tp_pcb = 1.0;          // espessura da placa do TP4056 (4 mm com o USB-C, medido)
+tp_usb_z = 1.5;        // centro do USB-C acima da placa
 tp_apoio = 3.0;       // trilhos embaixo do TP4056 (solda e fios)
-tps_c = 22.0;         // MEDIR COM PAQUÍMETRO · comprimento do módulo TPS63020
-tps_l = 17.0;         // MEDIR COM PAQUÍMETRO · largura do módulo TPS63020
+tps_c = 17.0;          // MEDIR COM PAQUÍMETRO · TPS63020 no comprimento da caixa (deitado de lado)
+tps_l = 22.0;          // MEDIR COM PAQUÍMETRO · TPS63020 na largura da caixa
 tps_h = 4.0;          // MEDIR COM PAQUÍMETRO · altura do TPS63020 com as peças
 bat_fios_h = 3.0;     // fios soldados por cima do TP4056 e do TPS63020
+
+/* [Placa principal (RH-25)] */
+placa_principal = true; // placa de cobre (ou perfurada) no fundo, com os módulos em barra de pinos fêmea
+placa_e = 1.6;        // espessura da placa de cobre
+placa_apoio = 3.0;    // altura dos pinos do fundo que seguram a placa (parafusos M2)
+barra_femea_h = 8.5;  // MEDIR COM PAQUÍMETRO · altura da barra de pinos fêmea
+barra_macho_h = 2.5;  // plástico da barra de pinos macho embaixo do ESP32 e do microSD
+dk_pino1 = 5.8;       // MEDIDO 07/12/2026 (foto) · da ponta da antena até o primeiro pino (EN e D23)
+dk_pinos_n = 15;      // pinos por fileira (DevKit de 30 pinos)
+dk_fileiras = 25.4;   // distância entre as duas fileiras de pinos
 
 $fn = 64;
 
@@ -150,7 +161,7 @@ margem_aba = aba_e + folga + 0.5;   // afasta as peças da aba de encaixe da tam
 // Botões embaixo do anel, fora da placa da tela e da parte dos pinos dela
 bt_r = tela_pcb_d / 2 + tela_aba + bt_corpo / 2 - 0.5;
 // Engrenagem do anel: o pé dos dentes fica fora dos pinos dos botões
-z_anel = ceil(2 * (bt_r + pino_aba_d / 2 + 0.5 + 1.25 * eng_m) / eng_m);
+z_anel = ceil(2 * (bt_r + bt_extra_aba + pino_d / 2 + 1.0 + 1.25 * eng_m) / eng_m);
 anel_rp = z_anel * eng_m / 2;
 anel_ra = anel_rp + eng_m;
 anel_rf = anel_rp - 1.25 * eng_m;
@@ -168,8 +179,8 @@ pinhao_e = bolso_h - 0.6;
 
 // O suporte dos botões e do EC11 fica a esta profundidade abaixo da tampa:
 // a rosca do EC11 termina rente à face de cima da tampa (o pinhão encosta na tampa)
-// (+0,5 mm: se o EC11 for um pouco mais alto que o medido, a rosca ainda não passa da tampa)
-sup_prof = max(enc_corpo_h + enc_bucha_h - tampa_e + 0.5, bt_h + pino_aba_e + 1);
+// (+1 mm: se o EC11 for até 1 mm mais alto que o medido, a rosca ainda não passa da tampa)
+sup_prof = max(enc_corpo_h + enc_bucha_h - tampa_e + 1.0, bt_h + pino_aba_e + 1);
 pino_baixo = sup_prof - bt_h - pino_aba_e - 0.1 + pino_ajuste;   // pino abaixo da aba
 pino_cima = tampa_e + anel_b0 - 0.1;              // pino acima da aba
 sup_rin = bt_r - bt_corpo / 2 - 1.5;
@@ -188,7 +199,11 @@ meio_y0 = dk_y1 + 1.5;               // começo da faixa do meio
 meio_l = max(sd_l, tp_l, tps_l) + 2 * guia;
 bat_y0 = meio_y0 + meio_l + 1.5;     // começo do suporte das pilhas (já com a guia)
 in_L = max(dk_c + 1.0, 2 * (r_bolso_anel + 1), 2 * (sup_rout + margem_aba),
-           bateria ? bat_c + 2 * guia + 1 : 0);
+           bateria ? bat_c + 2 * guia + 1 : 0,
+           bateria ? 0.5 + sd_c + 1.5 + tps_c + 1.5 + tp_c + 0.5 : 0,
+           // botões laterais: tecla, push button, plaquinha e trilho entre o suporte dos botões e a parede
+           laterais ? max(r_bolso_anel + 1, sup_rout + margem_aba) + sup_rout
+                      + lat_aba_e + 1.4 + 0.1 + bt_h + lat_placa_e + folga + 1.6 + 1.0 : 0);
 // tela encostada no lado x = 0, para o EC11 ficar longe da antena (na ponta x = dk_c)
 tela_x = max(r_bolso_anel + 1, sup_rout + margem_aba);
 gx = cos(lado_giratorio) * dist_eng;
@@ -202,26 +217,40 @@ enc_x = tela_x + gx;
 enc_y = tela_y + gy;
 
 pilha_cima = max(sup_prof + suporte_e + suporte_traseira_h, tela_vidro_e + tela_pcb_e + tela_traseira_h);
-pilha_dk = dk_pinos_h + dk_pcb + dk_topo_h;
-pilha_sd = sd_apoio_h + sd_pcb + max(sd_soquete_h, sd_traseira_h);
-pilha_tp = tp_apoio + tp_pcb + max(3.5, tps_h) + bat_fios_h;
+placa_topo = placa_apoio + placa_e;                     // face de cima da placa, acima do fundo
+modulo_alt = placa_topo + barra_femea_h + barra_macho_h;  // fundo do ESP32 e do microSD, acima do fundo
+pilha_dk = (placa_principal ? modulo_alt : dk_pinos_h) + dk_pcb + dk_topo_h;
+pilha_sd = placa_principal ? modulo_alt + sd_pcb + sd_soquete_h + 1 : sd_apoio_h + sd_pcb + max(sd_soquete_h, sd_traseira_h);
+pilha_tp = (placa_principal ? placa_topo + 2.5 : tp_apoio) + tp_pcb + max(3.5, tps_h) + bat_fios_h;
 in_H = pilha_cima + max(pilha_dk, pilha_sd, bateria ? bat_h + 0.5 : 0, bateria ? pilha_tp : 0) + 1.5;
 z_topo = fundo + in_H;          // topo da parede = face de baixo da tampa
 z_tampa = z_topo + tampa_e;     // face de cima da tampa
 
 // ESP32 na parte de baixo (perto do EC11), sem bater no pilar do canto
-dk_z = fundo + dk_pinos_h;
+dk_z = fundo + (placa_principal ? modulo_alt : dk_pinos_h);
 // microSD com o cartão virado para a parede x = 0 (na faixa do meio, se houver bateria)
 sd_x0 = 0.5;
 sd_y0 = bateria ? meio_y0 + guia : max(tela_y - sd_l / 2, dk_y1 + 2);
-sd_z = fundo + sd_apoio_h;
+sd_z = fundo + (placa_principal ? modulo_alt : sd_apoio_h);
 // bateria: suporte centrado no comprimento
 bat_x0 = (in_L - bat_c) / 2;
 // TP4056 com o USB-C de carga na parede x = in_L; TPS63020 entre o microSD e o TP4056
 tp_x0 = in_L - 0.5 - tp_c;
 tp_y0 = meio_y0 + guia;
-tp_z = fundo + tp_apoio;
+tp_z = fundo + (placa_principal ? placa_topo + 0.5 : tp_apoio);
 tps_x0 = (sd_x0 + sd_c + tp_x0 - tps_c) / 2;
+tps_z = fundo + (placa_principal ? placa_topo + 2.5 : 0.5);
+// placa principal: do ESP32 até o fim da faixa do meio, fora dos pilares dos cantos
+pp_x0 = 0.5;
+pp_x1 = in_L - 0.5;
+pp_y0 = pilar + 0.5;
+pp_y1 = meio_y0 + meio_l;
+pp_z = fundo + placa_apoio;
+function furos_placa() = [[pp_x0 + 3.5, pp_y0 + 3.5], [pp_x1 - 3.5, pp_y0 + 3.5],
+                          [pp_x0 + 3.5, pp_y1 - 3.5], [pp_x1 - 3.5, pp_y1 - 3.5]];
+// pinos do ESP32 (x de cada pino; a antena fica na ponta x = dk_x0 + dk_c)
+function dk_pino_x(i) = dk_x0 + dk_c - dk_pino1 - i * 2.54;
+dk_fila_y = [(dk_y0 + dk_y1) / 2 - dk_fileiras / 2, (dk_y0 + dk_y1) / 2 + dk_fileiras / 2];
 tps_y0 = meio_y0 + guia;
 carga_zc = tp_z + tp_pcb + tp_usb_z;
 carga_yc = tp_y0 + tp_l / 2;
@@ -235,8 +264,8 @@ usb_yc = (dk_y0 + dk_y1) / 2 + usb_desvio;
 sd_zc = sd_z + sd_pcb + sd_soquete_h / 2;
 eixo_max = enc_bucha_h + bolso_h - 0.3;
 // botões laterais: a plaquinha fica pendurada na tampa, a tecla atravessa a parede x = in_L
-lat_nub = 0.4 + lat_ajuste;                        // pino atrás da aba da tecla
-lat_xf = in_L - lat_aba_e - 0.4 - 0.1 - bt_h;      // face da plaquinha onde ficam os botões
+lat_nub = 1.4 + lat_ajuste;                        // pino atrás da aba da tecla (dá para encurtar até 1,0 mm)
+lat_xf = in_L - lat_aba_e - 1.4 - 0.1 - bt_h;      // face da plaquinha onde ficam os botões
 lat_z = z_topo - aba_h - lat_aba_d / 2 - 0.6;      // altura do centro das teclas (abaixo da aba da tampa)
 lat_y0 = tela_y + min(lat_pos) - 7;
 lat_y1 = tela_y + max(lat_pos) + 7;
@@ -250,6 +279,7 @@ echo(str("Botões a ", bt_r, " mm do centro da tela · EC11 a ", dist_eng, " mm"
 if (laterais) echo(str("Botões laterais: plaquinha perfurada de ", lat_y1 - lat_y0, " x ", z_topo - 0.2 - lat_zb, " mm, botões a ", lat_pos, " mm do centro da tela"));
 if (laterais && lat_y1 + 2.5 > in_W - pilar)
     echo("AVISO: os botões laterais batem no pilar do canto. Diminua lat_pos.");
+if (placa_principal) echo(str("Placa principal: ", pp_x1 - pp_x0, " x ", pp_y1 - pp_y0, " mm, presa em ", len(furos_placa()), " pinos de ", placa_apoio, " mm"));
 if (bateria) echo(str("Bateria: suporte a ", bat_y0 - (dk_y0 + (dk_l + modulo_l) / 2), " mm do módulo do ESP32 · USB-C de carga na parede da direita"));
 if (bateria && tps_x0 < sd_x0 + sd_c + guia)
     echo("AVISO: o TPS63020 não cabe entre o microSD e o TP4056. Confira tps_c, sd_c e tp_c.");
@@ -283,9 +313,9 @@ function centros_pilares() = [
     [pilar / 2, in_W - pilar / 2], [in_L - pilar / 2, in_W - pilar / 2]];
 
 // botões: direita (próxima), cima (confirmar), esquerda (anterior), baixo (voltar)
-function posicoes_botoes() = [for (a = [0, 90, 180, 270]) [bt_r * cos(a), bt_r * sin(a)]];
+function posicoes_botoes() = [for (a = [0, 90, 180, 270]) let(r = a == 90 ? bt_r + bt_extra_aba : bt_r) [r * cos(a), r * sin(a)]];
 // pinos da presilha da tela, na diagonal (fora dos botões e da parte dos pinos)
-function posicoes_presilha() = [for (a = [45, 225]) [presilha_r * cos(a), presilha_r * sin(a)]];
+function posicoes_presilha() = [for (a = [0, 180]) [presilha_r * cos(a), presilha_r * sin(a)]];
 // pinos que seguram o suporte dos botões (relativos ao centro da tela)
 function posicoes_suporte() = concat(
     [for (a = [135, 315]) [bt_r * cos(a), bt_r * sin(a)]],
@@ -339,23 +369,29 @@ module base() {
                     caixa_arred(in_L, in_W, in_H + 1, max(raio_canto - parede, 0.5));
             }
             cantos_pilares() cube([pilar, pilar, z_topo]);
+            if (placa_principal)
+                for (f = furos_placa()) translate([f[0], f[1], fundo - 0.01]) cylinder(d = 6, h = placa_apoio + 0.01);
             // apoios do ESP32 nas duas pontas (a placa apoia só na borda sem pinos)
-            for (xa = [[0, dk_x0 + dk_apoio], [dk_x0 + dk_c - dk_apoio, dk_x0 + dk_c + 0.5]]) {
+            if (!placa_principal) for (xa = [[0, dk_x0 + dk_apoio], [dk_x0 + dk_c - dk_apoio, dk_x0 + dk_c + 0.5]]) {
                 translate([xa[0], dk_y0 - 1.0 - 1.2, fundo - 0.01])
                     cube([xa[1] - xa[0], dk_l + 2.0 + 2.4, dk_pinos_h + 0.01]);
                 for (yg = [dk_y0 - 1.0 - 1.2, dk_y1 + 1.0])
                     translate([xa[0], yg, fundo]) cube([xa[1] - xa[0], 1.2, dk_pinos_h + dk_pcb + 1.0]);
             }
             // trilhos do microSD
-            for (yr = [sd_y0, sd_y0 + sd_l - 1.5])
-                translate([0, yr, fundo - 0.01]) cube([sd_x0 + sd_c, 1.5, sd_apoio_h + 0.01]);
-            for (yg = [sd_y0 - 0.8 - 1.2, sd_y0 + sd_l + 0.8])
-                translate([0, yg, fundo]) cube([sd_x0 + sd_c * 0.6, 1.2, sd_apoio_h + sd_pcb + 0.8]);
+            if (!placa_principal) {
+                for (yr = [sd_y0, sd_y0 + sd_l - 1.5])
+                    translate([0, yr, fundo - 0.01]) cube([sd_x0 + sd_c, 1.5, sd_apoio_h + 0.01]);
+                for (yg = [sd_y0 - 0.8 - 1.2, sd_y0 + sd_l + 0.8])
+                    translate([0, yg, fundo]) cube([sd_x0 + sd_c * 0.6, 1.2, sd_apoio_h + sd_pcb + 0.8]);
+            }
             if (alcas) for (lado = [0, 1]) alca(lado);
             if (bateria) bateria_apoios();
         }
         for (c = centros_pilares())
             translate([c[0], c[1], z_topo - 12]) cylinder(d = pilar_furo, h = 13);
+        if (placa_principal)
+            for (f = furos_placa()) translate([f[0], f[1], fundo + 0.6]) cylinder(d = 1.6, h = placa_apoio + 1);
         // abertura do USB-C
         translate([-parede - 1, usb_yc, usb_zc])
             rotate([0, 90, 0]) rotate([0, 0, 90])
@@ -387,22 +423,24 @@ module bateria_apoios() {
             cube([1.2, 8.2, hg]);
         translate([cx == 0 ? x : x - 7, y, fundo - 0.01]) cube([8.2, 1.2, hg]);
     }
-    for (yr = [tp_y0, tp_y0 + tp_l - 1.5])
-        translate([tp_x0 + 3, yr, fundo - 0.01]) cube([tp_c - 3, 1.5, tp_apoio + 0.01]);
-    for (yg = [tp_y0 - guia, tp_y0 + tp_l + folga])
-        translate([tp_x0 + tp_c * 0.4, yg, fundo]) cube([tp_c * 0.6 + 0.5, 1.2, tp_apoio + tp_pcb + 0.8]);
-    for (yg = [tps_y0 - guia, tps_y0 + tps_l + folga])
-        translate([tps_x0, yg, fundo]) cube([tps_c, 1.2, 2.5]);
+    if (!placa_principal) {
+        for (yr = [tp_y0, tp_y0 + tp_l - 1.5])
+            translate([tp_x0 + 3, yr, fundo - 0.01]) cube([tp_c - 3, 1.5, tp_apoio + 0.01]);
+        for (yg = [tp_y0 - guia, tp_y0 + tp_l + folga])
+            translate([tp_x0 + tp_c * 0.4, yg, fundo]) cube([tp_c * 0.6 + 0.5, 1.2, tp_apoio + tp_pcb + 0.8]);
+        for (yg = [tps_y0 - guia, tps_y0 + tps_l + folga])
+            translate([tps_x0, yg, fundo]) cube([tps_c, 1.2, 2.5]);
+    }
 }
 
 module alca(lado) {
     comp = alca_rasgo + 8;
     sai = 8;
     e = fundo + 1;
-    x0 = lado == 0 ? -parede - sai : in_L + parede - raio_canto;
+    x0 = lado == 0 ? -parede - sai : in_L + 0.5;   // a aba termina dentro da parede, sem entrar na caixa
     difference() {
         translate([x0, in_W / 2 - comp / 2, 0])
-            caixa_arred(sai + raio_canto, comp, e, 2);
+            caixa_arred(sai + parede - 0.5, comp, e, 2);
         translate([lado == 0 ? -parede - sai / 2 - 1.5 : in_L + parede + sai / 2 - 1.5,
                    in_W / 2 - alca_rasgo / 2, -1])
             cube([3, alca_rasgo, e + 2]);
@@ -431,8 +469,8 @@ module tampa() {
                 // anel que centraliza o vidro da tela
                 translate([0, 0, z_topo - tela_vidro_e])
                     difference() {
-                        cylinder(d = tela_vidro_d + 1.0 + 2.4, h = tela_vidro_e + 0.01);
-                        translate([0, 0, -1]) cylinder(d = tela_vidro_d + 1.0, h = tela_vidro_e + 2);
+                        cylinder(d = tela_vidro_d + 2.0 + 2.4, h = tela_vidro_e + 0.01);
+                        translate([0, 0, -1]) cylinder(d = tela_vidro_d + 2.0, h = tela_vidro_e + 2);
                     }
                 for (p = posicoes_presilha())
                     translate([p[0], p[1], z_topo - tela_vidro_e - tela_pcb_e])
@@ -583,14 +621,18 @@ module suporte_botoes() {
                             cube([enc_corpo + 14, enc_corpo + 14, suporte_e]);
                 }
             }
+            // base embaixo de cada push button (o de cima fica mais para fora)
+            for (p = posicoes_botoes()) translate([p[0], p[1], -suporte_e])
+                rotate([0, 0, atan2(p[1], p[0])])
+                    translate([-bt_corpo / 2 - 3, -bt_corpo / 2 - 3, 0]) cube([bt_corpo + 6, bt_corpo + 6, suporte_e]);
             // moldurinhas que posicionam cada push button
             for (p = posicoes_botoes()) translate([p[0], p[1], 0])
                 rotate([0, 0, atan2(p[1], p[0])])
                     difference() {
-                        translate([-bt_corpo / 2 - folga - 1, -bt_corpo / 2 - folga - 1, -0.01])
-                            cube([bt_corpo + 2 * folga + 2, bt_corpo + 2 * folga + 2, 1.2]);
-                        translate([-bt_corpo / 2 - folga, -bt_corpo / 2 - folga, -1])
-                            cube([bt_corpo + 2 * folga, bt_corpo + 2 * folga, 3]);
+                        translate([-bt_corpo / 2 - 1.0 - 1, -bt_corpo / 2 - 1.0 - 1, -0.01])
+                            cube([bt_corpo + 2 * 1.0 + 2, bt_corpo + 2 * 1.0 + 2, 1.2]);
+                        translate([-bt_corpo / 2 - 1.0, -bt_corpo / 2 - 1.0, -1])
+                            cube([bt_corpo + 2 * 1.0, bt_corpo + 2 * 1.0, 3]);
                         // saída das pernas, que podem passar do corpo
                         for (s = [-1, 1]) translate([s * (bt_corpo / 2 + 0.5) - 1.5, -bt_corpo / 2 + 0.5, -1])
                             cube([3, bt_corpo - 1, 3]);
@@ -598,19 +640,22 @@ module suporte_botoes() {
             // moldurinha do EC11
             translate([gx, gy, 0]) rotate([0, 0, lado_giratorio + 90])
                 difference() {
-                    translate([-enc_corpo / 2 - folga - 1, -enc_corpo / 2 - folga - 1, -0.01])
-                        cube([enc_corpo + 2 * folga + 2, enc_corpo + 2 * folga + 2, 1.5]);
-                    translate([-enc_corpo / 2 - folga, -enc_corpo / 2 - folga, -1])
-                        cube([enc_corpo + 2 * folga, enc_corpo + 2 * folga, 3]);
+                    translate([-enc_corpo / 2 - 1.0 - 1, -enc_corpo / 2 - 1.0 - 1, -0.01])
+                        cube([enc_corpo + 2 * 1.0 + 2, enc_corpo + 2 * 1.0 + 2, 1.5]);
+                    translate([-enc_corpo / 2 - 1.0, -enc_corpo / 2 - 1.0, -1])
+                        cube([enc_corpo + 2 * 1.0, enc_corpo + 2 * 1.0, 3]);
                     // passagem das abas de metal
                     for (s = [-1, 1]) translate([s * (enc_corpo / 2 + 0.5) - 1.5, -2, -1]) cube([3, 4, 3]);
                 }
         }
+        // recorte para os pinos e os fios da tela (a parte dos pinos fica para cima, em +y)
+        translate([-tela_aba_l / 2 - 1, tela_pcb_d / 2 - 2, -suporte_e - 1])
+            cube([tela_aba_l + 2, tela_aba + 2, suporte_e + 4]);
         // furos das pernas dos push buttons (rasgos, para aceitar variação)
         for (p = posicoes_botoes()) translate([p[0], p[1], -suporte_e - 1])
             rotate([0, 0, atan2(p[1], p[0])])
-                for (sx = [-1, 1]) translate([sx * bt_pernas_x / 2 - 0.7, -bt_pernas_y / 2 - 0.7, 0])
-                    cube([1.4, bt_pernas_y + 1.4, suporte_e + 2]);
+                for (sx = [-1, 1]) translate([sx * bt_pernas_x / 2 - 1.2, -bt_pernas_y / 2 - 1.0, 0])
+                    cube([2.4, bt_pernas_y + 2.0, suporte_e + 2]);
         // EC11: fileiras de pinos e abas de metal
         translate([gx, gy, -suporte_e - 1]) rotate([0, 0, lado_giratorio + 90]) {
             translate([-enc_pinos_a / 2 - 1, -enc_pinos_y - 0.8, 0]) cube([enc_pinos_a + 2, 1.6, suporte_e + 2]);
@@ -647,8 +692,8 @@ module fantasma_devkit(zona = true) {
             color("#2b2b2b") translate([modulo_c - antena_c, 0, 0]) cube([antena_c, modulo_l, 0.8]);
         }
         color("silver") translate([-0.5, dk_l / 2 + usb_desvio - 4.5, dk_pcb]) cube([7.5, 9, 3.2]);
-        color("#222") for (yy = [1.27, dk_l - 1.27 - 2.54])
-            translate([dk_c / 2 - 24, yy, -8.5]) cube([48, 2.54, 8.5]);
+        color("#222") for (yy = dk_fila_y) translate([dk_pino_x(dk_pinos_n - 1) - dk_x0 - 1.27, yy - dk_y0 - 1.27, -barra_macho_h])
+            cube([(dk_pinos_n - 1) * 2.54 + 2.54, 2.54, barra_macho_h]);
     }
     // zona da antena: sem metal em volta
     if (zona) color([0.2, 0.9, 0.3, 0.25])
@@ -694,7 +739,7 @@ module fantasma_bateria() {
         color("silver") translate([tp_c - 7, tp_l / 2 - 4.5, tp_pcb]) cube([7.5, 9, 3.2]);
         color("#333") translate([6, 4, tp_pcb]) cube([5, 5, 1.5]);
     }
-    translate([tps_x0, tps_y0, fundo + 0.5]) {
+    translate([tps_x0, tps_y0, tps_z]) {
         color("#5b2a86") cube([tps_c, tps_l, 1.6]);
         color("#333") translate([tps_c / 2 - 2, tps_l / 2 - 2, 1.6]) cube([4, 4, tps_h - 1.6]);
     }
@@ -711,6 +756,76 @@ module fantasma_laterais() {
 module teclas_laterais_montadas() {
     for (yy = lat_pos) translate([in_L - lat_aba_e - max(lat_nub, 0), tela_y + yy, lat_z])
         rotate([0, 90, 0]) color("#e07b39") tecla_lateral();
+}
+
+module fantasma_placa() {
+    difference() {
+        color("#2e7d32") translate([pp_x0, pp_y0, pp_z]) cube([pp_x1 - pp_x0, pp_y1 - pp_y0, placa_e]);
+        for (f = furos_placa()) translate([f[0], f[1], pp_z - 1]) cylinder(d = 2.4, h = placa_e + 2);
+    }
+    zt = pp_z + placa_e;
+    // barras fêmea do ESP32 e do microSD
+    color("#111") {
+        for (yy = dk_fila_y) translate([dk_pino_x(dk_pinos_n - 1) - 1.27, yy - 1.27, zt])
+            cube([(dk_pinos_n - 1) * 2.54 + 2.54, 2.54, barra_femea_h]);
+        translate([sd_x0 + sd_c - 2.54, sd_y0 + (sd_l - 9 * 2.54) / 2, zt]) cube([2.54, 9 * 2.54, barra_femea_h]);
+    }
+    // conectores dos cabos e peças pequenas (posições planejadas)
+    for (c = conectores_placa()) color(c[4]) translate([c[1], c[2], zt]) cube([c[3][0], c[3][1], c[3][2]]);
+}
+
+// [nome, x, y, [tamanho x, y, z], cor] na placa principal: conectores e peças pequenas,
+// entre a ponta da antena (sem cobre) e a parede da direita
+function conectores_placa() = let(x0 = dk_x0 + dk_c + 7, y0 = dk_y0 + 6.5) [
+    ["J1", x0, y0, [2.54, 7 * 2.54, 6], "#eeeeee"],
+    ["J2", x0 + 4.5, y0, [2.54, 7 * 2.54, 6], "#eeeeee"],
+    ["J3", x0 + 9, y0, [2.54, 4 * 2.54, 6], "#eeeeee"],
+    ["JP1", x0 + 9, y0 + 13, [2.54, 5.08, 6], "#ffd84a"],
+    ["JP2", x0 + 13.5, y0 + 13, [2.54, 5.08, 6], "#ffd84a"],
+    ["J4", x0 + 17.5, y0 + 12, [4.5, 6, 6], "#eeeeee"],
+    ["C1", x0 + 13, y0 + 0.5, [6.5, 6.5, 11], "#333333"],
+    ["R", x0, y0 - 4.5, [11, 3, 2.5], "#d2b48c"]];
+
+module planta_placa() {
+    t = 2.2;
+    color("#2e7d32") difference() {
+        translate([pp_x0, pp_y0]) square([pp_x1 - pp_x0, pp_y1 - pp_y0]);
+        for (f = furos_placa()) translate(f) circle(d = 2.4);
+    }
+    // área sem cobre embaixo da antena do ESP32
+    color("#f2a541") translate([dk_x0 + dk_c - 7, (dk_y0 + dk_y1) / 2 - 11]) square([12, 22]);
+    color("#1d4fa0") {
+        translate([dk_x0, dk_y0]) difference() { square([dk_c, dk_l]); translate([0.4, 0.4]) square([dk_c - 0.8, dk_l - 0.8]); }
+        translate([sd_x0, sd_y0]) difference() { square([sd_c, sd_l]); translate([0.4, 0.4]) square([sd_c - 0.8, sd_l - 0.8]); }
+        translate([tp_x0, tp_y0]) difference() { square([tp_c, tp_l]); translate([0.4, 0.4]) square([tp_c - 0.8, tp_l - 0.8]); }
+        translate([tps_x0, tps_y0]) difference() { square([tps_c, tps_l]); translate([0.4, 0.4]) square([tps_c - 0.8, tps_l - 0.8]); }
+    }
+    color("#111") {
+        for (yy = dk_fila_y, i = [0 : dk_pinos_n - 1]) translate([dk_pino_x(i), yy]) circle(d = 1.6, $fn = 16);
+        for (i = [0 : 8]) translate([sd_x0 + sd_c - 1.27, sd_y0 + (sd_l - 9 * 2.54) / 2 + 1.27 + i * 2.54]) circle(d = 1.6, $fn = 16);
+        for (c = conectores_placa()) translate([c[1], c[2]]) square([c[3][0], c[3][1]]);
+    }
+    color("#000") {
+        translate([dk_x0 + 14, (dk_y0 + dk_y1) / 2 + 1]) text("U1 ESP32 DevKit (30 pinos)", size = t);
+        translate([dk_x0 + 14, (dk_y0 + dk_y1) / 2 - 3]) text("USB <- parede esquerda", size = t * 0.8);
+        translate([dk_pino_x(0) - 1, dk_fila_y[1] + 2]) text("EN", size = t * 0.7);
+        translate([dk_pino_x(0) - 1, dk_fila_y[0] - 3.2]) text("D23", size = t * 0.7);
+        translate([sd_x0 + 2, sd_y0 + sd_l / 2]) text("U2 microSD", size = t);
+        translate([sd_x0 + 2, sd_y0 + sd_l / 2 - 4]) text("cartao <- parede", size = t * 0.8);
+        translate([tps_x0 + 1, tps_y0 + tps_l / 2]) text("U4 TPS", size = t * 0.9);
+        translate([tps_x0 + 1, tps_y0 + tps_l / 2 - 3.5]) text("63020", size = t * 0.9);
+        translate([tp_x0 + 3, tp_y0 + tp_l / 2]) text("U3 TP4056", size = t);
+        translate([tp_x0 + 3, tp_y0 + tp_l / 2 - 4]) text("USB-C -> parede direita", size = t * 0.8);
+        for (c = conectores_placa()) translate([c[1], c[2] + c[3][1] + 0.6]) text(c[0], size = t * 0.6);
+        legenda = ["Laranja: sem cobre (embaixo da antena do ESP32)",
+                   "J1 tela (7 vias) · J2 anel: 4 botões + EC11 (7 vias) · J3 botões laterais (4 vias) · J4 bateria (JST-PH, 2 vias)",
+                   "JP1 tela direto no 3V3 (fechado até a Parte 6) · JP2 bateria no 3V3 (ABERTO até a Parte 6)",
+                   "C1 220 µF no 3V3 · R: R1 e R2 (divisor da bateria, 100k), R6 e R7 (volume, 10k)",
+                   "Posições de J, JP, C1 e R são sugestão; ESP32 e microSD em barra de pinos fêmea"];
+        for (i = [0 : len(legenda) - 1]) translate([pp_x0, pp_y0 - 4.5 - i * 3.2]) text(legenda[i], size = t * 0.65);
+        translate([pp_x0, pp_y1 + 2]) text(str("Placa principal ", pp_x1 - pp_x0, " x ", pp_y1 - pp_y0,
+            " mm · furos de 2,4 mm para parafusos M2 · vista de cima (lado dos componentes)"), size = t * 0.8);
+    }
 }
 
 module fantasma_controles() {
@@ -750,12 +865,13 @@ module montagem(sobe = 0) {
     fantasma_devkit();
     fantasma_sd();
     if (bateria) fantasma_bateria();
+    if (placa_principal) fantasma_placa();
     if (laterais) translate([sobe * 0.5, 0, 0]) teclas_laterais_montadas();
     translate([0, 0, sobe * 0.45]) {
         fantasma_tela();
         fantasma_controles();
         translate([tela_x, tela_y, z_topo - sup_prof]) color("#8fb3d9") suporte_botoes();
-        translate([tela_x, tela_y, z_topo - tela_vidro_e - tela_pcb_e]) rotate([0, 0, 45])
+        translate([tela_x, tela_y, z_topo - tela_vidro_e - tela_pcb_e])
             rotate([180, 0, 0]) color("#8fb3d9") presilha_tela();
     }
     translate([0, 0, sobe]) {
@@ -784,6 +900,7 @@ else if (peca == "engrenagens") {   // anel e pinhão engrenados, vistos de cima
     color("#d8d0c0") tampa();
     pecas_moveis(0);
 }
+else if (peca == "planta_placa") planta_placa();
 else if (peca == "base") base();
 else if (peca == "tampa") tampa_para_imprimir();
 else if (peca == "moldura") moldura_para_imprimir();
