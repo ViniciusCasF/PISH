@@ -1,5 +1,5 @@
 // SoundWatch · caixa de demonstração (protótipo impresso em 3D)
-// Versão 2 · 07/12/2026 · OpenSCAD 2021.01 ou mais novo
+// Versão 3 · 07/12/2026 · OpenSCAD 2021.01 ou mais novo
 //
 // Anel giratório em volta da tela (RH-22):
 //   - girar o anel gira o encoder EC11 por uma engrenagem (o EC11 fica fora do
@@ -22,7 +22,7 @@
 
 /* [Peça para exportar] */
 // montagem, explodida e corte são só para ver; o resto vira STL
-peca = "montagem"; // [montagem, explodida, corte, engrenagens, base, tampa, moldura, anel, pinhao, suporte_botoes, pino, presilha_tela, placa_impressao]
+peca = "montagem"; // [montagem, explodida, corte, engrenagens, base, tampa, moldura, anel, pinhao, suporte_botoes, pino, tecla_lateral, presilha_tela, placa_impressao]
 
 /* [Impressão FDM] */
 folga = 0.3;          // folga de encaixe entre peças impressas e as placas
@@ -43,14 +43,27 @@ alca_rasgo = 22;      // largura do rasgo da alça (tira de 20 mm + folga)
 eng_m = 1.25;         // módulo da engrenagem (1,25 imprime bem com bico de 0,4 mm)
 z_pinhao = 20;        // dentes do pinhão no eixo do EC11 (mínimo 17)
 eng_h = 4.0;          // altura dos dentes
-eng_folga = 0.15;     // folga entre os dentes (backlash)
+eng_folga = 0.35;     // folga entre os dentes (backlash), generosa para a primeira impressão
+eng_folga_centro = 0.2; // afasta um pouco o EC11 do anel (folga a mais entre os dentes)
+pinhao_folga_extra = 0.25; // o "pinhao_folgado" tem esta folga a mais, para o caso de a engrenagem ficar dura
 moldura_pele = 2.0;   // espessura do topo da moldura, que segura o anel
 anel_sai = 2.5;       // quanto o anel sai acima da moldura
-folga_v = 0.2;        // folga vertical do anel dentro da moldura
+folga_v = 0.3;        // folga vertical do anel dentro da moldura
 pino_d = 3.5;         // pinos que levam o aperto do anel até os push buttons
 pino_aba_d = 7.0;     // aba do pino, que segura por baixo da tampa
 pino_aba_e = 1.0;
 lado_giratorio = 270; // direção do EC11 a partir do centro da tela, em graus (270 = embaixo)
+pino_ajuste = 0.0;    // alonga (+) ou encurta (−) os pinos; o exportar.sh gera também −0,4 e +0,4
+
+/* [Botões laterais (RH-24): liga/desliga e volume, na parede da direita] */
+laterais = true;
+lat_pos = [-6.35, 6.35, 25.4]; // posição de cada botão em relação ao centro da tela: volume −, volume +, liga/desliga
+lat_tecla_d = 5.0;    // tecla lateral (parte que aparece)
+lat_aba_d = 8.5;      // aba da tecla, por dentro da parede
+lat_aba_e = 0.8;
+lat_sai = 1.5;        // quanto a tecla sai da parede
+lat_ajuste = 0.0;     // alonga (+) ou encurta (−) a tecla por dentro; o exportar.sh gera também −0,4 e +0,4
+lat_placa_e = 1.6;    // MEDIR COM PAQUÍMETRO · espessura da placa perfurada dos botões laterais
 
 /* [ESP32 DevKit (USB-C, CH340C, ESP32-WROOM-32)] */
 dk_c = 55.0;          // MEDIR COM PAQUÍMETRO · comprimento total da placa (incluindo o módulo, se passar da borda)
@@ -145,7 +158,7 @@ anel_furo_d = tela_janela_d + 1.0;
 pegada_d = 2 * (anel_rf - 2.5);         // parte do anel que sai pela moldura
 pin_rp = z_pinhao * eng_m / 2;
 pin_ra = pin_rp + eng_m;
-dist_eng = anel_rp + pin_rp + eng_folga;
+dist_eng = anel_rp + pin_rp + eng_folga_centro;
 
 anel_b0 = bt_curso + 0.5;                // fundo do anel acima da tampa (sobra para o clique)
 bolso_h = anel_b0 + eng_h + folga_v;     // altura do vão da moldura (anel + pinhão)
@@ -155,8 +168,9 @@ pinhao_e = bolso_h - 0.6;
 
 // O suporte dos botões e do EC11 fica a esta profundidade abaixo da tampa:
 // a rosca do EC11 termina rente à face de cima da tampa (o pinhão encosta na tampa)
-sup_prof = max(enc_corpo_h + enc_bucha_h - tampa_e, bt_h + pino_aba_e + 1);
-pino_baixo = sup_prof - bt_h - pino_aba_e - 0.1;   // pino abaixo da aba
+// (+0,5 mm: se o EC11 for um pouco mais alto que o medido, a rosca ainda não passa da tampa)
+sup_prof = max(enc_corpo_h + enc_bucha_h - tampa_e + 0.5, bt_h + pino_aba_e + 1);
+pino_baixo = sup_prof - bt_h - pino_aba_e - 0.1 + pino_ajuste;   // pino abaixo da aba
 pino_cima = tampa_e + anel_b0 - 0.1;              // pino acima da aba
 sup_rin = bt_r - bt_corpo / 2 - 1.5;
 sup_rout = bt_r + bt_corpo / 2 + 2.5;
@@ -219,13 +233,23 @@ ext_H = fundo + in_H + tampa_e + moldura_h;
 usb_zc = dk_z + dk_pcb + usb_z;
 usb_yc = (dk_y0 + dk_y1) / 2 + usb_desvio;
 sd_zc = sd_z + sd_pcb + sd_soquete_h / 2;
-eixo_max = enc_bucha_h + bolso_h - 0.3;   // comprimento máximo do eixo a partir da face da rosca
+eixo_max = enc_bucha_h + bolso_h - 0.3;
+// botões laterais: a plaquinha fica pendurada na tampa, a tecla atravessa a parede x = in_L
+lat_nub = 0.4 + lat_ajuste;                        // pino atrás da aba da tecla
+lat_xf = in_L - lat_aba_e - 0.4 - 0.1 - bt_h;      // face da plaquinha onde ficam os botões
+lat_z = z_topo - aba_h - lat_aba_d / 2 - 0.6;      // altura do centro das teclas (abaixo da aba da tampa)
+lat_y0 = tela_y + min(lat_pos) - 7;
+lat_y1 = tela_y + max(lat_pos) + 7;
+lat_zb = lat_z - bt_corpo / 2 - 3;                 // borda de baixo da plaquinha   // comprimento máximo do eixo a partir da face da rosca
 
 echo(str("SoundWatch · caixa externa: ", ext_L, " x ", ext_W, " x ", ext_H, " mm (comprimento x largura x altura), mais ", anel_sai, " mm do anel"));
 echo(str("Interno: ", in_L, " x ", in_W, " x ", in_H, " mm"));
 echo(str("Anel: ", z_anel, " dentes, pegada de ", pegada_d, " mm · pinhão: ", z_pinhao, " dentes · relação ", z_anel / z_pinhao,
          " (", round(20 * z_anel / z_pinhao), " cliques por volta com um EC11 de 20 posições)"));
 echo(str("Botões a ", bt_r, " mm do centro da tela · EC11 a ", dist_eng, " mm"));
+if (laterais) echo(str("Botões laterais: plaquinha perfurada de ", lat_y1 - lat_y0, " x ", z_topo - 0.2 - lat_zb, " mm, botões a ", lat_pos, " mm do centro da tela"));
+if (laterais && lat_y1 + 2.5 > in_W - pilar)
+    echo("AVISO: os botões laterais batem no pilar do canto. Diminua lat_pos.");
 if (bateria) echo(str("Bateria: suporte a ", bat_y0 - (dk_y0 + (dk_l + modulo_l) / 2), " mm do módulo do ESP32 · USB-C de carga na parede da direita"));
 if (bateria && tps_x0 < sd_x0 + sd_c + guia)
     echo("AVISO: o TPS63020 não cabe entre o microSD e o TP4056. Confira tps_c, sd_c e tp_c.");
@@ -317,15 +341,15 @@ module base() {
             cantos_pilares() cube([pilar, pilar, z_topo]);
             // apoios do ESP32 nas duas pontas (a placa apoia só na borda sem pinos)
             for (xa = [[0, dk_x0 + dk_apoio], [dk_x0 + dk_c - dk_apoio, dk_x0 + dk_c + 0.5]]) {
-                translate([xa[0], dk_y0 - folga - 1.2, fundo - 0.01])
-                    cube([xa[1] - xa[0], dk_l + 2 * folga + 2.4, dk_pinos_h + 0.01]);
-                for (yg = [dk_y0 - folga - 1.2, dk_y1 + folga])
+                translate([xa[0], dk_y0 - 1.0 - 1.2, fundo - 0.01])
+                    cube([xa[1] - xa[0], dk_l + 2.0 + 2.4, dk_pinos_h + 0.01]);
+                for (yg = [dk_y0 - 1.0 - 1.2, dk_y1 + 1.0])
                     translate([xa[0], yg, fundo]) cube([xa[1] - xa[0], 1.2, dk_pinos_h + dk_pcb + 1.0]);
             }
             // trilhos do microSD
             for (yr = [sd_y0, sd_y0 + sd_l - 1.5])
                 translate([0, yr, fundo - 0.01]) cube([sd_x0 + sd_c, 1.5, sd_apoio_h + 0.01]);
-            for (yg = [sd_y0 - folga - 1.2, sd_y0 + sd_l + folga])
+            for (yg = [sd_y0 - 0.8 - 1.2, sd_y0 + sd_l + 0.8])
                 translate([0, yg, fundo]) cube([sd_x0 + sd_c * 0.6, 1.2, sd_apoio_h + sd_pcb + 0.8]);
             if (alcas) for (lado = [0, 1]) alca(lado);
             if (bateria) bateria_apoios();
@@ -343,6 +367,9 @@ module base() {
         translate([-parede - 0.01, sd_y0 + sd_l / 2, sd_zc])
             rotate([0, 90, 0]) rotate([0, 0, 90])
                 abertura_arred(sd_abert_l + 6, sd_abert_h + 5, 1.0);
+        // furos das teclas laterais
+        if (laterais) for (yy = lat_pos)
+            translate([in_L - 1, tela_y + yy, lat_z]) rotate([0, 90, 0]) cylinder(d = lat_tecla_d + 0.8, h = parede + 2);
         // abertura do USB-C de carga (TP4056), na parede x = in_L
         if (bateria) translate([in_L - 1, carga_yc, carga_zc])
             rotate([0, 90, 0]) rotate([0, 0, 90])
@@ -404,8 +431,8 @@ module tampa() {
                 // anel que centraliza o vidro da tela
                 translate([0, 0, z_topo - tela_vidro_e])
                     difference() {
-                        cylinder(d = tela_vidro_d + folga * 2 + 2.4, h = tela_vidro_e + 0.01);
-                        translate([0, 0, -1]) cylinder(d = tela_vidro_d + folga * 2, h = tela_vidro_e + 2);
+                        cylinder(d = tela_vidro_d + 1.0 + 2.4, h = tela_vidro_e + 0.01);
+                        translate([0, 0, -1]) cylinder(d = tela_vidro_d + 1.0, h = tela_vidro_e + 2);
                     }
                 for (p = posicoes_presilha())
                     translate([p[0], p[1], z_topo - tela_vidro_e - tela_pcb_e])
@@ -414,15 +441,16 @@ module tampa() {
                     translate([p[0], p[1], z_topo - sup_prof])
                         cylinder(d = 5, h = sup_prof + 0.01);
             }
+            if (laterais) trilhos_laterais();
         }
         translate([tela_x, tela_y, 0]) {
             // janela da tela
             translate([0, 0, z_topo - 1]) cylinder(d = tela_janela_d, h = tampa_e + 2);
             // furo do EC11 (a rosca serve de mancal)
-            translate([gx, gy, z_topo - 1]) cylinder(d = enc_bucha_d + 0.4, h = tampa_e + 2);
+            translate([gx, gy, z_topo - 1]) cylinder(d = enc_bucha_d + 0.6, h = tampa_e + 2);
             // furos dos pinos dos botões
             for (p = posicoes_botoes())
-                translate([p[0], p[1], z_topo - 1]) cylinder(d = pino_d + 2 * folga, h = tampa_e + 2);
+                translate([p[0], p[1], z_topo - 1]) cylinder(d = pino_d + 0.8, h = tampa_e + 2);
             // furos-piloto M2 da presilha e do suporte
             for (p = posicoes_presilha())
                 translate([p[0], p[1], z_topo - 10]) cylinder(d = 1.6, h = 10 + tampa_e - 0.6);
@@ -445,12 +473,39 @@ module moldura() {
             cylinder(r = r_bolso_anel, h = bolso_h + 1, $fn = 160);
             translate([gx, gy, 0]) cylinder(r = r_bolso_pin, h = bolso_h + 1);
             // abertura do anel
-            cylinder(d = pegada_d + 2 * folga, h = moldura_h + 2, $fn = 160);
+            cylinder(d = pegada_d + 0.8, h = moldura_h + 2, $fn = 160);
         }
         furos_parafusos(z_tampa - 1, moldura_h + 2);
         for (c = centros_pilares())
             translate([c[0], c[1], z_tampa + moldura_h - (parafuso_cabeca - parafuso_furo) / 2])
                 cylinder(d1 = parafuso_furo, d2 = parafuso_cabeca, h = (parafuso_cabeca - parafuso_furo) / 2 + 0.01);
+    }
+}
+
+// trilhos pendurados na tampa onde a plaquinha dos botões laterais entra por baixo
+module trilhos_laterais() {
+    for (lado = [0, 1]) {
+        y = lado == 0 ? lat_y0 - 2.4 : lat_y1 - 2;
+        difference() {
+            translate([lat_xf - lat_placa_e - folga - 1.6, y, lat_zb + 2])
+                cube([lat_placa_e + 2 * folga + 3.2, 4.4, z_topo - lat_zb - 2 + 0.01]);
+            translate([lat_xf - lat_placa_e - folga, lado == 0 ? lat_y0 - 0.01 : lat_y1 - 2 - 1, lat_zb])
+                cube([lat_placa_e + 2 * folga, 3.01, z_topo - lat_zb + 1]);
+        }
+    }
+}
+
+// tecla lateral: impressa em pé, com a aba na mesa
+module tecla_lateral() {
+    union() {
+        if (lat_nub > 0.05) cylinder(d = 3, h = lat_nub);
+        translate([0, 0, max(lat_nub, 0)]) {
+            cylinder(d = lat_aba_d, h = lat_aba_e);
+            translate([0, 0, lat_aba_e - 0.01]) {
+                cylinder(d = lat_tecla_d, h = parede + lat_sai - 0.5 + 0.01);
+                translate([0, 0, parede + lat_sai - 0.5]) cylinder(d1 = lat_tecla_d, d2 = lat_tecla_d - 1, h = 0.5);
+            }
+        }
     }
 }
 
@@ -477,9 +532,9 @@ module anel() {
 }
 
 // pinhão no eixo do EC11: impresso deitado
-module pinhao() {
+module pinhao(extra = 0) {
     difference() {
-        linear_extrude(pinhao_e) engrenagem2d(z_pinhao, eng_m, eng_folga);
+        linear_extrude(pinhao_e) engrenagem2d(z_pinhao, eng_m, eng_folga + extra);
         translate([0, 0, -1])
             if (eixo_tipo == "D")
                 intersection() {
@@ -645,6 +700,19 @@ module fantasma_bateria() {
     }
 }
 
+module fantasma_laterais() {
+    color("#2e7d32") translate([lat_xf - lat_placa_e, lat_y0, lat_zb]) cube([lat_placa_e, lat_y1 - lat_y0, z_topo - 0.2 - lat_zb]);
+    for (yy = lat_pos) translate([lat_xf, tela_y + yy, lat_z]) rotate([0, 90, 0]) {
+        color("#222") translate([-bt_corpo / 2, -bt_corpo / 2, 0]) cube([bt_corpo, bt_corpo, bt_h - 1.5]);
+        color("#555") cylinder(d = 3.5, h = bt_h);
+    }
+}
+
+module teclas_laterais_montadas() {
+    for (yy = lat_pos) translate([in_L - lat_aba_e - max(lat_nub, 0), tela_y + yy, lat_z])
+        rotate([0, 90, 0]) color("#e07b39") tecla_lateral();
+}
+
 module fantasma_controles() {
     zs = z_topo - sup_prof;
     translate([tela_x, tela_y, zs]) {
@@ -682,6 +750,7 @@ module montagem(sobe = 0) {
     fantasma_devkit();
     fantasma_sd();
     if (bateria) fantasma_bateria();
+    if (laterais) translate([sobe * 0.5, 0, 0]) teclas_laterais_montadas();
     translate([0, 0, sobe * 0.45]) {
         fantasma_tela();
         fantasma_controles();
@@ -691,6 +760,7 @@ module montagem(sobe = 0) {
     }
     translate([0, 0, sobe]) {
         color("#d8d0c0") tampa();
+        if (laterais) fantasma_laterais();
         pecas_moveis(sobe * 0.8);
         translate([0, 0, sobe * 2.2]) color("#cfc6b4") moldura();
     }
@@ -719,6 +789,8 @@ else if (peca == "tampa") tampa_para_imprimir();
 else if (peca == "moldura") moldura_para_imprimir();
 else if (peca == "anel") anel();
 else if (peca == "pinhao") pinhao();
+else if (peca == "pinhao_folgado") pinhao(pinhao_folga_extra);
+else if (peca == "tecla_lateral") tecla_lateral();
 else if (peca == "suporte_botoes") translate([0, 0, suporte_e]) suporte_botoes();
 else if (peca == "pino") pino();
 else if (peca == "presilha_tela") presilha_tela();
@@ -732,4 +804,5 @@ else if (peca == "placa_impressao") {
     for (i = [0 : 3]) translate([pegada_d + pin_ra + 10 + (i - 1.5) * 10, -2 * pin_ra - 16, 0]) pino();
     translate([pegada_d + 2 * pin_ra + 20 + sup_rout, -sup_rout - 5, suporte_e]) suporte_botoes();
     translate([2 * ext_L + 12 + ext_L / 2, -12, 0]) presilha_tela();
+    if (laterais) for (i = [0 : 2]) translate([2 * ext_L + 12 + ext_L / 2 + (i - 1) * 12, -26, 0]) tecla_lateral();
 }

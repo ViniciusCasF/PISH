@@ -8,9 +8,16 @@ cd "$(dirname "$0")"
 SCAD=soundwatch-caixa.scad
 mkdir -p stl previa
 
-for p in base tampa moldura anel pinhao suporte_botoes pino presilha_tela; do
+for p in base tampa moldura anel pinhao pinhao_folgado suporte_botoes pino tecla_lateral presilha_tela; do
   echo "STL: $p"
   openscad -D "peca=\"$p\"" -o "stl/$p.stl" "$SCAD"
+done
+# peças pequenas de ajuste: pinos e teclas laterais 0,4 mm mais curtos e mais longos
+for a in curto:-0.4 longo:0.4; do
+  n=${a%%:*}; v=${a#*:}
+  echo "STL: pino_$n, tecla_lateral_$n"
+  openscad -D 'peca="pino"' -D "pino_ajuste=$v" -o "stl/pino_$n.stl" "$SCAD"
+  openscad -D 'peca="tecla_lateral"' -D "lat_ajuste=$v" -o "stl/tecla_lateral_$n.stl" "$SCAD"
 done
 
 [ "${1:-}" = "so-stl" ] && exit 0

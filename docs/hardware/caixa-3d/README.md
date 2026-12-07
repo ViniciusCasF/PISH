@@ -31,13 +31,17 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 
 ## A caixa
 
-- **Tamanho com as medidas típicas:** 85 × 117 × 48 mm, mais 2,5 mm do anel. É maior que um relógio: serve para a apresentação.
+- **Tamanho com as medidas típicas:** 85 × 117 × 49 mm, mais 2,5 mm do anel. É maior que um relógio: serve para a apresentação.
   - Sem a bateria (`bateria = false`), a caixa volta para 77 × 102 × 43 mm.
 - **Parede do lado esquerdo:** abertura do USB-C e do cartão microSD, com um rebaixo para a unha.
 - **Dentro, no fundo, de baixo para cima:**
   - **ESP32:** fica embaixo do EC11, com a antena na ponta livre. Não há placa da tela nem placa de botões por cima da antena.
   - **Faixa do meio:** microSD (cartão pela parede da esquerda), TPS63020 e TP4056 (USB-C de carga pela parede da direita).
   - **Suporte das 2 pilhas 18650:** fica na parte de cima, a uns 30 mm do módulo do ESP32, preso por 4 cantoneiras e fita dupla-face.
+- **Botões laterais (RH-24):** liga/desliga e volume + e −, na parede da direita.
+  - Os 3 push buttons ficam numa plaquinha perfurada (o console do OpenSCAD mostra o tamanho: 46 × 14 mm com as medidas típicas).
+  - A plaquinha entra por baixo em dois trilhos presos embaixo da tampa, com os botões virados para a parede.
+  - As teclas impressas atravessam a parede.
 - **Abas no fundo:** rasgo para uma tira de velcro de 20 mm. Desliga com `alcas = false`.
 
 **Peças para imprimir**
@@ -49,12 +53,21 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 | `moldura` | 1 | Já sai virada: o topo fica na mesa |
 | `anel` | 1 | Dentes na mesa |
 | `pinhao` | 1 | Deitado |
+| `pinhao_folgado` | 1 (reserva) | Deitado. Use se o `pinhao` ficar duro |
 | `suporte_botoes` | 1 | Deitado, com as moldurinhas dos botões para cima |
 | `pino` | 4 | Em pé, com a aba na mesa |
+| `pino_curto` e `pino_longo` | 4 de cada (reserva) | Em pé. Use se o anel ficar apertando os botões (curto) ou não alcançar (longo) |
+| `tecla_lateral` | 3 | Em pé, com a aba na mesa |
+| `tecla_lateral_curto` e `tecla_lateral_longo` | 3 de cada (reserva) | Em pé. Mesma ideia dos pinos |
 | `presilha_tela` | 1 | Deitada |
 
 - Nenhuma peça precisa de suporte.
 - **Configuração sugerida para PLA:** camada de 0,2 mm (0,12 a 0,16 mm no anel e no pinhão, para os dentes saírem melhores), 3 perímetros e 20% de preenchimento.
+- **Folgas da primeira impressão:** generosas, porque as medidas ainda são típicas:
+  - 0,35 mm entre os dentes, e o EC11 0,2 mm mais longe do anel;
+  - furos dos pinos e do anel 0,8 mm maiores;
+  - guias do ESP32 e do microSD 1 mm mais largas;
+  - a rosca do EC11 fica 0,5 mm abaixo da face da tampa.
 - **Folgas:**
   - A folga de encaixe é de 0,3 mm (variável `folga`). Se o serviço de impressão avisar que a máquina dele imprime apertado, suba para 0,4.
   - Se a engrenagem ficar dura, suba `eng_folga` (folga entre os dentes).
@@ -67,11 +80,12 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
    - Dobre as abas de metal do EC11 por baixo para prender.
    - Corte o eixo do EC11: o console do OpenSCAD mostra o comprimento máximo (9,9 mm a partir da face da rosca, com as medidas típicas).
 3. **Pinos:** coloque os 4 pinos nos furos da tampa, por baixo, antes do suporte.
-4. **Suporte na tampa:** prenda o suporte nos 4 pinos de baixo da tampa com parafusos M2 × 6. A rosca do EC11 passa pelo furo da tampa e termina rente à face de cima.
+4. **Suporte na tampa:** prenda o suporte nos 4 pinos de baixo da tampa com parafusos M2 × 6. A rosca do EC11 passa pelo furo da tampa e termina uns 0,5 mm abaixo da face de cima.
 5. **Engrenagens:** por cima da tampa, encaixe o pinhão no eixo do EC11 e coloque o anel em volta da janela, com os dentes engrenados.
 6. **ESP32 e microSD:** encaixam nos apoios da base. Prenda com uma gota de cola quente ou fita dupla-face.
-7. **Bateria (só na Parte 6):** o suporte das pilhas encaixa entre as 4 cantoneiras, com fita dupla-face; o TP4056 e o TPS63020 encaixam nas guias da faixa do meio.
-8. **Fechar:** coloque a moldura por cima e feche tudo com 4 parafusos M3 × 18 auto-atarraxantes. Eles passam pela moldura e pela tampa e entram nos pilares da base.
+7. **Botões laterais:** coloque as 3 teclas nos furos da parede da direita, por dentro (um pedaço de fita por fora segura enquanto monta). Solde os 3 botões na plaquinha, virados para a parede, e encaixe a plaquinha nos trilhos de baixo da tampa.
+8. **Bateria (só na Parte 6):** o suporte das pilhas encaixa entre as 4 cantoneiras, com fita dupla-face; o TP4056 e o TPS63020 encaixam nas guias da faixa do meio.
+9. **Fechar:** coloque a moldura por cima e feche tudo com 4 parafusos M3 × 18 auto-atarraxantes. Eles passam pela moldura e pela tampa e entram nos pilares da base.
    - O parafuso do canto perto da antena pode ser de nylon, para não ter metal perto dela.
 
 ## Bateria (RH-23)
@@ -180,3 +194,8 @@ Cada item corresponde a uma variável do `.scad`.
   - espessura da placa (`tp_pcb`);
   - altura do centro do USB-C acima da placa (`tp_usb_z`).
 - TPS63020: comprimento (`tps_c`), largura (`tps_l`) e altura com as peças (`tps_h`).
+
+**Botões laterais**
+
+- Espessura da placa perfurada (`lat_placa_e`).
+- Os push buttons laterais usam as mesmas medidas dos do anel (`bt_corpo`, `bt_h`).

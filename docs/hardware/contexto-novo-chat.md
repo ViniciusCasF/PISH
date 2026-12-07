@@ -30,7 +30,8 @@
 
 - **Apresentação no Canva "SoundWatch - Hardware"** (7 slides, no estilo do "Sprint 2 PISH"): https://www.canva.com/d/CJRJvjqfBhoYFyG
   - A imagem das telas é colocada à mão no slide 5.
-- **Modelo 3D da caixa de demonstração (OpenSCAD, STL e prévias):** [caixa-3d/](caixa-3d/README.md), com anel giratório em volta da tela ligado ao EC11 por engrenagem (RH-22). Medidas ainda típicas, a conferir com o paquímetro.
+- **Modelo 3D da caixa de demonstração (OpenSCAD, STL e prévias):** [caixa-3d/](caixa-3d/README.md), com anel giratório ligado ao EC11 por engrenagem (RH-22), espaço da bateria (RH-23) e botões laterais (RH-24).
+- **Esquema da placa principal no KiCad:** [pcb/](pcb/README.md) (RH-25). Medidas ainda típicas, a conferir com o paquímetro.
 - **Documento do projeto de hardware em PDF:** [projeto/SoundWatch-Projeto-de-Hardware.pdf](projeto/SoundWatch-Projeto-de-Hardware.pdf).
   - Tem a descrição, os requisitos, o diagrama em blocos e os esquemáticos.
   - Os scripts que geram o PDF ficam na mesma pasta.

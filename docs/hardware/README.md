@@ -96,17 +96,20 @@ Proposta, a confirmar na montagem.
 | Botão giratório | A | 32 | Pull-up interno |
 | | B | 33 | Pull-up interno |
 | | Comum (pino do meio) | GND | |
-| | Clique | 4 | O outro pino do clique vai no GND. Segurar 5 s abre a tela do Bluetooth, e nela o clique conecta o fone escolhido (RH-20). O 4 é um pino RTC (acorda o ESP32 do sono profundo): no projeto oficial, fica reservado para o botão de liga/desliga (RH-19) |
+| | Clique | 4 | O outro pino do clique vai no GND. Segurar 5 s abre a tela do Bluetooth, e nela o clique conecta o fone escolhido (RH-20). O 4 é um pino RTC (acorda o ESP32 do sono profundo): no projeto oficial, fica reservado para o botão de liga/desliga (RH-19). Com o anel giratório da caixa 3D (RH-22), o clique do EC11 não é ligado, e o GPIO 4 passa para o botão lateral de liga/desliga (RH-24): até o firmware mudar, esse botão faz o papel do clique |
 | Botões (em cruz, com o giratório no meio) | Direita: próxima | 21 | Pull-up interno. O outro pino do botão vai no GND |
 | | Esquerda: anterior | 22 | Pull-up interno |
 | | Cima: confirmar | 16 | Pull-up interno |
 | | Baixo: voltar e volume | 17 | Pull-up interno |
+| Botões laterais (RH-24, proposta da caixa 3D) | Liga/desliga | 4 | Pull-up interno. O mesmo pino do clique do giratório (que não é ligado com o anel). Pino RTC: acorda o ESP32 do sono profundo |
+| | Volume + | 34 | Só entrada, sem pull-up interno: resistor de 10 kΩ para o 3V3 (R6 no esquema). O firmware ainda não lê |
+| | Volume − | 36 | Só entrada, sem pull-up interno: resistor de 10 kΩ para o 3V3 (R7 no esquema). O firmware ainda não lê |
 | Vibração | Transistor | 12 | Opcional. Pino lido ao ligar: só pode ir na base do transistor NPN, pelo resistor de 1 kΩ (nada que o puxe para o 3V3) |
 | Tela | Liga/desliga da tela | 25 | Parte 6. Corta o VCC da tela por um transistor, porque ela não tem pino BLK |
 | Bateria | Divisor de tensão | 35 | Parte 6. ADC1, que funciona com o Wi-Fi ligado |
 
 - **Não usar:** 0 e 2 (o ESP32 lê esses pinos ao ligar; o 2 tem o LED da placa), 6 a 11 (memória flash da placa), 1 e 3 (serial do USB). O 12 também é lido ao ligar e só serve para a vibração (ver acima): se ele estiver em 3,3 V nessa hora, o ESP32 não liga.
-- **Livres:** 34 e 36, só entrada e sem pull-up interno (um botão neles precisa de um resistor de 10 kΩ para o 3V3).
+- **Livres:** nenhum. O 34 e o 36 passaram para os botões de volume laterais (RH-24); antes estavam livres.
 - A tela e o cartão ficam em barramentos SPI separados, para um não disputar o barramento com o outro.
 
 ## 5. Base do firmware
@@ -317,6 +320,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | RH-21 | 06/12/2026 | Caixa do protótipo impressa em 3D, modelada em OpenSCAD e exportada em STL: imprime em FDM comum (PLA), sem suportes difíceis e com folgas de encaixe; acomoda o ESP32 DevKit, a tela redonda, o breakout microSD e os 4 botões em cruz com o EC11 no meio; tem abertura para o USB-C e acesso ao cartão; a antena do ESP32 não fica coberta por metal. Medidas das peças como variáveis no topo do arquivo, a confirmar com paquímetro. A bateria entra só na Parte 6. Controles alterados pelo RH-22 em 07/12/2026 | Caixa 3D | Equipe | Em andamento |
 | RH-22 | 07/12/2026 | Controles da caixa 3D: um anel em volta da tela gira o encoder EC11 por engrenagem (o EC11 fica fora do centro, porque os fios da tela travariam um eixo no meio). Apertar o anel em cima, embaixo, à esquerda ou à direita aperta um dos 4 push buttons, com as funções do RH-18. Não há botão no centro: o clique do EC11 não é usado | Caixa 3D | Equipe | Em andamento |
 | RH-23 | 07/12/2026 | A caixa 3D reserva espaço para a bateria da Parte 6: suporte de 2 × 18650, TP4056 (com o USB-C de carga numa parede) e TPS63020. Até a Parte 6, nada disso fica ligado | Caixa 3D e 6 | Equipe | Em andamento |
+| RH-24 | 07/12/2026 | Protótipo com 3 botões na lateral da caixa 3D: liga/desliga (GPIO 4) e volume + e − (GPIO 34 e 36, com resistores de 10 kΩ). Traz para o protótipo os botões laterais do projeto oficial (RH-19). O botão de baixo do anel passa a ser só voltar quando o firmware mudar | Caixa 3D e 5 | Equipe | Em andamento |
+| RH-25 | 07/12/2026 | Placa de circuito feita pela equipe (placa de cobre e percloreto de ferro) para a placa principal, com os módulos encaixados em barra de pinos fêmea e a tela, os botões, o EC11 e a bateria ligados por cabos com conector. Esquema em KiCad em `docs/hardware/pcb/` | Placa | Equipe | Em andamento |
 
 ## 8. Decisões
 
@@ -376,6 +381,9 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 06/12/2026 | ~~Caixa 3D começa como caixa de demonstração com as peças atuais (`docs/hardware/caixa-3d/`), com a tela e a cruz de botões na tampa, o ESP32 embaixo da cruz (antena na ponta livre de metal) e o microSD embaixo da tela; USB-C e cartão na mesma parede. A escolha final entre caixa de demonstração e pulseira com peças menores fica com a equipe ([P-10](#9-pendências))~~ Leiaute substituído em 07/12/2026 | É o que existe hoje e não precisa comprar nada. Com o ESP32 embaixo da cruz, a caixa fica mais baixa (a placa dos botões é mais fina que a tela com os pinos). Tela, botões e EC11 presos na tampa: a base fica só com as placas e os fios |
 | 07/12/2026 | Caixa 3D com anel giratório (RH-22): o anel tem 54 dentes e gira um pinhão de 20 no eixo do EC11, que fica embaixo da tela (relação 2,7: 54 cliques por volta com um EC11 de 20 posições). O anel fica solto na vertical, apoiado em 4 pinos impressos que apertam os push buttons; uma moldura por cima esconde a engrenagem e segura o anel. Os botões e o EC11 ficam num suporte impresso preso embaixo da tampa, e o ESP32 fica embaixo do EC11, com a antena longe da placa da tela. Medidas típicas, a confirmar (P-11) | Com engrenagem, o EC11 sai do centro e o giro do anel não depende de nada no meio, onde ficam a tela e os fios dela. Os botões ficam fora da placa da tela e da parte dos pinos dela, então o tamanho do anel sai dessas medidas. Um suporte impresso substitui a placa perfurada, que precisaria de um furo grande no meio para os fios da tela |
 | 07/12/2026 | Bateria na caixa 3D (RH-23): suporte de 2 × 18650 deitado no comprimento, numa faixa depois do ESP32, com o microSD, o TPS63020 e o TP4056 numa faixa entre os dois. USB-C de carga (TP4056) na parede da direita e o do ESP32 na da esquerda. Tela e anel encostados no lado do USB do ESP32. A caixa passa de 77 × 102 × 43 mm para 85 × 117 × 48 mm (medidas típicas); a variável `bateria` tira o espaço | Deitado no comprimento, o suporte (77 × 41 mm) só aumenta a largura em uns 15 mm; de pé na largura, a caixa ficaria 25 mm mais comprida. A faixa do meio deixa as pilhas a uns 30 mm da antena do ESP32. A tela foi para o lado do USB para o EC11 não chegar perto da antena |
+| 07/12/2026 | Botões laterais (RH-24) na parede da direita, presos numa plaquinha perfurada que fica pendurada em trilhos embaixo da tampa; as teclas impressas atravessam a parede. Volume − e + ao lado da tela e liga/desliga mais acima | Na tampa, os trilhos imprimem sem suporte (a tampa sai de cabeça para baixo); na base, ficariam pendurados na parede, em cima do suporte das pilhas. As teclas ficam abaixo da aba da tampa |
+| 07/12/2026 | Primeira impressão da caixa com folgas generosas: 0,35 mm entre os dentes e 0,2 mm a mais entre os centros das engrenagens, furos dos pinos e do anel 0,8 mm maiores, guias do ESP32 e do microSD 1 mm mais largas, e a rosca do EC11 0,5 mm abaixo da face da tampa. Vão junto peças de ajuste baratas: pinos e teclas laterais 0,4 mm mais curtos e mais longos, e um pinhão com mais folga | As medidas das peças ainda não foram tiradas (P-11). As folgas e as peças de ajuste aumentam a chance de a primeira impressão funcionar sem reimprimir as peças grandes |
+| 07/12/2026 | Esquema da placa principal no KiCad 7 gerado por script (`docs/hardware/pcb/gerar_esquema.py`), com símbolos próprios e ligações por rótulos. Jumper JP1 liga a tela direto no 3V3 (Partes 0 a 5); JP2, aberto até a Parte 6, liga a bateria ao 3V3 | O script segue a tabela de pinos e dá para refazer o esquema quando ela mudar. Os jumpers mantêm a regra de só o USB alimentar a placa até a Parte 6 |
 
 ## 9. Pendências
 
@@ -440,3 +448,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 06/12/2026 | Requisito RH-21 (caixa impressa em 3D). Primeira versão do modelo da caixa de demonstração em OpenSCAD, paramétrico, com STL e imagens de prévia em `caixa-3d/`. Pendências P-10 (demonstração ou pulseira) e P-11 (medir as peças) |
 | 07/12/2026 | Requisito RH-22 (anel giratório em volta da tela, ligado ao EC11 por engrenagem, que aperta os 4 botões). Modelo da caixa 3D refeito com anel, pinhão, moldura, pinos e suporte dos botões. Pendência P-12 (gesto da tela do Bluetooth sem o clique do EC11) |
 | 07/12/2026 | Requisito RH-23: espaço da bateria (2 × 18650, TP4056 e TPS63020) na caixa 3D, com o USB-C de carga na parede da direita |
+| 07/12/2026 | Requisitos RH-24 (botões laterais: liga/desliga no GPIO 4, volume no 34 e no 36) e RH-25 (placa caseira). Tabela de pinos com os botões laterais. Caixa 3D com folgas maiores, botões laterais e peças de ajuste. Esquema da placa principal no KiCad em `pcb/` |
