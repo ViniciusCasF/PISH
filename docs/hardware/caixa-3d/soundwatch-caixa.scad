@@ -127,17 +127,17 @@ suporte_traseira_h = 3.0; // pernas soldadas e fios embaixo do suporte
 
 /* [Bateria (Parte 6: só o espaço; nada fica ligado antes disso)] */
 bateria = true;       // reserva o espaço do suporte 2 × 18650, do TP4056 e do TPS63020
-bat_c = 77.0;         // MEDIR COM PAQUÍMETRO · comprimento do suporte de 2 × 18650
-bat_l = 41.0;         // MEDIR COM PAQUÍMETRO · largura do suporte
-bat_h = 20.5;         // MEDIR COM PAQUÍMETRO · altura do suporte com as pilhas
+bat_c = 76.0;          // MEDIDO 07/12/2026 · comprimento do suporte de 2 × 18650
+bat_l = 41.0;          // MEDIDO 07/12/2026 · largura do suporte
+bat_h = 20.0;          // MEDIDO 07/12/2026 · altura do suporte com as pilhas
 tp_c = 39.0;           // MEDIDO 07/12/2026 · TP4056 na direção do USB-C, com o conector
 tp_l = 20.0;           // MEDIDO 07/12/2026 · largura do TP4056
 tp_pcb = 1.0;          // espessura da placa do TP4056 (4 mm com o USB-C, medido)
 tp_usb_z = 1.5;        // centro do USB-C acima da placa
 tp_apoio = 3.0;       // trilhos embaixo do TP4056 (solda e fios)
-tps_c = 17.0;          // MEDIR COM PAQUÍMETRO · TPS63020 no comprimento da caixa (deitado de lado)
-tps_l = 22.0;          // MEDIR COM PAQUÍMETRO · TPS63020 na largura da caixa
-tps_h = 4.0;          // MEDIR COM PAQUÍMETRO · altura do TPS63020 com as peças
+tps_c = 19.0;          // MEDIDO 07/12/2026 · TPS63020 no comprimento da caixa (pinos nas pontas de 19 mm)
+tps_l = 27.0;          // MEDIDO 07/12/2026 · TPS63020 na largura da caixa
+tps_h = 5.0;           // MEDIDO 07/12/2026 · altura da placa até o topo do indutor
 bat_fios_h = 3.0;     // fios soldados por cima do TP4056 e do TPS63020
 
 /* [Placa principal (RH-25)] */

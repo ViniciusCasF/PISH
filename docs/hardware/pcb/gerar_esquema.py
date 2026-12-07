@@ -173,7 +173,7 @@ peca("J5", "Conector_2", "Motor (opcional)", 381.0, 175.26, {"1": "+3V3", "2": "
 peca("J4", "Conector_2", "Bateria 2 × 18650 (JST-PH)", 38.1, 50.8, {"1": "BAT_P", "2": "BAT_N"})
 peca("U3", "TP4056_USB-C_Protecao", "TP4056 com proteção (USB-C)", 76.2, 53.34, {
     "1": NC, "2": NC, "3": "BAT_P", "4": "BAT_N", "5": "VBAT_OUT", "6": "GND"})
-peca("U4", "TPS63020_Modulo_3V3", "TPS63020 3,3 V", 76.2, 88.9, {
+peca("U4", "TPS63020_Modulo_3V3", "TPS63020 (jumper de saída em 3V3)", 76.2, 88.9, {
     "1": "VBAT_OUT", "2": NC, "3": "GND", "4": "V3V3_BAT", "5": "GND"})
 peca("JP2", "Jumper_2", "Bateria→3V3 (aberto)", 38.1, 127.0, {"1": "V3V3_BAT", "2": "+3V3"})
 peca("C1", "Capacitor_Eletrolitico", "220 µF 10 V", 66.04, 127.0, {"1": "+3V3", "2": "GND"})
@@ -208,7 +208,9 @@ TEXTOS = [
     (25.4, 172.72, 1.27,
      "JP2 fica ABERTO até a Parte 6: até lá a placa funciona só pelo USB do ESP32.\n"
      "Nunca feche o JP2 com o USB do ESP32 ligado (as duas fontes juntas ficam para a placa final).\n"
-     "Divisor R1/R2: metade da tensão da bateria no GPIO 35 (ADC1)."),
+     "Divisor R1/R2: metade da tensão da bateria no GPIO 35 (ADC1).\n"
+     "U4: o módulo escolhe a saída por jumper de solda (5V, 4V2, 3V3). Tem que estar em 3V3: em 5V queima o ESP32.\n"
+     "U4 EN fica solto (o módulo já liga sozinho); o PS (modo economia) também fica solto."),
     (213.36, 38.1, 1.5, "Cartão, tela e controles"),
     (198.12, 182.88, 1.27,
      "R6 e R7: os GPIO 34 e 36 não têm resistor interno (botões de volume, RH-24).\n"

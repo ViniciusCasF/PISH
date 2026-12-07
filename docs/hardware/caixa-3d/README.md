@@ -2,7 +2,7 @@
 
 Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem hoje. Ele é paramétrico: todas as medidas ficam em variáveis no topo do arquivo.
 
-> **Medidas de 07/12/2026.** ESP32, tela, microSD, EC11, push buttons e TP4056 foram medidos pela equipe (erro de ±1 mm; as folgas cobrem isso). A barra de pinos fêmea tem 11 mm. Ainda estão com valores típicos (`MEDIR COM PAQUÍMETRO` no `.scad`): suporte das pilhas, TPS63020, plugue do cabo USB (se não passar, abram o furo com a micro-retífica) e espessura do vidro da tela.
+> **Medidas de 07/12/2026.** Todas as peças foram medidas pela equipe (erro de ±1 mm; as folgas cobrem isso), menos o plugue do cabo USB (se não passar, abram o furo com a micro-retífica) e a espessura do vidro da tela.
 
 ![Caixa montada](previa/montagem.png)
 
@@ -31,9 +31,9 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 
 ## A caixa
 
-- **Tamanho:** 94 × 123 × 53 mm, mais 2,5 mm do anel. É maior que um relógio: serve para a apresentação.
+- **Tamanho:** 94 × 124 × 53 mm, mais 2,5 mm do anel. É maior que um relógio: serve para a apresentação.
   - A tela medida é maior que a típica (a parte dos pinos passa 8 mm do círculo), então o anel cresceu para 60 dentes. O botão de cima do anel fica 2,5 mm mais para fora, longe dos pinos da tela, e o suporte dos botões tem um recorte para esses pinos. A caixa ficou mais comprida para os botões laterais não baterem no suporte.
-- **Placa principal (RH-25):** 89 × 58,5 mm no fundo, presa em 4 pinos de 3 mm com parafusos M2. O ESP32 e o microSD encaixam em barra de pinos fêmea. Serve a placa de cobre ou uma placa perfurada cortada no mesmo tamanho. Planta em [`../pcb/planta-placa-principal.svg`](../pcb/planta-placa-principal.svg) (escala 1:1, em mm).
+- **Placa principal (RH-25):** 89 × 59,5 mm no fundo, presa em 4 pinos de 3 mm com parafusos M2. O ESP32 e o microSD encaixam em barra de pinos fêmea. Serve a placa de cobre ou uma placa perfurada cortada no mesmo tamanho. Planta em [`../pcb/planta-placa-principal.svg`](../pcb/planta-placa-principal.svg) (escala 1:1, em mm).
 - **Parede do lado esquerdo:** abertura do USB-C e do cartão microSD, com um rebaixo para a unha.
 - **Dentro, no fundo, de baixo para cima:**
   - **ESP32:** fica embaixo do EC11, com a antena na ponta livre. Não há placa da tela nem placa de botões por cima da antena.
