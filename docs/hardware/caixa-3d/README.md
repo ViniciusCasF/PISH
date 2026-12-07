@@ -31,11 +31,13 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 
 ## A caixa
 
-- **Tamanho com as medidas típicas:** 77 × 102 × 43 mm, mais 2,5 mm do anel. É maior que um relógio: serve para a apresentação.
+- **Tamanho com as medidas típicas:** 85 × 117 × 48 mm, mais 2,5 mm do anel. É maior que um relógio: serve para a apresentação.
+  - Sem a bateria (`bateria = false`), a caixa volta para 77 × 102 × 43 mm.
 - **Parede do lado esquerdo:** abertura do USB-C e do cartão microSD, com um rebaixo para a unha.
-- **Dentro:**
-  - O ESP32 fica na parte de baixo, embaixo do EC11, com a antena na ponta livre. Não há placa da tela nem placa de botões por cima da antena.
-  - O microSD fica na altura da tela.
+- **Dentro, no fundo, de baixo para cima:**
+  - **ESP32:** fica embaixo do EC11, com a antena na ponta livre. Não há placa da tela nem placa de botões por cima da antena.
+  - **Faixa do meio:** microSD (cartão pela parede da esquerda), TPS63020 e TP4056 (USB-C de carga pela parede da direita).
+  - **Suporte das 2 pilhas 18650:** fica na parte de cima, a uns 30 mm do módulo do ESP32, preso por 4 cantoneiras e fita dupla-face.
 - **Abas no fundo:** rasgo para uma tira de velcro de 20 mm. Desliga com `alcas = false`.
 
 **Peças para imprimir**
@@ -68,8 +70,22 @@ Modelo em OpenSCAD da **caixa de demonstração** com as peças que a equipe tem
 4. **Suporte na tampa:** prenda o suporte nos 4 pinos de baixo da tampa com parafusos M2 × 6. A rosca do EC11 passa pelo furo da tampa e termina rente à face de cima.
 5. **Engrenagens:** por cima da tampa, encaixe o pinhão no eixo do EC11 e coloque o anel em volta da janela, com os dentes engrenados.
 6. **ESP32 e microSD:** encaixam nos apoios da base. Prenda com uma gota de cola quente ou fita dupla-face.
-7. **Fechar:** coloque a moldura por cima e feche tudo com 4 parafusos M3 × 18 auto-atarraxantes. Eles passam pela moldura e pela tampa e entram nos pilares da base.
+7. **Bateria (só na Parte 6):** o suporte das pilhas encaixa entre as 4 cantoneiras, com fita dupla-face; o TP4056 e o TPS63020 encaixam nas guias da faixa do meio.
+8. **Fechar:** coloque a moldura por cima e feche tudo com 4 parafusos M3 × 18 auto-atarraxantes. Eles passam pela moldura e pela tampa e entram nos pilares da base.
    - O parafuso do canto perto da antena pode ser de nylon, para não ter metal perto dela.
+
+## Bateria (RH-23)
+
+A bateria entra só na Parte 6. Até lá, o modelo só reserva o espaço: o suporte com as pilhas, o TP4056 e o TPS63020 podem ficar fora da caixa ou desligados.
+
+- **O que a bateria muda no tamanho:**
+  - **Largura (+15 mm):** o suporte (77 × 41 mm, deitado no comprimento) entra numa faixa nova, depois do ESP32. O microSD, o TP4056 e o TPS63020 ficam numa faixa entre os dois.
+  - **Comprimento (+8 mm):** o suporte tem 77 mm e precisa de guias dos dois lados.
+  - **Altura (+5 mm):** o suporte com as pilhas tem uns 20 mm e fica embaixo do suporte dos botões e da tela.
+- **Dois USB-C:**
+  - o do ESP32, na parede da esquerda, para gravar;
+  - o do TP4056, na parede da direita, para carregar.
+- **Variável `bateria`:** com `bateria = false`, o espaço some e a caixa volta ao tamanho anterior.
 
 **Ligação:** fios soldados, sem protoboard. Pinos na [tabela de pinos](../README.md#42-pinos).
 
@@ -155,3 +171,12 @@ Cada item corresponde a uma variável do `.scad`.
 - Quanto ele afunda até clicar (`bt_curso`).
 - Distância entre as pernas, de um lado ao outro (`bt_pernas_x`) e do mesmo lado (`bt_pernas_y`).
 - Se têm capa de silicone: com a capa, `bt_h` é medido até o topo dela.
+
+**Bateria**
+
+- Suporte de 2 × 18650 com as pilhas: comprimento (`bat_c`), largura (`bat_l`) e altura (`bat_h`).
+- TP4056:
+  - comprimento, na direção do USB-C (`tp_c`), e largura (`tp_l`);
+  - espessura da placa (`tp_pcb`);
+  - altura do centro do USB-C acima da placa (`tp_usb_z`).
+- TPS63020: comprimento (`tps_c`), largura (`tps_l`) e altura com as peças (`tps_h`).
