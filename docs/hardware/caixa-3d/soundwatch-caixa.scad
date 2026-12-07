@@ -522,7 +522,7 @@ module presilha_tela() {
 // Peças compradas, só para a prévia
 // ------------------------------------------------------------------
 
-module fantasma_devkit() {
+module fantasma_devkit(zona = true) {
     translate([dk_x0, dk_y0, dk_z]) {
         color("#1d4fa0") cube([dk_c, dk_l, dk_pcb]);
         translate([dk_c - modulo_c, (dk_l - modulo_l) / 2, dk_pcb]) {
@@ -534,7 +534,7 @@ module fantasma_devkit() {
             translate([dk_c / 2 - 24, yy, -8.5]) cube([48, 2.54, 8.5]);
     }
     // zona da antena: sem metal em volta
-    color([0.2, 0.9, 0.3, 0.25])
+    if (zona) color([0.2, 0.9, 0.3, 0.25])
         translate([dk_x0 + dk_c - antena_c, dk_y0 + (dk_l - modulo_l) / 2 - 3, dk_z - 3])
             cube([antena_c + 0.5, modulo_l + 6, 9]);
 }
