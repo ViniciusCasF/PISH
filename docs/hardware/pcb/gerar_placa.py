@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Gera a placa principal da SoundWatch (soundwatch.kicad_pcb) para o KiCad 7.
+"""Gera a placa principal da SoundWatch (soundwatch.kicad_pcb) para o KiCad 7, sem as trilhas.
 
-Placa de face única, para fazer em casa (placa de cobre e percloreto):
-- cobre só na face de baixo (B.Cu); os componentes ficam por cima;
-- trilhas de 1,0 mm, folga de 0,5 mm e ilhas de 1,9 mm (furo de 1,0 mm);
-- malha de GND na face de baixo e área sem cobre embaixo da antena do ESP32;
+Placa de cobre nas duas faces, para fazer em casa (transferência de toner e percloreto):
+- trilhas de 0,8 mm, folga de 0,5 mm e ilhas de 1,9 mm (furo de 1,0 mm);
+- área sem cobre embaixo da antena do ESP32 (o GND vai em trilhas, sem malha);
 - o TP4056 e o TPS63020 ficam colados na placa e ligam por fios curtos em ilhas
   próprias (a ordem dos pinos dos módulos não foi conferida).
 
@@ -12,8 +11,8 @@ As posições vêm do modelo da caixa (docs/hardware/caixa-3d/soundwatch-caixa.s
 coordenadas da caixa em mm, x para a direita e y para cima (vista de cima).
 As redes seguem o esquema (gerar_esquema.py); o fim do script confere as duas.
 
-Uso: python3 gerar_placa.py   (precisa do KiCad 7 instalado, para o módulo pcbnew)
-As trilhas ainda não estão desenhadas: veja o README.md desta pasta.
+Uso: python3 gerar_placa.py && python3 rotear.py && python3 imprimir.py
+(precisa do KiCad 7 instalado, para o módulo pcbnew)
 """
 import os
 import re
@@ -25,17 +24,22 @@ SAIDA = os.path.join(AQUI, "soundwatch.kicad_pcb")
 # ------------------------------------------------------------------
 # Medidas (do modelo da caixa, 07/12/2026)
 # ------------------------------------------------------------------
-PCB = (0.5, 7.5, 85.0, 67.0)                 # x0, y0, x1, y1 da placa na caixa
-FUROS = [(4, 11), (81.5, 11), (4, 63.5), (81.5, 63.5)]
+# contorno: retângulo de 0,5 a 85 × 7,5 a 67, mais a faixa de baixo (até y = 1,0) entre os
+# pilares dos cantos da caixa, para as trilhas passarem por baixo dos pinos do ESP32
+CONTORNO = [(7.5, 1.0), (78.0, 1.0), (78.0, 7.5), (85.0, 7.5), (85.0, 67.0),
+            (0.5, 67.0), (0.5, 7.5), (7.5, 7.5)]
+PCB = (0.5, 1.0, 85.0, 67.0)
+# o pino de (4, 63,5) fica sem parafuso (o TPS63020 fica em cima dele); a placa só apoia nele
+FUROS = [(4, 11), (81.5, 11), (81.5, 63.5)]
 DK_PINO_X0 = 46.7                            # pino 1 (EN) e pino 16 (D23), na ponta da antena
 FILA_EN, FILA_D23 = 34.2, 8.8                # fileira EN..VIN e fileira D23..3V3
 SD_X, SD_Y0 = 22.73, 38.5 + (26 - 9 * 2.54) / 2 + 1.27   # 9 pinos do microSD (3V embaixo)
 ANTENA = (45.5, 10.5, 57.5, 32.5)            # sem cobre embaixo da antena
 MODULOS = {                                  # contornos só para referência (F.Fab)
     "U1 ESP32 DevKit V1": (0.5, 7.5, 52.5, 35.5),
-    "U2 microSD": (0.5, 38.5, 24.0, 64.5),
-    "U4 TPS63020": (25.5, 38.5, 44.5, 65.5),
-    "U3 TP4056": (46.0, 38.5, 85.0, 58.5),
+    "U2 microSD (13 mm acima)": (0.5, 38.5, 24.0, 64.5),
+    "TPS63020 (colado, embaixo do microSD)": (2.0, 38.5, 21.0, 65.5),
+    "TP4056 (colado)": (46.0, 38.5, 85.0, 58.5),
 }
 P = 2.54
 PAD, FURO = 1.9, 1.0
@@ -116,36 +120,43 @@ sd = ["+3V3", "GND", "SD_SCK", "SD_MISO", "SD_MOSI", "SD_CS", None, None, "SD_DE
 peca("U2", "microSD Adafruit 4682 (barra fêmea 9)", fileira(SD_X, SD_Y0, 9, sd))
 
 # ------------------------------------------------------------------
-# Ilhas para os fios do TP4056 e do TPS63020 (na faixa livre entre o ESP32 e os módulos)
+# Conectores e peças pequenas. Os números dos pinos são os do esquema; a ordem na placa
+# segue a ordem dos GPIOs no ESP32, para as trilhas saírem retas.
 # ------------------------------------------------------------------
-peca("U3", "TP4056: fios para OUT-, B-, B+, OUT+",
-     [("1", 47.6 + 0 * 2.8, 37.0, "GND"), ("2", 47.6 + 1 * 2.8, 37.0, "BAT_N"),
-      ("3", 47.6 + 2 * 2.8, 37.0, "BAT_P"), ("4", 47.6 + 3 * 2.8, 37.0, "VBAT_OUT")])
-peca("U4", "TPS63020 (saída em 3V3): fios para VIN, GND, VOUT",
-     [("1", 29.0, 37.0, "VBAT_OUT"), ("2", 31.8, 37.0, "GND"), ("3", 34.6, 37.0, "V3V3_BAT")])
+# J1 (tela): fileira logo acima da fileira EN, cada fio em cima do seu GPIO
+# (entre a borda do DevKit, em y = 35,5, e o microSD, em y = 38,5: fios soldados ou barra baixa)
+peca("J1", "Tela (fios): CS GND SDA VCC SCL DC RST", [
+    ("2", 11.14, 37.0, "LCD_CS"), ("6", 13.68, 37.0, "GND"), ("4", 16.22, 37.0, "LCD_SDA"),
+    ("7", 18.76, 37.0, "LCD_VCC"), ("5", 21.30, 37.0, "LCD_SCL"), ("3", 23.84, 37.0, "LCD_DC"),
+    ("1", 26.38, 37.0, "LCD_RST")])
+# tela direto no 3V3 (JP1) e, para a Parte 6, o transistor Q1 com R3 e R4 (não montar agora)
+peca("R3", "1k (Parte 6)", [("2", 28.92, 39.5, "LCD_PWR"), ("1", 28.92, 42.04, "Q1_B")], nao_montar=True)
+peca("Q1", "BC327 (Parte 6, não montar)", [("1", 26.38, 46.5, "LCD_VCC"), ("2", 28.92, 46.5, "Q1_B"),
+                                            ("3", 31.46, 46.5, "+3V3")], nao_montar=True)
+peca("R4", "10k (Parte 6)", [("2", 28.92, 51.0, "Q1_B"), ("1", 31.46, 51.0, "+3V3")], nao_montar=True)
+peca("JP1", "Tela direto no 3V3 (fechado até a Parte 6)", [("2", 26.38, 51.0, "LCD_VCC"),
+                                                         ("1", 26.38, 53.54, "+3V3")])
+peca("C1", "220 µF 10 V", [("1", 36.0, 52.0, "+3V3"), ("2", 38.5, 52.0, "GND")])
+# fios do TPS63020 (colado embaixo do microSD) e o jumper da bateria
+peca("U4", "TPS63020 (saída em 3V3): fios VIN, GND, VOUT",
+     fileira(28.0, 62.0, 3, ["VBAT_OUT", "GND", "V3V3_BAT"], dx=P, dy=0.0))
+peca("JP2", "Bateria no 3V3 (ABERTO até a Parte 6)", fileira(37.0, 62.0, 2, ["V3V3_BAT", "+3V3"], dx=P, dy=0.0))
 
-# ------------------------------------------------------------------
-# Conectores dos cabos e peças pequenas (entre a antena e a parede da direita)
-# ------------------------------------------------------------------
-peca("J1", "Tela: RST CS DC SDA SCL GND VCC",
-     fileira(60.5, 12.0, 7, ["LCD_RST", "LCD_CS", "LCD_DC", "LCD_SDA", "LCD_SCL", "GND", "LCD_VCC"]))
-peca("J2", "Anel: DIR ESQ CIMA BAIXO A B GND",
-     fileira(64.0, 12.0, 7, ["BTN_RIGHT", "BTN_LEFT", "BTN_UP", "BTN_DOWN", "ENC_A", "ENC_B", "GND"]))
-peca("J3", "Laterais: LIGA VOL+ VOL- GND",
-     fileira(67.5, 12.0, 4, ["BTN_POWER", "BTN_VOL_UP", "BTN_VOL_DOWN", "GND"]))
-peca("J4", "Bateria: B+ B-", fileira(67.5, 24.5, 2, ["BAT_P", "BAT_N"]))
-peca("JP1", "Tela direto no 3V3 (fechado até a Parte 6)", fileira(71.0, 24.5, 2, ["+3V3", "LCD_VCC"]))
-peca("JP2", "Bateria no 3V3 (ABERTO até a Parte 6)", fileira(74.5, 24.5, 2, ["V3V3_BAT", "+3V3"]))
-peca("C1", "220 µF 10 V", [("1", 71.5, 13.0, "+3V3"), ("2", 74.0, 13.0, "GND")])
-peca("R6", "10k", fileira(71.0, 17.5, 2, ["+3V3", "BTN_VOL_UP"]))
-peca("R7", "10k", fileira(74.5, 17.5, 2, ["+3V3", "BTN_VOL_DOWN"]))
-peca("R1", "100k", fileira(78.0, 17.5, 2, ["VBAT_OUT", "BAT_SENSE"]))
-peca("R2", "100k", fileira(81.5, 17.5, 2, ["BAT_SENSE", "GND"]))
-# liga/desliga da tela (Parte 6, não montar agora): BC327 em TO-92, pinos C, B, E
-peca("Q1", "BC327 (Parte 6, não montar)", fileira(71.0, 31.0, 3, ["LCD_VCC", "Q1_B", "+3V3"], dx=P, dy=0.0),
-     nao_montar=True)
-peca("R3", "1k (Parte 6)", fileira(78.0, 24.5, 2, ["Q1_B", "LCD_PWR"]), nao_montar=True)
-peca("R4", "10k (Parte 6)", fileira(81.5, 24.5, 2, ["+3V3", "Q1_B"]), nao_montar=True)
+# Lado direito (depois da antena): anel (J2), botões laterais (J3), bateria e TP4056
+peca("J2", "Anel: ESQ DIR BAIXO CIMA A B GND", [
+    ("2", 59.5, 12.0, "BTN_LEFT"), ("1", 62.04, 12.0, "BTN_RIGHT"), ("4", 64.58, 12.0, "BTN_DOWN"),
+    ("3", 67.12, 12.0, "BTN_UP"), ("5", 69.66, 12.0, "ENC_A"), ("6", 72.2, 12.0, "ENC_B"),
+    ("7", 74.74, 12.0, "GND")])
+peca("J3", "Laterais: VOL- VOL+ GND LIGA", [
+    ("3", 59.5, 20.0, "BTN_VOL_DOWN"), ("2", 62.04, 20.0, "BTN_VOL_UP"), ("4", 64.58, 20.0, "GND"),
+    ("1", 67.12, 20.0, "BTN_POWER")])
+peca("R7", "10k", [("2", 59.5, 25.5, "BTN_VOL_DOWN"), ("1", 59.5, 28.04, "+3V3")])
+peca("R6", "10k", [("2", 64.58, 25.5, "BTN_VOL_UP"), ("1", 64.58, 28.04, "+3V3")])
+peca("U3", "TP4056: fios OUT+ OUT- B- B+",
+     fileira(70.0, 36.0, 4, ["VBAT_OUT", "GND", "BAT_N", "BAT_P"], dx=P, dy=0.0))
+peca("J4", "Bateria: B+ B-", [("1", 77.62, 30.5, "BAT_P"), ("2", 75.08, 30.5, "BAT_N")])
+peca("R1", "100k", [("1", 82.5, 33.0, "VBAT_OUT"), ("2", 82.5, 25.0, "BAT_SENSE")])
+peca("R2", "100k", [("1", 80.0, 22.0, "BAT_SENSE"), ("2", 80.0, 19.46, "GND")])
 
 # ------------------------------------------------------------------
 # Furos de fixação (parafuso M2, sem cobre)
@@ -181,7 +192,14 @@ def retangulo(x0, y0, x1, y1, camada, largura=0.15):
         board.Add(s)
 
 
-retangulo(*PCB, pcbnew.Edge_Cuts, 0.1)
+for a_, b_ in zip(CONTORNO, CONTORNO[1:] + CONTORNO[:1]):
+    s_ = pcbnew.PCB_SHAPE(board)
+    s_.SetShape(pcbnew.SHAPE_T_SEGMENT)
+    s_.SetStart(k(*a_))
+    s_.SetEnd(k(*b_))
+    s_.SetLayer(pcbnew.Edge_Cuts)
+    s_.SetWidth(pcbnew.FromMM(0.1))
+    board.Add(s_)
 for nome, r in MODULOS.items():
     retangulo(*r, pcbnew.F_Fab, 0.12)
     t = pcbnew.PCB_TEXT(board)
@@ -196,16 +214,8 @@ def cantos(zona, x0, y0, x1, y1):
         zona.AppendCorner(k(x, y), -1)
 
 
-gnd = pcbnew.ZONE(board)
-gnd.SetLayer(pcbnew.B_Cu)
-gnd.SetNet(rede("GND"))
-cantos(gnd, *PCB)
-gnd.SetLocalClearance(pcbnew.FromMM(0.8))
-gnd.SetMinThickness(pcbnew.FromMM(0.6))
-gnd.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
-gnd.SetThermalReliefGap(pcbnew.FromMM(0.6))
-gnd.SetThermalReliefSpokeWidth(pcbnew.FromMM(0.8))
-board.Add(gnd)
+# Sem malha de GND: o KiCad 7 sem tela não preenche a malha, e o PDF para imprimir
+# tem que sair igual ao arquivo. O GND vai em trilhas, como as outras redes.
 
 ant = pcbnew.ZONE(board)
 ant.SetIsRuleArea(True)
@@ -226,15 +236,14 @@ board.Add(ant)
 # ------------------------------------------------------------------
 ds = board.GetDesignSettings()
 nc = ds.m_NetSettings.m_DefaultNetClass
-nc.SetTrackWidth(pcbnew.FromMM(1.0))
+nc.SetTrackWidth(pcbnew.FromMM(0.8))
 nc.SetClearance(pcbnew.FromMM(0.5))
 nc.SetViaDiameter(pcbnew.FromMM(1.9))
 nc.SetViaDrill(pcbnew.FromMM(1.0))
-ds.m_TrackMinWidth = pcbnew.FromMM(0.8)
+ds.m_TrackMinWidth = pcbnew.FromMM(0.6)
 ds.m_MinClearance = pcbnew.FromMM(0.4)
 ds.m_CopperEdgeClearance = pcbnew.FromMM(0.8)
 
-# (preencher a malha aqui trava o KiCad 7 sem tela: no KiCad, aperte B para preencher)
 board.Save(SAIDA)
 
 # ------------------------------------------------------------------

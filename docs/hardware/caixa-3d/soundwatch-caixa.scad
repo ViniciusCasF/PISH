@@ -242,12 +242,15 @@ bat_x0 = (in_L - bat_c) / 2;
 tp_x0 = in_L - 0.5 - tp_c;
 tp_y0 = meio_y0 + guia;
 tp_z = fundo + (placa_principal ? placa_topo + 0.5 : tp_apoio);
-tps_x0 = (sd_x0 + sd_c + tp_x0 - tps_c) / 2;
+// com a placa principal, o TPS63020 fica colado nela embaixo do microSD (que está 13 mm acima),
+// para o meio da placa ficar livre para os conectores e as trilhas
+tps_x0 = placa_principal ? sd_x0 + 1.5 : (sd_x0 + sd_c + tp_x0 - tps_c) / 2;
 tps_z = fundo + (placa_principal ? placa_topo + 2.5 : 0.5);
 // placa principal: do ESP32 até o fim da faixa do meio, fora dos pilares dos cantos
 pp_x0 = 0.5;
 pp_x1 = in_L - 0.5;
 pp_y0 = pilar + 0.5;
+pp_faixa_y0 = 1.0;     // a placa desce até aqui entre os pilares dos cantos
 pp_y1 = meio_y0 + meio_l;
 pp_z = fundo + placa_apoio;
 function furos_placa() = [[pp_x0 + 3.5, pp_y0 + 3.5], [pp_x1 - 3.5, pp_y0 + 3.5],
@@ -292,7 +295,7 @@ if (laterais && max(abs(lat_y0), abs(lat_y1)) + 2.5 > (lat_parede == "direita" ?
     echo("AVISO: os botões laterais batem no pilar do canto. Diminua lat_pos.");
 if (placa_principal) echo(str("Placa principal: ", pp_x1 - pp_x0, " x ", pp_y1 - pp_y0, " mm, presa em ", len(furos_placa()), " pinos de ", placa_apoio, " mm"));
 if (bateria) echo(str("Bateria: suporte a ", bat_y0 - (dk_y0 + (dk_l + modulo_l) / 2), " mm do módulo do ESP32 · USB-C de carga na parede da direita"));
-if (bateria && tps_x0 < sd_x0 + sd_c + guia)
+if (bateria && !placa_principal && tps_x0 < sd_x0 + sd_c + guia)
     echo("AVISO: o TPS63020 não cabe entre o microSD e o TP4056. Confira tps_c, sd_c e tp_c.");
 echo(str("Corte o eixo do EC11 com no máximo ", eixo_max, " mm a partir da face da rosca"));
 if (pino_baixo < 0.5)
@@ -771,7 +774,11 @@ module teclas_laterais_montadas() {
 
 module fantasma_placa() {
     difference() {
-        color("#2e7d32") translate([pp_x0, pp_y0, pp_z]) cube([pp_x1 - pp_x0, pp_y1 - pp_y0, placa_e]);
+        color("#2e7d32") union() {
+            translate([pp_x0, pp_y0, pp_z]) cube([pp_x1 - pp_x0, pp_y1 - pp_y0, placa_e]);
+            // faixa de baixo, entre os pilares dos cantos (passam trilhas por baixo da fileira D23)
+            translate([pilar + 0.5, pp_faixa_y0, pp_z]) cube([in_L - 2 * pilar - 1, pp_y0 - pp_faixa_y0 + 0.01, placa_e]);
+        }
         for (f = furos_placa()) translate([f[0], f[1], pp_z - 1]) cylinder(d = 2.4, h = placa_e + 2);
     }
     zt = pp_z + placa_e;
@@ -785,27 +792,37 @@ module fantasma_placa() {
     for (c = conectores_placa()) color(c[4]) translate([c[1], c[2], zt]) cube([c[3][0], c[3][1], c[3][2]]);
 }
 
-// [nome, x, y, [tamanho x, y, z], cor] na placa principal: conectores e peças pequenas,
-// entre a ponta da antena (sem cobre) e a parede da direita, e as ilhas dos fios do
-// TP4056 e do TPS63020. Mesmas posições do docs/hardware/pcb/gerar_placa.py: mudou lá, mude aqui.
+// [nome, x, y, [tamanho x, y, z], cor] na placa principal: conectores e peças pequenas.
+// J1 (fios da tela) fica logo acima da fileira EN do ESP32, entre o DevKit e o microSD;
+// o anel (J2), os botões laterais (J3), a bateria e o divisor ficam depois da antena; as peças
+// da tela (Q1, R3, R4, JP1), C1 e os fios do TPS63020 ficam no meio.
+// Mesmas posições do docs/hardware/pcb/gerar_placa.py: mudou lá, mude aqui.
 function conectores_placa() = [
-    ["J1", 59.23, 10.73, [2.54, 17.78, 6], "#eeeeee"],
-    ["J2", 62.73, 10.73, [2.54, 17.78, 6], "#eeeeee"],
-    ["J3", 66.23, 10.73, [2.54, 10.16, 6], "#eeeeee"],
-    ["J4", 66.23, 23.23, [2.54, 5.08, 6], "#eeeeee"],
-    ["JP1", 69.73, 23.23, [2.54, 5.08, 6], "#ffd84a"],
-    ["JP2", 73.23, 23.23, [2.54, 5.08, 6], "#ffd84a"],
-    ["C1", 69.6, 9.85, [6.3, 6.3, 11], "#333333"],
-    ["R", 70.0, 16.5, [12.5, 4.6, 2.5], "#d2b48c"],
-    ["Q1 R3 R4", 69.7, 29.7, [14.0, 2.6, 4], "#888888"],
-    ["U3 fios", 46.6, 36.0, [10.4, 2.0, 1], "#c0392b"],
-    ["U4 fios", 28.0, 36.0, [7.6, 2.0, 1], "#c0392b"]];
+    ["J1 fios", 9.87, 35.73, [17.78, 2.54, 1], "#c0392b"],
+    ["R3", 27.65, 38.23, [2.54, 5.08, 3], "#888888"],
+    ["Q1", 25.11, 45.23, [7.62, 2.54, 5], "#888888"],
+    ["R4", 27.65, 49.73, [5.08, 2.54, 3], "#888888"],
+    ["JP1", 25.11, 49.73, [2.54, 5.08, 6], "#ffd84a"],
+    ["C1", 34.1, 48.85, [6.3, 6.3, 11], "#333333"],
+    ["U4 fios", 26.73, 60.73, [7.62, 2.54, 1], "#c0392b"],
+    ["JP2", 35.73, 60.73, [5.08, 2.54, 6], "#ffd84a"],
+    ["J2", 58.23, 10.73, [17.78, 2.54, 6], "#eeeeee"],
+    ["J3", 58.23, 18.73, [10.16, 2.54, 6], "#eeeeee"],
+    ["R7", 58.23, 24.23, [2.54, 5.08, 3], "#d2b48c"],
+    ["R6", 63.31, 24.23, [2.54, 5.08, 3], "#d2b48c"],
+    ["R2", 78.73, 18.19, [2.54, 5.08, 3], "#d2b48c"],
+    ["R1", 81.23, 23.73, [2.54, 10.54, 2.5], "#d2b48c"],
+    ["J4", 73.81, 29.23, [5.08, 2.54, 6], "#eeeeee"],
+    ["U3 fios", 68.73, 34.73, [10.16, 2.54, 1], "#c0392b"]];
 
 // planta da placa principal vista de cima, com nomes (para desenhar a placa no KiCad)
 module planta_placa() {
     t = 2.2;
     color("#2e7d32") difference() {
-        translate([pp_x0, pp_y0]) square([pp_x1 - pp_x0, pp_y1 - pp_y0]);
+        union() {
+            translate([pp_x0, pp_y0]) square([pp_x1 - pp_x0, pp_y1 - pp_y0]);
+            translate([pilar + 0.5, pp_faixa_y0]) square([in_L - 2 * pilar - 1, pp_y0 - pp_faixa_y0 + 0.01]);
+        }
         for (f = furos_placa()) translate(f) circle(d = 2.4);
     }
     // área sem cobre embaixo da antena do ESP32
@@ -837,7 +854,7 @@ module planta_placa() {
                    "J1 tela (7 vias) · J2 anel: 4 botões + EC11 (7 vias) · J3 botões laterais (4 vias) · J4 bateria (JST-PH, 2 vias)",
                    "JP1 tela direto no 3V3 (fechado até a Parte 6) · JP2 bateria no 3V3 (ABERTO até a Parte 6)",
                    "C1 220 µF no 3V3 · R: R1 e R2 (divisor da bateria, 100k), R6 e R7 (volume, 10k)",
-                   "Posições de J, JP, C1 e R são sugestão; ESP32 e microSD em barra de pinos fêmea"];
+                   "TPS63020 colado embaixo do microSD · trilhas e passagens: pcb/impressao (rotear.py)"];
         for (i = [0 : len(legenda) - 1]) translate([pp_x0, pp_y0 - 4.5 - i * 3.2]) text(legenda[i], size = t * 0.65);
         translate([pp_x0, pp_y1 + 2]) text(str("Placa principal ", pp_x1 - pp_x0, " x ", pp_y1 - pp_y0,
             " mm · furos de 2,4 mm para parafusos M2 · vista de cima (lado dos componentes)"), size = t * 0.8);

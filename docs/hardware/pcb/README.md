@@ -7,8 +7,11 @@ Esquema da placa principal da SoundWatch, para fazer em casa com placa de cobre 
 | Arquivo | O que é |
 |---|---|
 | `soundwatch.kicad_pro` e `soundwatch.kicad_sch` | Projeto e esquema do KiCad 7 (abre no KiCad 7 ou mais novo) |
-| `soundwatch.kicad_pcb` | A placa principal: contorno, furos, componentes no lugar e redes ligadas. **As trilhas ainda não foram desenhadas** |
-| `gerar_placa.py` | Script que gera a placa a partir das posições do modelo da caixa e confere as redes com o esquema. Rode com `python3 gerar_placa.py` |
+| `impressao/` | **Folhas para imprimir em tamanho real:** `1-cobre-baixo.pdf`, `2-cobre-cima.pdf` (espelhada), `3-montagem.pdf` (escala 2:1) e as três juntas em `soundwatch-placa-impressao.pdf`. Os `.png` são só prévias |
+| `soundwatch.kicad_pcb` | A placa principal no KiCad 7: contorno, furos, componentes, trilhas e passagens |
+| `gerar_placa.py` | Gera a placa (sem trilhas) a partir das posições do modelo da caixa e confere as redes com o esquema |
+| `rotear.py` | Desenha as trilhas e as passagens (roteador próprio, em grade, nas duas faces) |
+| `imprimir.py` | Confere a placa (ligações e folgas) e gera as folhas de `impressao/`. Precisa do `matplotlib` |
 | `soundwatch-esquema.pdf` | O esquema para ver ou imprimir, sem o KiCad |
 | `planta-placa-principal.svg` | Planta da placa principal em escala 1:1 (mm): contorno, furos, posição dos módulos, dos pinos do ESP32 e do microSD, dos conectores e a área sem cobre da antena. Gerada pelo modelo da caixa 3D |
 | `ligacoes.txt` | Lista de cada rede e dos pinos ligados nela, para conferir |
@@ -38,25 +41,33 @@ Esquema da placa principal da SoundWatch, para fazer em casa com placa de cobre 
   No esquema, essas peças aparecem riscadas.
 - **Fora da placa:** tela, EC11, os 7 botões e as pilhas também aparecem no esquema, ligados pelos rótulos aos conectores. Eles estão marcados para não entrar na placa.
 
-## A placa (em andamento)
+## A placa
 
-Gerada pelo `gerar_placa.py`, para fazer em casa com percloreto:
+Para refazer tudo (KiCad 7 e `pip install matplotlib`; o `rotear.py` leva uns 3 minutos):
 
-- **Face única:** cobre só embaixo (B.Cu). Componentes por cima, soldados por baixo.
-- **Regras:** trilhas de 1,0 mm, folga de 0,5 mm, ilhas de 1,9 mm com furo de 1,0 mm. Tudo largo o bastante para a transferência de toner.
-- **Malha de GND:** cobre ligado ao terra no espaço livre da face de baixo (menos cobre para corroer). Ela já está desenhada; no KiCad, aperte **B** para preencher.
-- **Antena do ESP32:** área proibida para cobre e trilhas embaixo da ponta da antena.
-- **TP4056 e TPS63020:** ficam colados na placa com fita dupla-face. Ligam por fios curtos a ilhas na faixa entre o ESP32 e os módulos (U3: OUT−, B−, B+, OUT+; U4: VIN, GND, VOUT), porque a ordem dos pinos deles não foi conferida.
-- **Conectores dos cabos e peças pequenas:** entre a antena e a parede da direita, nas mesmas posições da planta da caixa.
-- **Peças da Parte 6:** Q1, R3 e R4 já têm lugar na placa, mas não são montados agora. A vibração (opcional) ficou fora da placa.
+```
+python3 gerar_placa.py && python3 rotear.py && python3 imprimir.py
+```
 
-**Falta desenhar as trilhas.** Duas formas:
+- **Duas faces:** embaixo (B.Cu) ficam todas as ilhas e quase todas as trilhas. Em cima (F.Cu), só trilhas que ligam uma passagem a outra; nenhuma ilha de peça tem cobre em cima, porque as barras e os corpos das peças ficam desse lado.
+- **Passagens:** são 31. Cada uma é um furo de 1,0 mm com um fio fino (perna de resistor cortada) soldado nos dois lados. Algumas ficam embaixo do TPS63020, do TP4056 e do ESP32: solde e corte rente antes de colocar essas peças.
+- **Regras:** trilhas de 0,8 mm, folga de 0,5 mm, ilhas e passagens de 1,9 mm com furo de 1,0 mm, cobre a 0,8 mm da borda. O `imprimir.py` confere as folgas e se todas as ligações estão feitas antes de gerar as folhas.
+- **Antena do ESP32:** nenhum cobre embaixo da ponta da antena, nas duas faces.
+- **Conectores na ordem dos GPIOs:** os números dos pinos seguem o esquema, mas a ordem na placa segue a ordem dos pinos do ESP32, para as trilhas saírem retas. A folha de montagem mostra o sinal de cada ilha. J1 (tela) fica logo acima da fileira EN, entre o ESP32 e o microSD: solde os fios direto nas ilhas ou use uma barra baixa.
+- **TP4056 e TPS63020:** colados com fita dupla face de espuma (o TPS63020 embaixo do microSD, que fica 13 mm acima) e ligados por fios curtos às ilhas U3 (OUT+, OUT−, B−, B+) e U4 (VIN, GND, VOUT).
+- **Contorno:** 84,5 × 59,5 mm, mais uma faixa embaixo da fileira D23 que desce até 1 mm da parede entre os pilares dos cantos (passam trilhas ali). Três furos para M2; no pino de cima à esquerda a placa só apoia.
+- **Peças da Parte 6:** Q1, R3 e R4 têm lugar e trilhas, mas não são montados agora. JP1 fechado (um fio), JP2 aberto. A vibração (opcional) ficou fora da placa.
+- **Resistores:** R2 a R7 têm os furos a 2,54 mm e vão em pé; R1 vai deitado.
 
-1. **No KiCad (à mão):** abra a placa, aperte **X** para desenhar trilhas e siga as linhas finas (ratsnest) que mostram o que liga com o quê. Use só a face de baixo (B.Cu). Onde não der para passar, deixe um "jumper": um fio por cima da placa.
-2. **Com o Freerouting (automático, grátis):** no KiCad, *Arquivo > Exportar > Specctra DSN*; abra o arquivo no Freerouting, rode e salve o `.ses`; depois, *Arquivo > Importar > Specctra Session*. Antes de rodar, deixe só a face de baixo para trilhas. As que o Freerouting não conseguir passar viram jumpers.
+## Como fazer a placa (transferência de toner)
 
-Depois das trilhas: aperte **B** para preencher a malha de GND e rode a verificação (*Inspecionar > Verificador de regras*).
+1. **Imprima em impressora a laser**, em papel couché (revista) ou de transferência, em **100 %**: no diálogo de impressão, escolha "tamanho real" e desligue "ajustar à página". Meça a régua de 50 mm da folha; se não der 50 mm, a impressão está fora de escala.
+2. **Corte a placa** de cobre no contorno (85 × 66 mm, com a faixa de baixo) e lixe as duas faces com palha de aço até brilhar.
+3. **Face de baixo primeiro:** coloque a folha `1-cobre-baixo` com o toner virado para o cobre, alinhada pelo contorno, e passe o ferro bem quente por uns 3 a 5 minutos. Molhe e tire o papel esfregando.
+4. **Proteja a outra face** com fita larga e corroa a face de baixo no percloreto. Lave.
+5. **Fure** com broca de 1,0 mm em todas as marcas (as ilhas têm um ponto branco no meio) e de 2,4 mm nos três furos de fixação.
+6. **Face de cima:** coloque a folha `2-cobre-cima` (já espelhada) contra a luz em cima da placa e alinhe os furos das passagens e dos cantos com os círculos da folha. Passe o ferro, proteja a face de baixo com fita e corroa.
+7. **Passagens:** em cada uma, passe um pedaço de fio, solde dos dois lados e corte rente. Confira com o multímetro.
+8. **Monte** seguindo a `3-montagem` (barras fêmea do ESP32 e do microSD, conectores, R1, R2, R6, R7 e C1; JP1 fechado com um fio e JP2 aberto) e confira cada rede com o multímetro antes de encaixar o ESP32.
 
-## Próximo passo
-
-Desenhar as trilhas (veja acima). Depois: imprimir a face de baixo espelhada em papel couché ou de transferência, passar para a placa de cobre com ferro, corroer no percloreto e furar.
+Se algo precisar mudar: mude as posições no `gerar_placa.py` (e as mesmas no `conectores_placa()` da caixa 3D) e rode os três scripts de novo.
