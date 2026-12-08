@@ -44,11 +44,12 @@ No app, em **Ajustes > Pulseira**, ponha o endereço e o código. Sem `--pairing
 
 ## Script de teste (`pish_client.py`)
 
-Faz pelo terminal o mesmo que o app. Serve para o simulador agora e para a **pulseira de verdade** na subparte 4.7 do firmware.
+Faz pelo terminal o mesmo que o app. Serve para o simulador agora e para a **pulseira de verdade** na subparte 4.7 do firmware. O `send` aceita `*.mp3` (o script expande, também no Windows) e mostra o tempo e os KB/s de cada arquivo e o total: com a pulseira, é a medida real de quanto demora uma playlist.
 
 ```powershell
 python pish_client.py --host 127.0.0.1:8080 --code 123456 info
 python pish_client.py --host 127.0.0.1:8080 --code 123456 send "C:\Musicas\Banda - Som.mp3" --playlist Treino
+python pish_client.py --host 127.0.0.1:8080 --code 123456 send "C:\Musicas\Treino\*.mp3" --playlist Treino
 python pish_client.py --host 127.0.0.1:8080 --code 123456 list
 python pish_client.py --host 127.0.0.1:8080 --code 123456 rm <item_id>
 python pish_client.py --host 127.0.0.1:8080 --code 123456 rmplaylist Treino

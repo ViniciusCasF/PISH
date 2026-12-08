@@ -2,7 +2,7 @@
 
 > **Fonte de verdade do hardware e do firmware da pulseira SoundWatch.** Consulte este documento antes de desenvolver qualquer coisa. Em caso de conflito com o [05 — Dispositivo](../05-dispositivo.md), que é a proposta inicial, vale este documento.
 >
-> **Última atualização:** 07/12/2026 · **Fase atual:** Parte 5 em andamento (Parte 4 depois)
+> **Última atualização:** 08/12/2026 · **Fase atual:** Partes 4 e 5 com código pronto, falta testar na placa
 
 ## 1. Regras de uso
 
@@ -122,7 +122,7 @@ Proposta, a confirmar na montagem.
 | Cartão | SPI (VSPI, 20 MHz), FATFS, FAT32, 16 a 32 GB, nomes longos com acento (UTF-8) |
 | Memória | Sem PSRAM: nada de buffer da tela inteira (240 × 240 × 2 = 115 KB). Wi-Fi e áudio Bluetooth juntos só a partir da subparte 4.8. Com o Bluetooth ligado, sobram cerca de 167 KB (medido na Parte 1). O player usa uns 60 KB: buffer de áudio de 16 KB, leitura de 8 KB, pilha de 24 KB e decodificador de 11 KB. Com o link congestionado, a fila de envio do A2DP pode ocupar até ~110 KB (27 pacotes de 4 KB) |
 | CPU | 240 MHz. O Bluetooth fica no núcleo 0 e a decodificação do MP3 no núcleo 1 |
-| Partições | App grande, sem OTA, até a atualização sem fio entrar no plano |
+| Partições | Tabela própria (`firmware/partitions.csv`, desde a Parte 4): app de 3 MB, sem OTA até a atualização sem fio entrar no plano |
 
 Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próprio cabeçalho de funções. Cada componente é testado sozinho pelo console, e na integração as partes só chamam as funções umas das outras.
 
@@ -135,7 +135,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | `hw_check` | Teste da montagem: fios dos botões, do giratório e da tela | 3 |
 | `input` | Botões e botão giratório | 3 |
 | `display` | Tela redonda | 3 |
-| `transfer` | Wi-Fi, mDNS, servidor HTTP e recebimento de arquivos | 4 |
+| `transfer` | Wi-Fi, servidor HTTP (API local) e recebimento de arquivos; mDNS depois | 4 |
 | `ui` | Interface gráfica e máquina de estados | 5 |
 | `power` | Bateria, medição da carga e sono profundo | 6 |
 
@@ -147,7 +147,7 @@ Cada parte vira um componente do ESP-IDF, em `firmware/components/`, com o próp
 | 1 | Conexão com o fone | Concluída (1.5 opcional fica para depois) | 11/11/2026 |
 | 2 | Música do cartão no fone (MP3) | Concluída | 16/11/2026 |
 | 3 | Tela, botões e botão giratório | Concluída | 22/11/2026 |
-| 4 | Envio de músicas pelo Wi-Fi | Não iniciada | — |
+| 4 | Envio de músicas pelo Wi-Fi | Em andamento (código pronto em 08/12/2026, falta testar na placa) | — |
 | 5 | Interface e integração | Em andamento (5.2 e 5.2a com código pronto, falta testar na placa) | — |
 | 6 | Energia (por último, depois da apresentação) | Não iniciada | — |
 
@@ -236,6 +236,62 @@ O app (por enquanto, um script no computador) envia músicas para o cartão pela
 
 > **Para a Parte 4 (07/12/2026):** o contrato da API está no docs/10 §5, com as regras do protótipo no §5.8 (código de pareamento, formato das provas, pastas como playlists, `GET /playlists`). O [dispositivo simulado](../../tools/device-sim/README.md) implementa esse contrato e serve de referência. O script da subparte 4.7 já existe: `tools/device-sim/pish_client.py` (sessão, envio retomável, lista e remoção). O app ([`app/`](../../app/README.md)) usa o simulador até o firmware ficar pronto (RH-26).
 
+Código de 08/12/2026 (falta testar na placa): componente `transfer`, seguindo o contrato do docs/10 §5.8, o mesmo do dispositivo simulado. Roteiro de teste no [README do firmware](../../firmware/README.md#testar-a-parte-4).
+
+- **4.1:** o Wi-Fi salvo pelo comando `wifi_set` (NVS) só liga no modo de download e desliga ao sair.
+- **4.3 a 4.5:** API local na porta 8080, com:
+  - sessão por código de pareamento;
+  - envio retomável em blocos, com o SHA-256 conferido no fim;
+  - listas de músicas e de playlists, remoção e espaço livre.
+- **Retomada:** o estado do SHA-256 fica salvo no cartão a cada bloco. Por isso, um envio interrompido continua de onde parou, mesmo depois de reiniciar a placa.
+- **4.6:** o modo fecha pelo baixo na tela, pelo app ou depois de 10 min sem pedidos.
+- **Tela:** "Receber músicas", último item da lista de playlists, mostra o código e o endereço.
+- **Ainda fora:**
+  - 4.2 (mDNS): o app usa o IP mostrado na tela;
+  - 4.8 (tocar enquanto recebe): no protótipo, a música pausa durante o envio.
+- **Testado no computador** (`firmware/tools/transfer_host_test/run.sh`): o código do `transfer`, menos o Wi-Fi, rodou num servidor HTTP de imitação contra o `pish_client.py`. O mesmo teste passa no simulador do app.
+
+**Cabe no ESP32? (estimativa, a medir com `dl_status` e no fim do build)**
+
+| Recurso | Estimativa | Situação |
+|---|---|---|
+| Flash (app) | 1,6 a 1,9 MB com Bluetooth, Wi-Fi e servidor HTTP | Não cabia na partição antiga de 1,5 MB. A nova tabela dá 3 MB: sobra folga |
+| IRAM | Bluetooth Clássico e Wi-Fi juntos costumam estourar com as otimizações do Wi-Fi na IRAM | Otimizações desligadas no `sdkconfig.defaults`; o build confirma |
+| RAM livre antes do modo | ~90 a 105 KB (167 KB medidos na Parte 1, menos o player e a interface) | Medir com `mem` |
+| Wi-Fi conectado (driver, lwIP, 6 buffers fixos) | 40 a 55 KB | Só durante o modo |
+| Picos do envio (até 16 buffers de rede, servidor HTTP com 4 conexões, pedaço de 8 KB, lista do cartão) | 25 a 45 KB | Só durante o envio |
+| **Sobra no pior momento** | **0 a 35 KB** | **Justo.** A música pausada ajuda: a fila do Bluetooth fica vazia |
+
+Se a memória mínima do `dl_status` ficar abaixo de ~20 KB, ou a placa reiniciar no envio, há três saídas, da mais simples para a mais trabalhosa:
+1. Menos buffers de recepção do Wi-Fi no `sdkconfig.defaults`, com um pouco menos de velocidade.
+2. Liberar os buffers do player (uns 35 KB) enquanto o modo de download estiver ligado.
+3. Desconectar o fone durante o envio.
+
+**Quanto demora uma playlist? (estimativa)**
+
+O limite é a gravação no cartão. Cada bloco passa pelo SHA-256, é gravado e confirmado com `fsync`. O Wi-Fi do ESP32 passa de 1 MB/s em boas condições.
+
+- **Base do cálculo:** o servidor do app baixa MP3 a 128 kbps, então uma música de 3,5 min tem uns 3,5 MB. Soma-se ~0,5 s por música para criar, conferir e indexar.
+- **Velocidades:**
+  - **pessimista:** 250 KB/s;
+  - **provável:** 450 KB/s;
+  - **otimista:** 800 KB/s.
+- **Referência:** a leitura do cartão, medida na Parte 2, foi de 1525 KB/s; gravar costuma ser bem mais lento que ler.
+
+| Playlist | Tamanho | 250 KB/s | 450 KB/s | 800 KB/s |
+|---|---|---|---|---|
+| 1 música | ~3,5 MB | 15 s | 8,5 s | 5 s |
+| 10 músicas | ~35 MB | 2,5 min | 1,5 min | 50 s |
+| 20 músicas | ~70 MB | 5 min | 3 min | 1,7 min |
+| 50 músicas | ~175 MB | 12 min | 7 min | 4 min |
+| 100 músicas | ~350 MB | 25 min | 14 min | 8 min |
+
+Na placa:
+- `dl_bench` mede o teto do lado da pulseira, sem o Wi-Fi;
+- o `send` do `pish_client.py` mostra o tempo real de cada música e o total.
+
+Limite atual: a pulseira lista até 200 músicas (`STORAGE_MAX_TRACKS`). Mais que isso cabe no cartão, mas não aparece nas listas.
+
 ### Parte 5 · Interface e integração
 
 Requisitos: RH-11, RH-18, RH-20.
@@ -266,7 +322,7 @@ Definido pela equipe em 21/11/2026. A tela inicial é a lista de playlists. A te
 - **Volume:** segurar o baixo abre a barra de volume; girar no sentido horário aumenta, e no anti-horário diminui. A barra só fecha com um toque no baixo (voltar): ela não fecha sozinha, nem pela volta automática de 10 s (mudança da equipe em 22/11/2026). Com ela aberta, as laterais continuam valendo próxima e anterior.
 - **Próxima e anterior** funcionam em todas as telas e nunca recebem outra função. O "anterior" volta ao começo da música se ela já passou de 3 s.
 - **Bluetooth (RH-20):** segurar o clique do giratório por 5 s, em qualquer tela, abre a tela do Bluetooth. Ela busca os fones (uns 10 s) e mostra em cima quantos achou; girar passa de um fone para outro (com o nome, o sinal e "conectado" no que estiver em uso); o clique do giratório (ou o cima) conecta; o baixo volta para a tela de antes. Depois de conectar, ela volta sozinha. O fone conectado aparece sempre primeiro, porque fone conectado não responde à busca.
-- **Ajustes:** último item da lista de playlists, aberto com o confirmar. Vai reunir o modo de download pelo Wi-Fi (Parte 4). O fone já é trocado pela tela do Bluetooth.
+- **Ajustes:** último item da lista de playlists, aberto com o confirmar. Por enquanto, o item é **Receber músicas** (modo de download pelo Wi-Fi, Parte 4, decisão de 08/12/2026); quando houver outros ajustes, ele passa para dentro de "Ajustes". O fone já é trocado pela tela do Bluetooth.
 - **Segurar o cima** (ordem aleatória) age aos 0,8 s, sem precisar soltar, enquanto o liga/desliga não estiver nesse botão.
 - **Volta automática para "Tocando"** só quando há música tocando ou pausada; com o player parado, as listas ficam.
 - **Bateria e conexão** ficam sempre na borda da tela.
@@ -393,6 +449,11 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 07/12/2026 | Caixa 3D e esquema com as medidas de 07/12/2026 (ESP32 DevKit V1 de 30 pinos com micro-USB, tela com a parte dos pinos de 8 × 24 mm, push buttons de 8 × 8 × 6 mm, EC11 com eixo serrilhado, TP4056 de 39 × 20 mm, microSD push-push com os pinos para baixo). Folgas para erro de ±1 mm, peças de ajuste de ±0,5 e ±1,0 mm, e placa principal de 89 × 59,5 mm no fundo, presa em 4 pinos com parafuso M2, com o ESP32 e o microSD em barra de pinos fêmea | Medidas da equipe, com erro de ±1 mm. A placa principal pode ser a de cobre ou uma perfurada do mesmo tamanho, nos mesmos pinos. Os conectores ficam entre a antena e a parede da direita, com uma área sem cobre embaixo da antena |
 | 07/12/2026 | Código de pareamento de 6 dígitos na tela, no modo de download, até existir o pareamento por BLE: a chave da sessão é SHA-256(`"soundwatch-pairing:" + código`), e as provas do desafio-resposta vão em hexadecimal (docs/10 §5.8) | O app precisa abrir a sessão da API local antes de o BLE (RH-05) existir. A tela já está pronta, então mostrar o código não pede hardware novo. É fraco de propósito e só vale no protótipo |
 | 07/12/2026 | No envio pelo Wi-Fi, a música vai para a pasta da playlist escolhida no app (`metadata.playlist`), com o nome `<artista> - <título>.mp3` (regras do FAT32 no docs/10 §5.8). A mesma música em duas playlists são dois arquivos. O índice e os envios parciais ficam em `.soundwatch/`, e o player ignora pastas que começam com ponto | Mantém a decisão de 22/11/2026 (playlist = pasta), que deixa o cartão legível no computador. Pastas com ponto ficam fora da lista de playlists da pulseira |
+| 08/12/2026 | No protótipo, a música pausa enquanto o modo de download está ligado, e o Wi-Fi só liga nesse modo (desliga ao sair e devolve a memória) | Wi-Fi e Bluetooth tocando juntos disputam o rádio e a memória: o Wi-Fi conectado usa uns 40 a 55 KB, e a fila do A2DP pode passar de 100 KB com o sinal ruim. Com a música pausada, a fila fica vazia. Tocar enquanto recebe continua na subparte 4.8 |
+| 08/12/2026 | Tabela de partições própria (`firmware/partitions.csv`) com app de 3 MB, NVS e phy_init nos mesmos lugares da tabela "app grande" | Bluetooth Clássico, Wi-Fi e servidor HTTP juntos passam de 1,5 MB (estimativa de 1,6 a 1,9 MB). Na flash de 4 MB, 3 MB para o app ainda deixam espaço. Com a NVS no mesmo lugar, o fone, o volume e a posição salvos continuam valendo |
+| 08/12/2026 | SHA-256 e leitura de JSON próprios no componente `transfer`, em C puro | O estado do SHA-256 é salvo no cartão a cada bloco: o envio continua depois de reiniciar a placa sem reler o arquivo. O ESP-IDF 6 tirou o cJSON do pacote padrão, e os corpos da API são pequenos. Em C puro, a lógica roda nos testes do computador |
+| 08/12/2026 | "Receber músicas" como último item da lista de playlists, no lugar do "Ajustes" por enquanto: liga o modo de download e mostra o código e o endereço; o baixo sai. Na tela, só o baixo age; as laterais, o volume e o Bluetooth ficam parados | É o único ajuste que existe hoje; quando houver outros, ele passa para dentro de "Ajustes". Com a música pausada, próxima e anterior voltariam a tocar no meio do envio |
+| 08/12/2026 | Se a conexão cai no meio de um bloco, a pulseira grava o que chegou e salva o novo offset (o simulador descarta o bloco inteiro) | O app sempre pergunta o offset (`HEAD`) depois de uma queda, então os dois jeitos seguem o contrato. Na pulseira, não se perde o que já chegou pelo Wi-Fi |
 
 ## 9. Pendências
 
@@ -467,3 +528,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 07/12/2026 | Requisito RH-26 (gerenciar as músicas da pulseira pelo app). Decisões do código de pareamento e das pastas no envio pelo Wi-Fi. Contrato da Parte 4 no docs/10 §5.8, com o dispositivo simulado e o script de teste em `tools/device-sim/` |
 | 08/12/2026 | Placa principal (RH-25) no KiCad: contorno de 84,5 × 59,5 mm, furos, componentes nas posições da caixa, redes conferidas com o esquema, malha de GND e área da antena. Falta desenhar as trilhas |
 | 08/12/2026 | Placa principal (RH-25) roteada nas duas faces: 31 passagens, todas as ligações e folgas conferidas. Folhas para imprimir em tamanho real (face de baixo, face de cima espelhada e montagem) em `pcb/impressao/`. Conectores reordenados para as trilhas saírem retas, TPS63020 embaixo do microSD; planta e modelo da caixa atualizados, conferidos sem peças batendo |
+| 08/12/2026 | Parte 4 com código pronto (falta testar na placa): componente `transfer` (Wi-Fi, API local do docs/10 §5.8, envio retomável com SHA-256, listas e remoção), tela "Receber músicas", comandos `wifi_set`, `dl_start`, `dl_stop`, `dl_status` e `dl_bench`, tabela de partições com app de 3 MB e testes no computador em `firmware/tools/transfer_host_test/`. Estimativas de memória e de tempo por playlist na Parte 4. Cinco decisões novas |

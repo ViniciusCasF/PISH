@@ -7,7 +7,8 @@ Projeto ESP-IDF da pulseira. Antes de desenvolver qualquer coisa, leia a [docume
 ```text
 firmware/
   CMakeLists.txt          projeto
-  sdkconfig.defaults      configuração base: Bluetooth Clássico com A2DP, partição de app grande e console
+  sdkconfig.defaults      configuração base: Bluetooth Clássico com A2DP, Wi-Fi, partições e console
+  partitions.csv          tabela de partições: app de 3 MB (Bluetooth + Wi-Fi não cabem em 1,5 MB)
   main/main.c             app_main: inicia a NVS, o Bluetooth e o console de testes
   components/
     dev_console/          console de testes no terminal (Parte 0)
@@ -18,8 +19,10 @@ firmware/
     display/              tela redonda GC9A01: texto com acentos, retângulos, círculos e anéis (Parte 3)
     hw_check/             teste da montagem: fios dos botões, do giratório e da tela (Parte 3)
     input/                botões e giro do giratório: clique, segurar e giro (Parte 3)
+    transfer/             modo de download: Wi-Fi, API local na porta 8080 e envio de músicas (Parte 4)
     ui/                   interface: tela "Tocando", volume e os botões controlando a música (Partes 3 e 5)
   tools/make_fonts.py     gera as fontes da tela a partir da DejaVu Sans (precisa do Pillow)
+  tools/transfer_host_test/  roda a API da Parte 4 no computador, contra o pish_client.py
 ```
 
 Cada parte do plano vira um componente em `components/`, com o próprio cabeçalho em `include/`.
@@ -82,6 +85,11 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `lcd_girar` | Gira a imagem da tela 180°, para os pinos da tela para cima ou para baixo. Fica salvo |
 | `hw_check` | Procura fios dos botões, do giratório, da tela e do cartão no GND, no 3V3 ou encostados uns nos outros. A tela e o cartão só entram se não estiverem funcionando. Não encoste em nada durante o teste |
 | `pins [segundos]` | Mostra ao vivo cada botão e o giratório, e no fim diz quais responderam (padrão: 30 s) |
+| `wifi_set <rede> [senha]` | Salva o Wi-Fi do modo de download (fica na NVS). Use aspas se o nome tiver espaço: `wifi_set "Minha Casa" senha123` |
+| `wifi_info` | Mostra a rede salva |
+| `dl_start` / `dl_stop` | Liga / desliga o modo de download (o mesmo que "Receber músicas" na tela). Ao ligar, mostra o endereço e o código de pareamento |
+| `dl_status` | Estado do modo de download, músicas recebidas, velocidade de gravação, sinal do Wi-Fi e memória livre (agora e a mínima) |
+| `dl_bench [MB]` | Grava um arquivo de teste no cartão do mesmo jeito que o envio grava e mede a velocidade (padrão: 4 MB). É o limite do lado da pulseira |
 | `lcd_test [lento]` | Mostra uma sequência de cores na tela para conferir a ligação. Com `lento`, usa o SPI a 1 MHz (normal: 20 MHz), para ver se fios longos estragam o sinal |
 
 ## Validar a Parte 0
@@ -193,6 +201,36 @@ Em qualquer tela: as **laterais** são próxima e anterior; **segurar o baixo** 
 
 - [ ] 5.2 As playlists, as músicas, "Tocando" e o volume funcionam só pelos botões.
 - [ ] 5.2a A tela do Bluetooth encontra e conecta o fone sem o computador.
+
+## Testar a Parte 4
+
+O app ainda usa o simulador; aqui o teste é pelo script `tools/device-sim/pish_client.py`, no computador, na mesma rede Wi-Fi da pulseira.
+
+1. **Partições novas:** a Parte 4 trocou a tabela de partições (app de 3 MB). Apague o arquivo `firmware/sdkconfig` antes de compilar, para ele ser gerado de novo a partir do `sdkconfig.defaults`. Na primeira gravação, o `idf.py flash` grava a tabela nova; o fone, o volume e a posição salvos continuam (a NVS ficou no mesmo lugar). No fim do build, anote o tamanho do app (linha `... binary size ...`) e se a IRAM coube.
+2. **Cartão:** `dl_bench` mede a gravação no cartão. Anote os KB/s: é o teto da velocidade do envio.
+3. **Wi-Fi:** `wifi_set "nome da rede" senha`. Serve o Wi-Fi de casa ou o hotspot do celular (2,4 GHz).
+4. **Modo de download:** na tela, gire até o último item da lista de playlists, **Receber músicas**, e confirme (ou use `dl_start`). A tela mostra "Conectando ao Wi-Fi..." e depois o **código** de 6 dígitos e o **endereço** (por exemplo `192.168.0.10:8080`). A música pausa enquanto o modo está ligado.
+5. **Script:** no computador, na pasta `tools/device-sim`:
+
+```powershell
+python pish_client.py --host 192.168.0.10:8080 info
+python pish_client.py --host 192.168.0.10:8080 --code 123456 send "C:\Musicas\Treino\*.mp3" --playlist Treino
+python pish_client.py --host 192.168.0.10:8080 --code 123456 list
+```
+
+O `send` mostra o tempo e os KB/s de cada música e o total. Durante o envio, `dl_status` mostra a velocidade de gravação e a **memória mínima**: anote as duas.
+
+6. **Queda no meio:** durante um `send` grande, desligue o Wi-Fi do computador por uns segundos, religue e rode o mesmo `send` de novo. As músicas que já chegaram respondem `already_present`, e a que caiu continua de onde parou.
+7. **Sair:** o baixo na tela "Receber músicas" (ou `dl_stop`) desliga o Wi-Fi. As músicas novas aparecem nas playlists (a pasta é a playlist escolhida no `--playlist`).
+
+- [ ] 4.1 Conecta ao Wi-Fi salvo pelo `wifi_set`.
+- [ ] 4.3 `info` e `state` respondem; o `state` mostra o espaço livre.
+- [ ] 4.4 10 músicas chegam, uma queda no meio é retomada e o SHA-256 confere.
+- [ ] 4.5 `rm` e `rmplaylist` apagam, e a lista do cartão fica certa.
+- [ ] 4.6 O modo fecha pelo baixo, pelo app e sozinho depois de 10 min sem pedidos.
+- [ ] Todas as músicas recebidas tocam depois de sair do modo.
+
+Se a memória mínima do `dl_status` ficar abaixo de uns 20 KB, ou a placa reiniciar no meio do envio, avise: há como liberar memória (ver a Parte 4 no `docs/hardware/README.md`).
 
 ## Testar a Parte 2
 
