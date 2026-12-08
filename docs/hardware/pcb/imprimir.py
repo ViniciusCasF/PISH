@@ -196,15 +196,18 @@ bx0, by0, bx1, by1 = (min(min(a[0], b[0]) for a, b in bordas), min(min(a[1], b[1
                       max(max(a[0], b[0]) for a, b in bordas), max(max(a[1], b[1]) for a, b in bordas))
 
 
-def nova_folha(escala=1.0, espelhar=False, desloc_y=0.0):
+def nova_folha(escala=1.0, espelhar=False, desloc_y=0.0, centro_x=None, fig_ax=None):
     """Folha A4 deitada; devolve (fig, ax, T) com T(x, y) levando mm da placa para mm da folha."""
-    fig = plt.figure(figsize=(A4[0] / 25.4, A4[1] / 25.4))
-    ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, A4[0])
-    ax.set_ylim(A4[1], 0)
-    ax.axis("off")
+    if fig_ax:
+        fig, ax = fig_ax
+    else:
+        fig = plt.figure(figsize=(A4[0] / 25.4, A4[1] / 25.4))
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.set_xlim(0, A4[0])
+        ax.set_ylim(A4[1], 0)
+        ax.axis("off")
     cx, cy = (bx0 + bx1) / 2, (by0 + by1) / 2
-    ox, oy = A4[0] / 2, A4[1] / 2 - 10 + desloc_y
+    ox, oy = (A4[0] / 2 if centro_x is None else centro_x), A4[1] / 2 - 10 + desloc_y
 
     def T(x, y):
         dx = (x - cx) * escala
@@ -230,8 +233,7 @@ def regua(ax, x, y):
     ax.text(x + 52, y + 0.8, "50 mm", fontsize=7)
 
 
-def cobre(L, espelhar, titulo, linhas):
-    fig, ax, T = nova_folha(1.0, espelhar)
+def face(L, fig, ax, T):
     for a, b, w in trilhas[L]:
         (x0, y0), (x1, y1) = T(*a), T(*b)
         ax.plot([x0, x1], [y0, y1], color="black", lw=w * PT, solid_capstyle="round")
@@ -253,7 +255,11 @@ def cobre(L, espelhar, titulo, linhas):
         ax.add_patch(Circle((px, py), r, color="black", lw=0))
         ax.add_patch(Circle((px, py), 0.3, color="white", lw=0))
     contorno(ax, T)
-    y = 160
+
+
+def cobre(L, espelhar, titulo, linhas):
+    fig, ax, T = nova_folha(1.0, espelhar)
+    face(L, fig, ax, T)
     ax.text(20, 14, titulo, fontsize=14, weight="bold")
     for k, t in enumerate(linhas):
         ax.text(20, 21 + k * 5, t, fontsize=8.5)
@@ -284,6 +290,25 @@ with PdfPages(os.path.join(SAIDA, "soundwatch-placa-impressao.pdf")) as pdf:
         pdf.savefig(fig)
         fig.savefig(os.path.join(SAIDA, nome + ".png"), dpi=150)
         plt.close(fig)
+
+# as duas faces numa folha A4 só, em tamanho real (é esta que se imprime)
+fig, ax, T = nova_folha(1.0, False, 5.0, 74.0)
+face("B", fig, ax, T)
+_, _, T2 = nova_folha(1.0, True, 5.0, 223.0, (fig, ax))
+face("F", fig, ax, T2)
+ax.text(14, 12, "SoundWatch · placa principal · tamanho real", fontsize=13, weight="bold")
+ax.text(14, 18, "Imprima em impressora a laser, em 100 % (\"tamanho real\", sem \"ajustar à página\"). "
+        "Meça a régua: tem que dar 50 mm.", fontsize=8.5)
+ax.text(74, 50, "1 · FACE DE BAIXO (solda) · sem espelhar", fontsize=9, weight="bold", ha="center")
+ax.text(223, 50, "2 · FACE DE CIMA (peças) · já espelhada", fontsize=9, weight="bold", ha="center")
+ax.text(14, 172, "Recorte as duas, cada uma com uns 5 mm em volta do contorno. Passe a 1 na face de baixo, corroa e fure;",
+        fontsize=8)
+ax.text(14, 177, "depois alinhe a 2 pelos furos na outra face. Ponto branco = marca da broca de 1 mm; "
+        f"{len(vias)} passagens = fio soldado dos dois lados.", fontsize=8)
+regua(ax, 14, 192)
+fig.savefig(os.path.join(SAIDA, "PLACA-IMPRIMIR-A4.pdf"))
+fig.savefig(os.path.join(SAIDA, "PLACA-IMPRIMIR-A4.png"), dpi=150)
+plt.close(fig)
 
 # ------------------------------------------------------------------
 # 4. Folha de montagem (escala 2:1): peças, passagens e o que liga em cada ilha

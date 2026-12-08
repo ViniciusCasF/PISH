@@ -7,7 +7,7 @@ Esquema da placa principal da SoundWatch, para fazer em casa com placa de cobre 
 | Arquivo | O que é |
 |---|---|
 | `soundwatch.kicad_pro` e `soundwatch.kicad_sch` | Projeto e esquema do KiCad 7 (abre no KiCad 7 ou mais novo) |
-| `impressao/` | **Folhas para imprimir em tamanho real:** `1-cobre-baixo.pdf`, `2-cobre-cima.pdf` (espelhada), `3-montagem.pdf` (escala 2:1) e as três juntas em `soundwatch-placa-impressao.pdf`. Os `.png` são só prévias |
+| `impressao/` | **Para imprimir: `PLACA-IMPRIMIR-A4.pdf`** (as duas faces numa folha A4, em tamanho real). Separadas: `1-cobre-baixo.pdf`, `2-cobre-cima.pdf` (espelhada), `3-montagem.pdf` (escala 2:1) e as três juntas em `soundwatch-placa-impressao.pdf`. Os `.png` são só prévias |
 | `soundwatch.kicad_pcb` | A placa principal no KiCad 7: contorno, furos, componentes, trilhas e passagens |
 | `gerar_placa.py` | Gera a placa (sem trilhas) a partir das posições do modelo da caixa e confere as redes com o esquema |
 | `rotear.py` | Desenha as trilhas e as passagens (roteador próprio, em grade, nas duas faces) |
