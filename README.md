@@ -23,8 +23,11 @@ Comece pelo [índice da documentação](docs/README.md). Destaques:
 ```text
 docs/       documentação
 firmware/   dispositivo (ESP-IDF)
-app/        app mobile (Flutter)
+app/        app mobile (React Native com Expo)
+server/     servidor de áudio do protótipo (Python, spotDL)
 backend/    API e workers (Python)
 infra/      infraestrutura como código
-tools/      utilitários e simuladores
+tools/      utilitários e simuladores (tools/device-sim: pulseira simulada)
 ```
+
+**App do protótipo:** veja [app/README.md](app/README.md) para rodar o app, o [servidor de áudio](server/README.md) e a [pulseira simulada](tools/device-sim/README.md).

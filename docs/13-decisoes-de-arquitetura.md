@@ -1,12 +1,12 @@
 # 13 — Registro de decisões de arquitetura (ADRs)
 
-> **Status:** a ADR-003 e a ADR-012 foram **aceitas** (decisões da equipe). As demais estão **propostas**: a equipe deve aprová-las, ajustá-las ou rejeitá-las e atualizar o status.
+> **Status:** a ADR-003, a ADR-012, a ADR-014 e a ADR-015 foram **aceitas** (decisões da equipe). As demais estão **propostas**: a equipe deve aprová-las, ajustá-las ou rejeitá-las e atualizar o status.
 >
 > Formato: contexto → decisão → consequências → alternativas. Uma decisão nova que substitua outra deve referenciar a anterior ("substitui ADR-00X") em vez de apagá-la.
 
 | ADR | Decisão | Status |
 |---|---|---|
-| [ADR-001](#adr-001--spotify-como-fonte-opcional-de-gosto-nunca-de-áudio) | Spotify como fonte opcional de gosto, nunca de áudio | Proposta |
+| [ADR-001](#adr-001--spotify-como-fonte-opcional-de-gosto-nunca-de-áudio) | Spotify como fonte opcional de gosto, nunca de áudio | Proposta; **substituída no protótipo pela ADR-014** |
 | [ADR-002](#adr-002--provedores-de-conteúdo-e-fontes-de-gosto-plugáveis) | Provedores de conteúdo e fontes de gosto plugáveis | Proposta |
 | [ADR-003](#adr-003--modo-de-download-o-app-envia-as-músicas-pela-rede-wi-fi-local) | Modo de download: o app envia as músicas pela rede Wi-Fi local | **Aceita** |
 | [ADR-004](#adr-004--sincronização-declarativa) | Sincronização declarativa | Proposta |
@@ -19,10 +19,14 @@
 | [ADR-011](#adr-011--áudio-em-armazenamento-sem-custo-de-saída) | Áudio em armazenamento sem custo de saída | Proposta |
 | [ADR-012](#adr-012--dispositivo-autônomo-áudio-para-o-fone-só-por-bluetooth) | Dispositivo autônomo; áudio para o fone só por Bluetooth | **Aceita** |
 | [ADR-013](#adr-013--segurança-da-api-local-do-modo-de-download) | Segurança da API local do modo de download | Proposta |
+| [ADR-014](#adr-014--protótipo-áudio-baixado-com-o-spotdl-atrás-de-um-provedor-trocável) | Protótipo: áudio baixado com o spotDL, atrás de um provedor trocável (substitui a ADR-001 no protótipo) | **Aceita** |
+| [ADR-015](#adr-015--app-em-react-native-com-expo) | App em React Native com Expo | **Aceita** |
 
 ---
 
 ## ADR-001 — Spotify como fonte opcional de gosto, nunca de áudio
+
+> **No protótipo, substituída pela [ADR-014](#adr-014--protótipo-áudio-baixado-com-o-spotdl-atrás-de-um-provedor-trocável)** (07/12/2026). Continua valendo para o produto: se o dispositivo for vendido, o áudio volta a vir de fontes com licença.
 
 - **Contexto:** a ideia original baixava músicas das playlists do Spotify. O Spotify não fornece áudio a terceiros, proíbe capturar o conteúdo e proíbe usar dados da plataforma para treinar ou alimentar modelos de IA. A API ficou restrita a 5 usuários por app em modo de desenvolvimento (apps novos), e a produção exige 250 mil usuários ativos mensais.
 - **Decisão:** nenhum áudio vem do Spotify. O gosto vem do uso no dispositivo, do quiz, do arquivo "Baixar seus dados" enviado pelo usuário e do Last.fm/ListenBrainz. A API do Spotify, se usada, fica restrita ao protótipo e serve apenas para **exibir** sugestões no quiz, sem persistir dados.
@@ -127,3 +131,30 @@
   6. **Transporte:** HTTP simples só no protótipo. Antes do piloto, **HTTPS com certificado autoassinado do dispositivo**, cuja impressão digital o app recebe pelo BLE no pareamento e fixa (*pinning*).
 - **Consequências:** (+) nada é aceito sem pareamento; (+) um firmware falso é recusado mesmo numa rede hostil; (+) com HTTPS, outros aparelhos da rede não leem o tráfego nem sequestram a sessão. (−) o HTTPS custa memória e CPU no ESP32 (usar a PSRAM e medir o impacto na vazão); (−) trocar de celular exige parear de novo, com confirmação física no dispositivo.
 - **Alternativas:** porta aberta sem autenticação (inaceitável); senha digitada pelo usuário (fraca e trabalhosa); assinatura HMAC por requisição sem TLS (garante integridade, mas não sigilo; plano B se o HTTPS pesar demais); TLS com chave pré-compartilhada (TLS-PSK), com suporte irregular nas bibliotecas HTTP dos apps.
+
+## ADR-014 — Protótipo: áudio baixado com o spotDL, atrás de um provedor trocável
+
+> Decisão da equipe em 07/12/2026. **Substitui a [ADR-001](#adr-001--spotify-como-fonte-opcional-de-gosto-nunca-de-áudio) só no protótipo.**
+
+- **Contexto:** para a apresentação, a equipe quer escolher as músicas no próprio Spotify (curtidas, playlists e busca) e ouvi-las na pulseira. O Spotify não entrega áudio a terceiros ([02 §3.1](02-analise-e-melhorias.md#31-o-spotify-não-permite-baixar-músicas)). O [spotDL](https://github.com/spotDL/spotify-downloader) (versão 4.6.0, de 26/10/2026) lê os dados da faixa no Spotify e baixa o áudio correspondente do YouTube Music com o yt-dlp, convertendo para MP3 com o ffmpeg. Ele é um programa de linha de comando em Python e não roda dentro do app.
+- **Decisão:**
+  1. No protótipo, o áudio vem do spotDL, rodando num **servidor de áudio** pequeno (Python, FastAPI) no computador da equipe, na mesma rede Wi-Fi do celular ([`server/`](../server/README.md), contrato em [10 §9](10-interfaces-e-protocolos.md#9-servidor-de-áudio-do-protótipo)). O app pede a faixa, o servidor baixa e o app busca o MP3 e envia à pulseira.
+  2. O download fica isolado num **provedor de áudio trocável** ([ADR-002](#adr-002--provedores-de-conteúdo-e-fontes-de-gosto-plugáveis)): no servidor, a interface `AudioProvider` (`spotdl` ou `fake`, escolhidos pela variável `AUDIO_PROVIDER`); no app, a interface `AudioProvider` em `app/src/audio/provider.ts`. O resto do app não conhece o spotDL.
+  3. **Se o dispositivo for vendido, a fonte troca para o Jamendo** (ou outra fonte com licença para uso offline), escrevendo outro provedor. Nada do protótipo baseado no spotDL vai para o produto.
+  4. Uso **restrito aos testadores da equipe**: o app no Spotify fica no modo de desenvolvimento (até 5 usuários na lista), o servidor só roda no computador da equipe e pode exigir um token.
+- **Riscos aceitos pela equipe:**
+  - **Direitos autorais** (Lei 9.610/98): baixar músicas sem licença, mesmo para teste.
+  - **Termos de uso** do Spotify (proíbem capturar conteúdo e usar a API para baixar) e do YouTube (proíbem baixar fora dos recursos oficiais).
+  - **Bloqueio da chave da API do Spotify** ou da conta de desenvolvedor, e bloqueios do YouTube ao yt-dlp. O spotDL já quebrou com mudanças da API (fev/2026) e do YouTube; quando quebrar, o protótipo fica sem áudio novo até sair uma correção.
+- **Consequências:** (+) a demonstração usa as músicas que a equipe conhece; (+) o app, o servidor e a pulseira já ficam prontos para outra fonte; (+) o provedor `fake` testa tudo sem internet. (−) risco jurídico e de bloqueio enquanto durar o protótipo; (−) depende de um computador ligado na mesma rede; (−) qualidade limitada a 128 kbps (o spotDL não baixa acima disso do YouTube).
+- **Alternativas:** Jamendo já no protótipo (sem risco, mas sem as músicas da equipe); só arquivos próprios copiados pelo computador (já funciona, sem app); rodar o spotDL no celular (inviável: Python, yt-dlp e ffmpeg); servidor na nuvem (mais trabalho e expõe o download na internet).
+
+## ADR-015 — App em React Native com Expo
+
+> Decisão da equipe em 07/12/2026. Substitui a escolha padrão do [06 §2](06-app-mobile.md#2-tecnologia-sugerida) (Flutter).
+
+- **Contexto:** o 06 sugeria Flutter, com a ressalva de trocar para React Native se a equipe preferisse TypeScript. Ao começar o app, a equipe pediu React Native.
+- **Decisão:** React Native com **Expo** (SDK 58, React Native 0.88, TypeScript), código em [`app/`](../app/README.md), navegação pelo Expo Router. Login com o Spotify pelo `expo-auth-session` (PKCE), segredos no `expo-secure-store`, arquivos pelo `expo-file-system`, HMAC e SHA-256 pelo `@noble/hashes`. O protocolo da pulseira e o provedor de áudio ficam em módulos sem dependência do Expo, testados no Node contra o dispositivo simulado e o servidor de áudio.
+- **Consequências:** (+) roda no Expo Go para testes rápidos e numa build de desenvolvimento para o login definitivo; (+) a mesma linguagem do Node, que a equipe já tem; (+) os módulos de protocolo têm testes automáticos. (−) o BLE (`react-native-ble-plx`) e o mDNS exigem build de desenvolvimento, sem Expo Go; (−) o Expo muda APIs a cada versão do SDK (conferir a versão antes de atualizar).
+- **Alternativas:** Flutter (sugestão original do 06, descartada pela equipe); React Native sem Expo (mais configuração nativa no Windows).
+

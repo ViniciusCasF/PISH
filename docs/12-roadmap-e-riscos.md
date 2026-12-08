@@ -73,6 +73,7 @@ Um **simulador do dispositivo** (script em Python que implementa a API local do 
 | R-15 | Limites de segundo plano do celular, principalmente no iOS, interrompem envios longos | Alta | Médio | Pré-carregamento; retomada pelo *offset*; remessas pequenas e frequentes; tela de envio com o app aberto; serviço em primeiro plano no Android |
 | R-16 | Vazão do ESP32 (HTTP → microSD) abaixo da meta | Média | Médio | SDMMC de 4 bits e buffers maiores; medir na Fase 0; bitrate menor; carga inicial pelo cartão |
 | R-17 | A porta aberta na rede local vira porta de entrada para ataques | Baixa | Alto | [ADR-013](13-decisoes-de-arquitetura.md#adr-013--segurança-da-api-local-do-modo-de-download): sessão autenticada, porta só no modo, firmware verificado pelo dispositivo, HTTPS com certificado fixado |
+| R-18 | Protótipo com o spotDL ([ADR-014](13-decisoes-de-arquitetura.md#adr-014--protótipo-áudio-baixado-com-o-spotdl-atrás-de-um-provedor-trocável)): direitos autorais, termos do Spotify e do YouTube, bloqueio da chave da API, e o spotDL quebrar | Alta | Médio | Risco aceito pela equipe só no protótipo; uso restrito aos testadores; provedor de áudio trocável (Jamendo se for vendido); provedor `fake` para testar sem baixar nada |
 
 ```mermaid
 quadrantChart

@@ -234,6 +234,8 @@ O app (por enquanto, um script no computador) envia músicas para o cartão pela
 
 **Pronto quando:** o script envia 10 músicas, uma queda no meio é retomada, e todas tocam depois.
 
+> **Para a Parte 4 (07/12/2026):** o contrato da API está no docs/10 §5, com as regras do protótipo no §5.8 (código de pareamento, formato das provas, pastas como playlists, `GET /playlists`). O [dispositivo simulado](../../tools/device-sim/README.md) implementa esse contrato e serve de referência. O script da subparte 4.7 já existe: `tools/device-sim/pish_client.py` (sessão, envio retomável, lista e remoção). O app ([`app/`](../../app/README.md)) usa o simulador até o firmware ficar pronto (RH-26).
+
 ### Parte 5 · Interface e integração
 
 Requisitos: RH-11, RH-18, RH-20.
@@ -322,6 +324,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | RH-23 | 07/12/2026 | A caixa 3D reserva espaço para a bateria da Parte 6: suporte de 2 × 18650, TP4056 (com o USB-C de carga numa parede) e TPS63020. Até a Parte 6, nada disso fica ligado | Caixa 3D e 6 | Equipe | Em andamento |
 | RH-24 | 07/12/2026 | Protótipo com 3 botões na lateral da caixa 3D: liga/desliga (GPIO 4) e volume + e − (GPIO 34 e 36, com resistores de 10 kΩ). Traz para o protótipo os botões laterais do projeto oficial (RH-19). O botão de baixo do anel passa a ser só voltar quando o firmware mudar | Caixa 3D e 5 | Equipe | Em andamento |
 | RH-25 | 07/12/2026 | Placa de circuito feita pela equipe (placa de cobre e percloreto de ferro) para a placa principal, com os módulos encaixados em barra de pinos fêmea e a tela, os botões, o EC11 e a bateria ligados por cabos com conector. Esquema em KiCad em `docs/hardware/pcb/` | Placa | Equipe | Em andamento |
+| RH-26 | 07/12/2026 | Gerenciar as músicas da pulseira pelo app: ver o que está no cartão, enviar e remover músicas e playlists pela API local do modo de download (docs/10 §5, com as regras do protótipo no §5.8). Cada playlist é uma pasta do cartão com arquivos `.mp3`, e o app escolhe a pasta de cada envio. Até o pareamento por BLE, a sessão usa o código de pareamento de 6 dígitos mostrado na tela | 4 | Equipe (pedido do app) | Planejado |
 
 ## 8. Decisões
 
@@ -387,6 +390,8 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 07/12/2026 | Primeira impressão da caixa com folgas generosas: 0,35 mm entre os dentes e 0,2 mm a mais entre os centros das engrenagens, furos dos pinos e do anel 0,8 mm maiores, guias do ESP32 e do microSD 1 mm mais largas, e a rosca do EC11 0,5 mm abaixo da face da tampa. Vão junto peças de ajuste baratas: pinos e teclas laterais 0,4 mm mais curtos e mais longos, e um pinhão com mais folga | As medidas das peças ainda não foram tiradas (P-11). As folgas e as peças de ajuste aumentam a chance de a primeira impressão funcionar sem reimprimir as peças grandes |
 | 07/12/2026 | Esquema da placa principal no KiCad 7 gerado por script (`docs/hardware/pcb/gerar_esquema.py`), com símbolos próprios e ligações por rótulos. Jumper JP1 liga a tela direto no 3V3 (Partes 0 a 5); JP2, aberto até a Parte 6, liga a bateria ao 3V3 | O script segue a tabela de pinos e dá para refazer o esquema quando ela mudar. Os jumpers mantêm a regra de só o USB alimentar a placa até a Parte 6 |
 | 07/12/2026 | Caixa 3D e esquema com as medidas de 07/12/2026 (ESP32 DevKit V1 de 30 pinos com micro-USB, tela com a parte dos pinos de 8 × 24 mm, push buttons de 8 × 8 × 6 mm, EC11 com eixo serrilhado, TP4056 de 39 × 20 mm, microSD push-push com os pinos para baixo). Folgas para erro de ±1 mm, peças de ajuste de ±0,5 e ±1,0 mm, e placa principal de 89 × 59,5 mm no fundo, presa em 4 pinos com parafuso M2, com o ESP32 e o microSD em barra de pinos fêmea | Medidas da equipe, com erro de ±1 mm. A placa principal pode ser a de cobre ou uma perfurada do mesmo tamanho, nos mesmos pinos. Os conectores ficam entre a antena e a parede da direita, com uma área sem cobre embaixo da antena |
+| 07/12/2026 | Código de pareamento de 6 dígitos na tela, no modo de download, até existir o pareamento por BLE: a chave da sessão é SHA-256(`"soundwatch-pairing:" + código`), e as provas do desafio-resposta vão em hexadecimal (docs/10 §5.8) | O app precisa abrir a sessão da API local antes de o BLE (RH-05) existir. A tela já está pronta, então mostrar o código não pede hardware novo. É fraco de propósito e só vale no protótipo |
+| 07/12/2026 | No envio pelo Wi-Fi, a música vai para a pasta da playlist escolhida no app (`metadata.playlist`), com o nome `<artista> - <título>.mp3` (regras do FAT32 no docs/10 §5.8). A mesma música em duas playlists são dois arquivos. O índice e os envios parciais ficam em `.soundwatch/`, e o player ignora pastas que começam com ponto | Mantém a decisão de 22/11/2026 (playlist = pasta), que deixa o cartão legível no computador. Pastas com ponto ficam fora da lista de playlists da pulseira |
 
 ## 9. Pendências
 
@@ -458,4 +463,5 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 07/12/2026 | Medidas do suporte das pilhas (76 × 41 × 20 mm) e do TPS63020 (27 × 19 × 5 mm): P-11 e P-07 resolvidas. O TPS63020 escolhe a saída por jumper de solda e precisa estar em 3V3. Caixa com 94 × 124 × 53 mm |
 | 07/12/2026 | Caixa 3D: versão 1, enviada para a primeira impressão, guardada em `caixa-3d/versoes/v1-impressao/`. As próximas mudanças na caixa são estéticas |
 | 07/12/2026 | Caixa 3D centralizada (tela e anel no meio da tampa), botões laterais na parede de cima, EC11 a 240°: 90 × 124 × 53 mm, conferida sem peças batendo. A versão 1 continua em `caixa-3d/versoes/v1-impressao/` |
+| 07/12/2026 | Requisito RH-26 (gerenciar as músicas da pulseira pelo app). Decisões do código de pareamento e das pastas no envio pelo Wi-Fi. Contrato da Parte 4 no docs/10 §5.8, com o dispositivo simulado e o script de teste em `tools/device-sim/` |
 | 08/12/2026 | Placa principal (RH-25) no KiCad: contorno de 84,5 × 59,5 mm, furos, componentes nas posições da caixa, redes conferidas com o esquema, malha de GND e área da antena. Falta desenhar as trilhas |
