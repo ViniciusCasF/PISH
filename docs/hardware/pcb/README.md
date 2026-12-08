@@ -7,6 +7,8 @@ Esquema da placa principal da SoundWatch, para fazer em casa com placa de cobre 
 | Arquivo | O que é |
 |---|---|
 | `soundwatch.kicad_pro` e `soundwatch.kicad_sch` | Projeto e esquema do KiCad 7 (abre no KiCad 7 ou mais novo) |
+| `soundwatch.kicad_pcb` | A placa principal: contorno, furos, componentes no lugar e redes ligadas. **As trilhas ainda não foram desenhadas** |
+| `gerar_placa.py` | Script que gera a placa a partir das posições do modelo da caixa e confere as redes com o esquema. Rode com `python3 gerar_placa.py` |
 | `soundwatch-esquema.pdf` | O esquema para ver ou imprimir, sem o KiCad |
 | `planta-placa-principal.svg` | Planta da placa principal em escala 1:1 (mm): contorno, furos, posição dos módulos, dos pinos do ESP32 e do microSD, dos conectores e a área sem cobre da antena. Gerada pelo modelo da caixa 3D |
 | `ligacoes.txt` | Lista de cada rede e dos pinos ligados nela, para conferir |
@@ -36,6 +38,25 @@ Esquema da placa principal da SoundWatch, para fazer em casa com placa de cobre 
   No esquema, essas peças aparecem riscadas.
 - **Fora da placa:** tela, EC11, os 7 botões e as pilhas também aparecem no esquema, ligados pelos rótulos aos conectores. Eles estão marcados para não entrar na placa.
 
+## A placa (em andamento)
+
+Gerada pelo `gerar_placa.py`, para fazer em casa com percloreto:
+
+- **Face única:** cobre só embaixo (B.Cu). Componentes por cima, soldados por baixo.
+- **Regras:** trilhas de 1,0 mm, folga de 0,5 mm, ilhas de 1,9 mm com furo de 1,0 mm. Tudo largo o bastante para a transferência de toner.
+- **Malha de GND:** cobre ligado ao terra no espaço livre da face de baixo (menos cobre para corroer). Ela já está desenhada; no KiCad, aperte **B** para preencher.
+- **Antena do ESP32:** área proibida para cobre e trilhas embaixo da ponta da antena.
+- **TP4056 e TPS63020:** ficam colados na placa com fita dupla-face. Ligam por fios curtos a ilhas na faixa entre o ESP32 e os módulos (U3: OUT−, B−, B+, OUT+; U4: VIN, GND, VOUT), porque a ordem dos pinos deles não foi conferida.
+- **Conectores dos cabos e peças pequenas:** entre a antena e a parede da direita, nas mesmas posições da planta da caixa.
+- **Peças da Parte 6:** Q1, R3 e R4 já têm lugar na placa, mas não são montados agora. A vibração (opcional) ficou fora da placa.
+
+**Falta desenhar as trilhas.** Duas formas:
+
+1. **No KiCad (à mão):** abra a placa, aperte **X** para desenhar trilhas e siga as linhas finas (ratsnest) que mostram o que liga com o quê. Use só a face de baixo (B.Cu). Onde não der para passar, deixe um "jumper": um fio por cima da placa.
+2. **Com o Freerouting (automático, grátis):** no KiCad, *Arquivo > Exportar > Specctra DSN*; abra o arquivo no Freerouting, rode e salve o `.ses`; depois, *Arquivo > Importar > Specctra Session*. Antes de rodar, deixe só a face de baixo para trilhas. As que o Freerouting não conseguir passar viram jumpers.
+
+Depois das trilhas: aperte **B** para preencher a malha de GND e rode a verificação (*Inspecionar > Verificador de regras*).
+
 ## Próximo passo
 
-Desenhar a placa (PCB) em face única, com trilhas de 0,8 mm (sinal) e 1,2 mm (energia), seguindo a planta: 84,5 × 59,5 mm, 4 furos de 2,4 mm a 3,5 mm das bordas, e nada de cobre embaixo da antena do ESP32 (área laranja da planta).
+Desenhar as trilhas (veja acima). Depois: imprimir a face de baixo espelhada em papel couché ou de transferência, passar para a placa de cobre com ferro, corroer no percloreto e furar.

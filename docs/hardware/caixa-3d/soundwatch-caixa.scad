@@ -786,17 +786,22 @@ module fantasma_placa() {
 }
 
 // [nome, x, y, [tamanho x, y, z], cor] na placa principal: conectores e peças pequenas,
-// entre a ponta da antena (sem cobre) e a parede da direita
-function conectores_placa() = let(x0 = dk_x0 + dk_c + 7, y0 = dk_y0 + 6.5) [
-    ["J1", x0, y0, [2.54, 7 * 2.54, 6], "#eeeeee"],
-    ["J2", x0 + 4.5, y0, [2.54, 7 * 2.54, 6], "#eeeeee"],
-    ["J3", x0 + 9, y0, [2.54, 4 * 2.54, 6], "#eeeeee"],
-    ["JP1", x0 + 9, y0 + 13, [2.54, 5.08, 6], "#ffd84a"],
-    ["JP2", x0 + 13.5, y0 + 13, [2.54, 5.08, 6], "#ffd84a"],
-    ["J4", x0 + 17.5, y0 + 12, [4.5, 6, 6], "#eeeeee"],
-    ["C1", x0 + 13, y0 + 0.5, [6.5, 6.5, 11], "#333333"],
-    ["R", x0, y0 - 4.5, [11, 3, 2.5], "#d2b48c"]];
+// entre a ponta da antena (sem cobre) e a parede da direita, e as ilhas dos fios do
+// TP4056 e do TPS63020. Mesmas posições do docs/hardware/pcb/gerar_placa.py: mudou lá, mude aqui.
+function conectores_placa() = [
+    ["J1", 59.23, 10.73, [2.54, 17.78, 6], "#eeeeee"],
+    ["J2", 62.73, 10.73, [2.54, 17.78, 6], "#eeeeee"],
+    ["J3", 66.23, 10.73, [2.54, 10.16, 6], "#eeeeee"],
+    ["J4", 66.23, 23.23, [2.54, 5.08, 6], "#eeeeee"],
+    ["JP1", 69.73, 23.23, [2.54, 5.08, 6], "#ffd84a"],
+    ["JP2", 73.23, 23.23, [2.54, 5.08, 6], "#ffd84a"],
+    ["C1", 69.6, 9.85, [6.3, 6.3, 11], "#333333"],
+    ["R", 70.0, 16.5, [12.5, 4.6, 2.5], "#d2b48c"],
+    ["Q1 R3 R4", 69.7, 29.7, [14.0, 2.6, 4], "#888888"],
+    ["U3 fios", 46.6, 36.0, [10.4, 2.0, 1], "#c0392b"],
+    ["U4 fios", 28.0, 36.0, [7.6, 2.0, 1], "#c0392b"]];
 
+// planta da placa principal vista de cima, com nomes (para desenhar a placa no KiCad)
 module planta_placa() {
     t = 2.2;
     color("#2e7d32") difference() {
