@@ -358,3 +358,173 @@ fig.savefig(os.path.join(SAIDA, "3-montagem.pdf"))
 fig.savefig(os.path.join(SAIDA, "3-montagem.png"), dpi=150)
 plt.close(fig)
 print("Folhas em", SAIDA)
+
+# ------------------------------------------------------------------
+# 5. Guia (escala 1,9:1): o que é cada coisa na placa
+# ------------------------------------------------------------------
+import ast  # noqa: E402
+import re as _re  # noqa: E402
+from matplotlib.patches import FancyBboxPatch  # noqa: E402
+
+src = open(os.path.join(AQUI, "gerar_placa.py"), encoding="utf-8").read()
+MOD = ast.literal_eval(_re.search(r"MODULOS = (\{.*?\n\})", src, _re.S).group(1))
+ANT = ast.literal_eval(_re.search(r"ANTENA = (\([^)]*\))", src).group(1))
+
+
+def kc(x, y):                          # coordenada da caixa -> KiCad
+    return 50 + x, 125 - y
+
+
+E = 1.7
+fig, ax, T = nova_folha(E, False, 15.0, 98.0)
+
+
+def ret(x0, y0, x1, y1, **kw):         # retângulo em coordenadas da caixa
+    (a, b), (c, d) = T(*kc(x0, y1)), T(*kc(x1, y0))
+    ax.add_patch(Rectangle((a, b), c - a, d - b, **kw))
+    return a, b, c, d
+
+
+# módulos (ficam por cima da placa, encaixados ou colados): área tracejada
+rotulos = []     # (x, y da ponta da seta na folha, texto, cor, em cima?)
+for nome, r in MOD.items():
+    if nome.startswith("U2"):
+        continue                       # o microSD fica 13 mm acima do TPS63020: mostra a barra dele
+    if nome.startswith("U1"):
+        cor, txt = "#3d6fc4", "ESP32 DevKit\n(encaixa nas 2 barras\nde 15 pinos)"
+    elif "TPS" in nome:
+        cor, txt = "#1f8f86", "TPS63020 colado com fita\n(o microSD fica 13 mm\nacima dele)"
+    else:
+        cor, txt = "#d27a1c", "TP4056 (carregador)\ncolado com fita"
+    a_, b_, c_, d_ = ret(*r, fc=cor, alpha=0.12, ec=cor, lw=1.0, ls="--", zorder=0)
+    if nome.startswith("U1"):
+        rotulos.append(((a_ + c_) / 2 - 20, d_, txt, cor, False))
+    else:
+        rotulos.append(((a_ + c_) / 2 - (8 if "TPS" in nome else 0), b_, txt, cor, True))
+a_, b_, c_, d_ = ret(*ANT, fc="#d9534f", alpha=0.15, ec="#d9534f", lw=0.8, hatch="///", zorder=0)
+rotulos.append(((a_ + c_) / 2, d_, "SEM COBRE: antena do\nESP32 (nada de trilha)", "#b52b27", False))
+
+# trilhas
+for a, b, w in trilhas["B"]:
+    (x0, y0), (x1, y1) = T(*a), T(*b)
+    ax.plot([x0, x1], [y0, y1], color="#5b8fd9", lw=w * E * PT, solid_capstyle="round", zorder=2, alpha=0.75)
+for a, b, w in trilhas["F"]:
+    (x0, y0), (x1, y1) = T(*a), T(*b)
+    ax.plot([x0, x1], [y0, y1], color="#e06c5f", lw=w * E * PT * 0.55, solid_capstyle="round", zorder=3,
+            alpha=0.9)
+
+# peças pequenas e conectores: contorno colorido e nome fora da placa, com uma linha até a peça
+grupos = {
+    "U2": ("#7d4fb8", "barra de 9 pinos\ndo microSD"),
+    "J1": ("#c0392b", "J1: fios\nda TELA"), "J2": ("#c0392b", "J2: fios do ANEL\n(4 botões + giratório)"),
+    "J3": ("#c0392b", "J3: botões\nLATERAIS"), "J4": ("#c0392b", "J4:\nBATERIA"),
+    "U3": ("#d27a1c", "U3: fios\ndo TP4056"), "U4": ("#1f8f86", "U4: fios do\nTPS63020"),
+    "JP1": ("#a07400", "JP1: fechar\ncom um fio"), "JP2": ("#a07400", "JP2: deixar\nABERTO"),
+    "C1": ("#555555", "C1: capacitor\n220 µF"), "R1": ("#8b5a2b", "R1 100k\n(deitado)"),
+    "R2": ("#8b5a2b", "R2\n100k"), "R6": ("#8b5a2b", "R6\n10k"), "R7": ("#8b5a2b", "R7\n10k"),
+    "Q1": ("#999999", "Q1, R3, R4:\nNÃO montar\n(Parte 6)"), "R3": ("#999999", None), "R4": ("#999999", None),
+}
+for ref, val, x0_, y0_, x1_, y1_ in pecas:
+    g = grupos.get(ref)
+    if not g:
+        continue
+    cor, txt = g
+    (a, b), (c, d) = T(x0_ - 1.4, y0_ - 1.4), T(x1_ + 1.4, y1_ + 1.4)
+    ax.add_patch(FancyBboxPatch((a, b), c - a, d - b, boxstyle="round,pad=0,rounding_size=1.0", fc="none",
+                                ec=cor, lw=1.0, zorder=4))
+    if txt:
+        em_cima = (y0_ + y1_) / 2 < 95      # KiCad: y menor = mais para cima
+        rotulos.append(((a + c) / 2, b if em_cima else d, txt, cor, em_cima))
+
+# ilhas e passagens
+for x, y, r, rf, quad, ref, num, net in ilhas:
+    px, py = T(x, y)
+    if quad:
+        ax.add_patch(Rectangle((px - r * E, py - r * E), 2 * r * E, 2 * r * E, fc="#f2c14e", ec="#8a6d1d", lw=0.5,
+                               zorder=5))
+    else:
+        ax.add_patch(Circle((px, py), r * E, fc="#f2c14e", ec="#8a6d1d", lw=0.5, zorder=5))
+    ax.add_patch(Circle((px, py), rf * E, fc="white", lw=0, zorder=5))
+for k, (x, y, r, rf, n) in enumerate(vias):
+    px, py = T(x, y)
+    ax.add_patch(Circle((px, py), r * E, fc="#3aa655", ec="#1e5e2e", lw=0.6, zorder=5))
+    ax.add_patch(Circle((px, py), rf * E, fc="white", lw=0, zorder=5))
+contorno(ax, T, E, "black", 0.35)
+
+# rótulos em volta da placa, espalhados para não encostarem, com uma linha até a peça
+(_, topo), (_, fundo) = T(0, by0), T(0, by1)
+for em_cima in (True, False):
+    grupo = sorted([r for r in rotulos if r[4] == em_cima], key=lambda r: r[0])
+    xs = [r[0] for r in grupo]
+    passo = 17.0
+    if xs:
+        xs[0] = max(xs[0], 16.0)          # não sai pela margem da esquerda
+    for k in range(1, len(xs)):            # empurra para a direita quem encosta no anterior
+        xs[k] = max(xs[k], xs[k - 1] + passo)
+    excesso = xs[-1] - 188 if xs else 0
+    if excesso > 0:                       # e, se passou da margem, puxa tudo de volta
+        xs = [x - excesso for x in xs]
+        for k in range(len(xs) - 2, -1, -1):
+            xs[k] = min(xs[k], xs[k + 1] - passo)
+    for (px, py, txt, cor, _), lx in zip(grupo, xs):
+        ly = topo - 7 if em_cima else fundo + 5
+        ax.text(lx, ly, txt, fontsize=5.8, color=cor, weight="bold", ha="center",
+                va="bottom" if em_cima else "top", zorder=7, linespacing=1.15)
+        ax.plot([lx, px], [ly + (1 if em_cima else -1), py], color=cor, lw=0.5, zorder=6)
+
+# título e legenda
+ax.text(10, 11, "SoundWatch · guia da placa principal: o que é cada coisa (vista de cima, lado das peças)",
+        fontsize=12, weight="bold")
+ax.text(10, 17, "Desenho ampliado (1,7 ×), só para entender. Para medir, use a folha em tamanho real.", fontsize=7.5)
+LX, LY = 200, 30
+itens_leg = [
+    ("ilha", "Ilha de peça", "Furo com anel de cobre na face de BAIXO.\nO pino da peça entra por cima e é\nsoldado embaixo. Quadrada = pino 1."),
+    ("via", "Passagem (verde)", "Furo que só liga a trilha de baixo\ncom a de cima. Não entra peça:\npasse um fio e solde dos dois lados."),
+    ("tb", "Trilha embaixo (azul)", "Face de baixo, a das soldas.\nÉ a folha 1."),
+    ("tc", "Trilha em cima (vermelha)", "Face de cima, a das peças. Sempre\nvai de uma passagem a outra.\nÉ a folha 2."),
+    ("furo", "Furo de parafuso", "2,4 mm, sem cobre. A placa\nparafusa nos pinos da caixa."),
+    ("ant", "Área sem cobre", "Embaixo da antena do ESP32:\nnada de trilha, nas duas faces."),
+]
+for k, (tipo, tit, txt) in enumerate(itens_leg):
+    y = LY + k * 17
+    if tipo == "ilha":
+        ax.add_patch(Circle((LX, y), 1.9, fc="#f2c14e", ec="#8a6d1d", lw=0.5))
+        ax.add_patch(Circle((LX, y), 1.0, fc="white", lw=0))
+    elif tipo == "via":
+        ax.add_patch(Circle((LX, y), 1.9, fc="#3aa655", ec="#1e5e2e", lw=0.5))
+        ax.add_patch(Circle((LX, y), 1.0, fc="white", lw=0))
+    elif tipo in ("tb", "tc"):
+        ax.plot([LX - 3, LX + 3], [y, y], color="#5b8fd9" if tipo == "tb" else "#e06c5f",
+                lw=(1.5 if tipo == "tb" else 0.85) * E * PT * 0.8, solid_capstyle="round")
+    elif tipo == "furo":
+        ax.add_patch(Circle((LX, y), 2.3, fill=False, ec="black", lw=0.6))
+        ax.plot([LX - 2.3, LX + 2.3], [y, y], color="black", lw=0.4)
+        ax.plot([LX, LX], [y - 2.3, y + 2.3], color="black", lw=0.4)
+    else:
+        ax.add_patch(Rectangle((LX - 3, y - 2.5), 6, 5, fc="#d9534f", alpha=0.2, ec="#d9534f", hatch="///"))
+    ax.text(LX + 6, y - 2.6, tit, fontsize=8, weight="bold", va="top")
+    ax.text(LX + 6, y + 1.2, txt, fontsize=6.6, va="top", linespacing=1.25)
+
+# corte de uma passagem
+cx0, cy0 = 202, 150
+ax.text(cx0 - 6, cy0 - 12, "Passagem vista de lado (corte da placa)", fontsize=8, weight="bold")
+ax.add_patch(Rectangle((cx0 - 4, cy0 - 3), 70, 6, fc="#d8c49a", ec="#8a7650", lw=0.6))              # fibra
+ax.add_patch(Rectangle((cx0 - 4, cy0 - 3.6), 34, 0.8, fc="#e06c5f", lw=0))                         # cobre cima
+ax.add_patch(Rectangle((cx0 + 36, cy0 - 3.6), 26, 0.8, fc="#e06c5f", lw=0))
+ax.add_patch(Rectangle((cx0 - 4, cy0 + 2.8), 34, 0.8, fc="#5b8fd9", lw=0))                         # cobre baixo
+ax.add_patch(Rectangle((cx0 + 36, cy0 + 2.8), 26, 0.8, fc="#5b8fd9", lw=0))
+ax.add_patch(Rectangle((cx0 + 30, cy0 - 3.6), 6, 7.2, fc="white", lw=0))                           # furo
+ax.add_patch(Rectangle((cx0 + 32.4, cy0 - 6), 1.2, 12, fc="#9a9a9a", lw=0))                        # fio
+for yy in (cy0 - 4.2, cy0 + 4.2):
+    ax.add_patch(Circle((cx0 + 33, yy), 2.4, fc="#c8c8c8", ec="#7a7a7a", lw=0.5))                   # solda
+ax.text(cx0 + 66, cy0 - 4, "trilha de cima", fontsize=6.5, color="#c0392b", va="center")
+ax.text(cx0 + 66, cy0 + 3.5, "trilha de baixo", fontsize=6.5, color="#2c5aa0", va="center")
+ax.text(cx0 + 33, cy0 + 9, "fio (perna de resistor) soldado em cima e embaixo, cortado rente",
+        fontsize=6.3, ha="center", va="top")
+ax.text(cx0 - 6, cy0 + 17, "Os pinos das peças NÃO precisam disso: só são soldados embaixo.",
+        fontsize=6.3, va="top")
+
+fig.savefig(os.path.join(SAIDA, "4-guia.pdf"))
+fig.savefig(os.path.join(SAIDA, "4-guia.png"), dpi=170)
+plt.close(fig)
+print("Guia em", os.path.join(SAIDA, "4-guia.png"))
