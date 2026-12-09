@@ -56,7 +56,7 @@ python3 gerar_placa.py && python3 rotear.py && python3 imprimir.py
 - **Conectores na ordem dos GPIOs:** os números dos pinos seguem o esquema, mas a ordem na placa segue a ordem dos pinos do ESP32, para as trilhas saírem retas. A folha de montagem mostra o sinal de cada ilha. J1 (tela) fica logo acima da fileira EN, entre o ESP32 e o microSD: solde os fios direto nas ilhas ou use uma barra baixa.
 - **TP4056 e TPS63020:** colados com fita dupla face de espuma (o TPS63020 embaixo do microSD, que fica 13 mm acima) e ligados por fios curtos às ilhas U3 (OUT+, OUT−, B−, B+) e U4 (VIN, GND, VOUT).
 - **Contorno:** 84,5 × 59,5 mm, mais uma faixa embaixo da fileira D23 que desce até 1 mm da parede entre os pilares dos cantos (passam trilhas ali). Três furos para M2; no pino de cima à esquerda a placa só apoia.
-- **Peças da Parte 6:** Q1, R3 e R4 têm lugar e trilhas, mas não são montados agora. JP1 fechado (um fio), JP2 aberto. A vibração (opcional) ficou fora da placa.
+- **Q1, R3 e R4 (transistor da tela):** não são montados (decisão de 09/12/2026: a tela é apagada pelo software). As ilhas e trilhas ficam vazias, caso precisem entrar depois. JP1 fica sempre fechado (um fio); JP2 aberto até a Parte 6. A vibração (opcional) ficou fora da placa.
 - **Resistores:** R2 a R7 têm os furos a 2,54 mm e vão em pé; R1 vai deitado.
 
 ## Como fazer a placa (transferência de toner)
