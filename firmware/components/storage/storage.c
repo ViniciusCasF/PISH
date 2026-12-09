@@ -71,7 +71,7 @@ esp_err_t storage_mount(void)
 
     esp_vfs_fat_mount_config_t mount = {
         .format_if_mount_failed = false,  // nunca apaga o cartão de ninguém
-        .max_files = 4,
+        .max_files = 8,  // player, envio pelo Wi-Fi, índice e registro (Parte 4)
         .allocation_unit_size = 16 * 1024,
         .disk_status_check_enable = true,  // percebe a retirada do cartão
     };

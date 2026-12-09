@@ -13,6 +13,10 @@
 // - Bluetooth (segurar o clique do giratório por 5 s): busca os fones; girar
 //   passa de um para outro; o clique do giratório (ou o cima) conecta; o
 //   baixo volta para a tela de antes.
+// - Receber músicas (último item da lista de playlists): liga o modo de
+//   download pelo Wi-Fi e mostra o endereço e o código de pareamento para o
+//   app; o baixo encerra e volta. Enquanto ela está aberta, a música fica
+//   pausada e as laterais, o volume e o Bluetooth não agem (Parte 4).
 // - As laterais são sempre próxima e anterior, em qualquer tela.
 //
 // A tarefa "ui" espera os eventos dos botões por até 100 ms e, a cada 250 ms,
@@ -31,6 +35,7 @@
 #include "display.h"
 #include "input.h"
 #include "player.h"
+#include "transfer.h"
 #include "ui.h"
 
 static const char *TAG = "ui";
@@ -75,7 +80,10 @@ typedef enum {
     SCREEN_PLAYING,
     SCREEN_VOLUME,
     SCREEN_BT,
+    SCREEN_TRANSFER,
 } screen_t;
+
+#define TRANSFER_ITEM "Receber músicas"  // último item da lista de playlists
 
 // O que está desenhado na tela "Tocando" e na de volume.
 typedef struct {
@@ -117,6 +125,15 @@ typedef struct {
     bool arrows;
 } bt_shown_t;
 
+// O que está desenhado na tela "Receber músicas".
+typedef struct {
+    bool valid;
+    char status[64];
+    char code[16];
+    char addr[32];
+    char progress[96];
+} transfer_shown_t;
+
 static volatile bool s_enabled = true;
 static screen_t s_screen = SCREEN_PLAYLISTS;
 static screen_t s_volume_return = SCREEN_PLAYING;  // para onde o volume volta
@@ -124,6 +141,7 @@ static screen_t s_bt_return = SCREEN_PLAYLISTS;    // para onde o Bluetooth volt
 static shown_t s_shown;
 static list_shown_t s_list_shown;
 static bt_shown_t s_bt_shown;
+static transfer_shown_t s_tf_shown;
 static int s_pl_sel;           // playlist selecionada
 static int s_tr_playlist;      // playlist aberta
 static int s_tr_sel;           // música selecionada na playlist aberta
@@ -326,7 +344,7 @@ static int row_margin(int k)
 static size_t list_count(screen_t screen)
 {
     if (screen == SCREEN_PLAYLISTS) {
-        return player_playlist_count();
+        return player_playlist_count() + 1;  // + "Receber músicas"
     }
     size_t count = 0;
     player_playlist_info((size_t)s_tr_playlist, NULL, 0, &count);
@@ -337,7 +355,11 @@ static void list_item(screen_t screen, int index, char *out, size_t size)
 {
     out[0] = '\0';
     if (screen == SCREEN_PLAYLISTS) {
-        player_playlist_info((size_t)index, out, size, NULL);
+        if ((size_t)index == player_playlist_count()) {
+            snprintf(out, size, "%s", TRANSFER_ITEM);
+        } else {
+            player_playlist_info((size_t)index, out, size, NULL);
+        }
     } else {
         char name[96];
         if (player_playlist_track((size_t)s_tr_playlist, (size_t)index, name, sizeof(name))) {
@@ -596,6 +618,64 @@ static void draw_bt(bool full)
 }
 
 // ---------------------------------------------------------------------------
+// Receber músicas (modo de download pelo Wi-Fi, Parte 4)
+// ---------------------------------------------------------------------------
+
+static void draw_transfer(bool full)
+{
+    transfer_status_t st;
+    transfer_get_status(&st);
+    transfer_shown_t now = {.valid = true};
+    switch (st.state) {
+    case TRANSFER_CONNECTING:
+        snprintf(now.status, sizeof(now.status), "Conectando ao Wi-Fi...");
+        snprintf(now.code, sizeof(now.code), "...");
+        break;
+    case TRANSFER_WAITING:
+    case TRANSFER_SESSION:
+        snprintf(now.status, sizeof(now.status), "%s",
+                 st.state == TRANSFER_SESSION ? "App conectado" : "Código para o app:");
+        snprintf(now.code, sizeof(now.code), "%s", st.code);
+        snprintf(now.addr, sizeof(now.addr), "%s:%u", st.ip, st.port);
+        if (st.current[0] != '\0') {
+            snprintf(now.progress, sizeof(now.progress), "%u%% %s", st.percent, st.current);
+        } else if (st.received > 0) {
+            snprintf(now.progress, sizeof(now.progress), "%lu %s", (unsigned long)st.received,
+                     st.received == 1 ? "música recebida" : "músicas recebidas");
+        }
+        break;
+    case TRANSFER_ERROR:
+        snprintf(now.status, sizeof(now.status), "Não deu para receber");
+        snprintf(now.progress, sizeof(now.progress), "%s", st.message);
+        break;
+    default:
+        snprintf(now.status, sizeof(now.status), "Encerrando...");
+        break;
+    }
+
+    if (full || !s_tf_shown.valid) {
+        display_fill(BG);
+        display_draw_ring(CX, CX, 119, 115, TRACK);
+        display_text_box(30, 20, 210, 46, TRANSFER_ITEM, &display_font_medium, TEXT, BG, DISPLAY_ALIGN_CENTER);
+        display_text_box(40, 196, 200, 218, "Baixo: sair", &display_font_small, MUTED, BG, DISPLAY_ALIGN_CENTER);
+        memset(&s_tf_shown, 0, sizeof(s_tf_shown));
+    }
+    if (strcmp(now.status, s_tf_shown.status) != 0) {
+        display_text_box(24, 54, 216, 76, now.status, &display_font_small, MUTED, BG, DISPLAY_ALIGN_CENTER);
+    }
+    if (strcmp(now.code, s_tf_shown.code) != 0) {
+        display_text_box(24, 82, 216, 126, now.code, &display_font_large, ACCENT, BG, DISPLAY_ALIGN_CENTER);
+    }
+    if (strcmp(now.addr, s_tf_shown.addr) != 0) {
+        display_text_box(20, 132, 220, 154, now.addr, &display_font_small, TEXT, BG, DISPLAY_ALIGN_CENTER);
+    }
+    if (strcmp(now.progress, s_tf_shown.progress) != 0) {
+        display_text_box(26, 162, 214, 186, now.progress, &display_font_small, TEXT, BG, DISPLAY_ALIGN_CENTER);
+    }
+    s_tf_shown = now;
+}
+
+// ---------------------------------------------------------------------------
 // Troca de tela e botões
 // ---------------------------------------------------------------------------
 
@@ -605,6 +685,7 @@ static void show(screen_t screen)
     s_shown.valid = false;  // a próxima atualização desenha a tela inteira
     s_list_shown.valid = false;
     s_bt_shown.valid = false;
+    s_tf_shown.valid = false;
 }
 
 static void open_bt(void)
@@ -638,6 +719,15 @@ static void handle_event(const input_event_t *evt)
 {
     s_last_input = xTaskGetTickCount();
 
+    // Recebendo músicas: só o voltar vale (a música fica pausada).
+    if (s_screen == SCREEN_TRANSFER) {
+        if (evt->type == INPUT_EVT_CLICK && evt->button == INPUT_BTN_DOWN) {
+            transfer_stop();
+            show(SCREEN_PLAYLISTS);
+        }
+        return;
+    }
+
     // Valem em qualquer tela: laterais, volume e Bluetooth.
     if (evt->type == INPUT_EVT_CLICK && evt->button == INPUT_BTN_RIGHT) {
         player_next();
@@ -670,11 +760,14 @@ static void handle_event(const input_event_t *evt)
     case SCREEN_PLAYLISTS:
         if (turn) {
             move_list(evt->turn);
+        } else if (up && click && (size_t)s_pl_sel == player_playlist_count()) {
+            transfer_start();
+            show(SCREEN_TRANSFER);
         } else if (up && click) {
             s_tr_playlist = s_pl_sel;
             s_tr_sel = 0;
             show(SCREEN_TRACKS);
-        } else if (up && hold) {
+        } else if (up && hold && (size_t)s_pl_sel < player_playlist_count()) {
             play_from_list(true);
         } else if (down && click) {
             player_get_status(&st);
@@ -720,6 +813,9 @@ static void handle_event(const input_event_t *evt)
         }
         break;
 
+    case SCREEN_TRANSFER:
+        break;  // tratado no começo
+
     case SCREEN_BT:
         if (turn && s_bt_count > 0 && (s_bt_phase == BT_LIST || s_bt_phase == BT_FAILED)) {
             int n = (int)s_bt_count;
@@ -750,6 +846,9 @@ static void redraw(bool full)
     case SCREEN_BT:
         draw_bt(full);
         break;
+    case SCREEN_TRANSFER:
+        draw_transfer(full);
+        break;
     }
 }
 
@@ -757,6 +856,12 @@ static void redraw(bool full)
 // uso, o Bluetooth terminou a busca ou a conexão.
 static void check_automatic(void)
 {
+    if (s_screen == SCREEN_TRANSFER) {
+        if (!transfer_active()) {
+            show(SCREEN_PLAYLISTS);  // o app encerrou ou passaram 10 min sem uso
+        }
+        return;
+    }
     if (s_screen == SCREEN_BT) {
         bt_update();
         if (s_bt_phase == BT_DONE && ms_since(s_bt_phase_since) >= BT_DONE_MS) {
@@ -831,6 +936,7 @@ void ui_set_enabled(bool enabled)
         s_shown.valid = false;
         s_list_shown.valid = false;
         s_bt_shown.valid = false;
+        s_tf_shown.valid = false;
     }
 }
 

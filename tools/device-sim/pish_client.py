@@ -202,13 +202,25 @@ def main() -> None:
             for it in client.items():
                 print(f"{it['item_id']:<26} {it['playlist'] or '(raiz)':<20} {it['path']}")
         elif args.cmd == "send":
+            # Mede o tempo de cada envio: serve para estimar quanto demora uma playlist na pulseira.
+            start_all, total = time.monotonic(), 0
+            # No Windows, o terminal não expande "*.mp3": o script expande.
+            files = []
             for f in args.files:
+                files.extend(sorted(Path(f.anchor or ".").glob(str(f.relative_to(f.anchor)))) if "*" in str(f) else [f])
+            for f in files:
                 artist, _, title = f.stem.partition(" - ")
                 if not title:
                     artist, title = "", f.stem
                 item_id = "f-" + hashlib.sha256(f"{args.playlist}/{f.name}".encode()).hexdigest()[:24]
+                start = time.monotonic()
                 item = client.upload(f, item_id, {"title": title, "artist": artist, "playlist": args.playlist, "origin": "manual"})
-                print(f"ok  {item['path']}")
+                secs = max(time.monotonic() - start, 1e-6)
+                size = f.stat().st_size
+                total += size
+                print(f"ok  {item['path']}  ({size / 1024:.0f} KB em {secs:.1f} s, {size / 1024 / secs:.0f} KB/s)")
+            secs = max(time.monotonic() - start_all, 1e-6)
+            print(f"total: {len(files)} arquivos, {total / 1024 / 1024:.1f} MB em {secs:.1f} s ({total / 1024 / secs:.0f} KB/s)")
         elif args.cmd == "rm":
             for item_id in args.item_ids:
                 client.delete_item(item_id)

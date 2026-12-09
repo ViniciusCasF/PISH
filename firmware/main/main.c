@@ -14,6 +14,7 @@
 #include "input.h"
 #include "player.h"
 #include "storage.h"
+#include "transfer.h"
 #include "ui.h"
 
 static const char *TAG = "main";
@@ -64,6 +65,14 @@ void app_main(void)
     ESP_ERROR_CHECK(input_register_commands());
     ESP_ERROR_CHECK(display_register_commands());
     ESP_ERROR_CHECK(hw_check_register_commands());
+
+    // Parte 4: envio de músicas pelo Wi-Fi. O Wi-Fi só liga no modo de
+    // download (tela "Receber músicas" ou comando dl_start).
+    err = transfer_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "O modo de download não iniciou: %s", esp_err_to_name(err));
+    }
+    ESP_ERROR_CHECK(transfer_register_commands());
 
     // Interface: os botões controlam a música e a tela mostra a faixa.
     err = ui_init();
