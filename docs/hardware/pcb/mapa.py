@@ -38,8 +38,8 @@ DIR = {"U1a": (0, 1), "U1b": (0, 1), "J1": (0, -1), "U2": (-1, 0), "J2": (0, 1),
        "U4": (0, -1), "JP2": (0, -1), "JP1": (-1, 0), "C1": (0, -1), "R1": (1, 0), "R2": (-1, 0), "R6": (1, 0),
        "R7": (-1, 0), "J4": (0, 1)}
 TITULO_MOD = {"U1": "ESP32", "U2": "microSD", "J1": "J1 · TELA", "J2": "J2 · ANEL", "J3": "J3 · LATERAIS",
-              "U3": "U3 · fios do TP4056", "U4": "U4 · TPS63020", "J4": "J4 · BATERIA", "JP1 fechar",
-              "JP2 aberto", "C1": "C1", "R1": "R1 100k", "R2": "R2 100k", "R6": "R6 10k", "R7": "R7 10k"}
+              "U3": "U3 · fios do TP4056", "U4": "U4 · TPS63020", "J4": "J4 · BATERIA", "JP1": "JP1 fechar",
+              "JP2": "JP2 aberto", "C1": "C1", "R1": "R1 100k", "R2": "R2 100k", "R6": "R6 10k", "R7": "R7 10k"}
 FORA = {"Q1", "R3", "R4"}
 
 
