@@ -37,7 +37,7 @@ static void random_hex(char *out, size_t hex_len)
 {
     uint8_t rnd[32];
     lib_random(rnd, hex_len / 2);
-    sha256_to_hex(rnd, hex_len / 2, out);
+    sw_sha256_to_hex(rnd, hex_len / 2, out);
 }
 
 // Comparação em tempo constante (não revela onde a prova errou).
@@ -56,7 +56,7 @@ void session_key_from_code(const char *code, uint8_t key[32])
 {
     char text[64];
     snprintf(text, sizeof(text), "soundwatch-pairing:%s", code);
-    sha256(text, strlen(text), key);
+    sw_sha256(text, strlen(text), key);
 }
 
 void session_reset(const char *pairing_code)
@@ -80,8 +80,8 @@ void session_proof(const uint8_t key[32], const char *const *parts, size_t n, ch
         len += l;
     }
     uint8_t mac[SHA256_BYTES];
-    hmac_sha256(key, 32, msg, len, mac);
-    sha256_to_hex(mac, SHA256_BYTES, out);
+    sw_hmac_sha256(key, 32, msg, len, mac);
+    sw_sha256_to_hex(mac, SHA256_BYTES, out);
 }
 
 void session_challenge(uint64_t now_ms, char nonce[SESSION_NONCE_LEN + 1])

@@ -461,9 +461,9 @@ static void card_item(const char *rel, lib_item_t *it)
 {
     memset(it, 0, sizeof(*it));
     uint8_t digest[SHA256_BYTES];
-    sha256(rel, strlen(rel), digest);
+    sw_sha256(rel, strlen(rel), digest);
     char hex[SHA256_HEX_LEN + 1];
-    sha256_to_hex(digest, SHA256_BYTES, hex);
+    sw_sha256_to_hex(digest, SHA256_BYTES, hex);
     snprintf(it->item_id, sizeof(it->item_id), "c-%.16s", hex);
     snprintf(it->path, sizeof(it->path), "%s", rel);
     size_t flen = folder_len(rel);
@@ -768,7 +768,7 @@ static bool load_record(const char *file, lib_upload_t *up)
         } else if (strcmp(line, "seq") == 0) {
             up->seq = (uint32_t)strtoul(v, NULL, 10);
         } else if (strcmp(line, "hash") == 0) {
-            hash_ok = sha256_state_from_hex(&up->hash, v);
+            hash_ok = sw_sha256_state_from_hex(&up->hash, v);
         } else if (strcmp(line, "playlist") == 0) {
             snprintf(up->playlist, sizeof(up->playlist), "%s", v);
         } else if (strcmp(line, "title") == 0) {
@@ -786,7 +786,7 @@ static bool load_record(const char *file, lib_upload_t *up)
     fclose(f);
     if (!hash_ok) {
         // Sem o estado do hash, o envio recomeça do zero.
-        sha256_init(&up->hash);
+        sw_sha256_init(&up->hash);
         up->offset = 0;
     }
     return up->upload_id[0] != '\0' && up->item_id[0] != '\0';
@@ -802,7 +802,7 @@ lib_err_t lib_upload_save(const lib_upload_t *up)
         return LIB_IO;
     }
     char hash[SHA256_STATE_HEX_LEN + 1];
-    sha256_state_to_hex(&up->hash, hash);
+    sw_sha256_state_to_hex(&up->hash, hash);
     char playlist[LIB_PLAYLIST_MAX], title[LIB_NAME_MAX], artist[LIB_NAME_MAX], source[LIB_SOURCE_MAX];
     clean_field(up->playlist, playlist, sizeof(playlist));
     clean_field(up->title, title, sizeof(title));
@@ -952,11 +952,11 @@ lib_err_t lib_upload_create(lib_upload_t *up)
     uint8_t rnd[6];
     lib_random(rnd, sizeof(rnd));
     char hex[13];
-    sha256_to_hex(rnd, sizeof(rnd), hex);
+    sw_sha256_to_hex(rnd, sizeof(rnd), hex);
     snprintf(up->upload_id, sizeof(up->upload_id), "u-%s", hex);
     up->seq = s.max_seq + 1;
     up->offset = 0;
-    sha256_init(&up->hash);
+    sw_sha256_init(&up->hash);
     char part[96];
     part_path(up->upload_id, part, sizeof(part));
     FILE *f = fopen(part, "w");
@@ -993,7 +993,7 @@ lib_err_t lib_upload_write_data(int fd, lib_upload_t *up, const void *data, size
         if (n <= 0) {
             return LIB_IO;
         }
-        sha256_update(&up->hash, p, (size_t)n);
+        sw_sha256_update(&up->hash, p, (size_t)n);
         up->offset += (uint64_t)n;
         p += n;
         left -= (size_t)n;
@@ -1016,9 +1016,9 @@ lib_err_t lib_upload_complete(const lib_upload_t *up, lib_item_t *out)
     }
     sha256_ctx_t ctx = up->hash;
     uint8_t digest[SHA256_BYTES];
-    sha256_final(&ctx, digest);
+    sw_sha256_final(&ctx, digest);
     char hex[SHA256_HEX_LEN + 1];
-    sha256_to_hex(digest, SHA256_BYTES, hex);
+    sw_sha256_to_hex(digest, SHA256_BYTES, hex);
     if (strcmp(hex, up->sha256) != 0) {
         lib_upload_delete(up->upload_id);
         return LIB_HASH_MISMATCH;

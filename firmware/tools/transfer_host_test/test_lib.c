@@ -16,7 +16,7 @@ void lib_random(void *buf, size_t len) { for (size_t i = 0; i < len; i++) ((unsi
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { printf("FALHOU %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-static void hex_of(const void *d, size_t n, char *out) { uint8_t h[32]; sha256(d, n, h); sha256_to_hex(h, 32, out); }
+static void hex_of(const void *d, size_t n, char *out) { uint8_t h[32]; sw_sha256(d, n, h); sw_sha256_to_hex(h, 32, out); }
 
 static void collect(const lib_item_t *it, void *ctx) { FILE *f = ctx; fprintf(f, "%s|%s|%s|%s|%s|%llu|%s|%s|%d\n", it->item_id, it->path, it->playlist, it->title, it->artist, (unsigned long long)it->size_bytes, it->sha256, it->from_app ? "app" : "card", it->pinned); }
 static void pl_cb(const char *name, size_t items, uint64_t bytes, void *ctx) { printf("  playlist %s: %zu músicas, %llu bytes\n", name, items, (unsigned long long)bytes); (*(int *)ctx)++; }
@@ -51,12 +51,12 @@ int main(void) {
     char hex[65];
     hex_of("abc", 3, hex);
     CHECK(strcmp(hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0);
-    uint8_t mac[32]; hmac_sha256("key", 3, "The quick brown fox jumps over the lazy dog", 43, mac); sha256_to_hex(mac, 32, hex);
+    uint8_t mac[32]; sw_hmac_sha256("key", 3, "The quick brown fox jumps over the lazy dog", 43, mac); sw_sha256_to_hex(mac, 32, hex);
     CHECK(strcmp(hex, "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8") == 0);
     // Estado salvo no meio e retomado
-    sha256_ctx_t a, b; sha256_init(&a); sha256_update(&a, "hello wor", 9);
-    char st[SHA256_STATE_HEX_LEN + 1]; sha256_state_to_hex(&a, st); CHECK(strlen(st) == SHA256_STATE_HEX_LEN);
-    CHECK(sha256_state_from_hex(&b, st)); sha256_update(&b, "ld", 2); uint8_t h1[32], h2[32]; sha256_final(&b, h1); sha256("hello world", 11, h2); CHECK(memcmp(h1, h2, 32) == 0);
+    sha256_ctx_t a, b; sw_sha256_init(&a); sw_sha256_update(&a, "hello wor", 9);
+    char st[SHA256_STATE_HEX_LEN + 1]; sw_sha256_state_to_hex(&a, st); CHECK(strlen(st) == SHA256_STATE_HEX_LEN);
+    CHECK(sw_sha256_state_from_hex(&b, st)); sw_sha256_update(&b, "ld", 2); uint8_t h1[32], h2[32]; sw_sha256_final(&b, h1); sw_sha256("hello world", 11, h2); CHECK(memcmp(h1, h2, 32) == 0);
 
     // Prova do exemplo do docs/10 §5.8
     uint8_t key[32]; session_key_from_code("123456", key);
@@ -120,7 +120,7 @@ int main(void) {
     printf("Lista:\n"); lib_page(0, 50, collect, stdout);
     int npl = 0; lib_list_playlists(pl_cb, &npl); CHECK(npl == 2);
     CHECK(lib_find("sp-aaa", &it) && it.from_app && strcmp(it.sha256, "") != 0);
-    char cid[40]; { uint8_t h[32]; sha256("Rock/Banda - Som.mp3", 20, h); char hx[65]; sha256_to_hex(h, 32, hx); snprintf(cid, sizeof cid, "c-%.16s", hx); }
+    char cid[40]; { uint8_t h[32]; sw_sha256("Rock/Banda - Som.mp3", 20, h); char hx[65]; sw_sha256_to_hex(h, 32, hx); snprintf(cid, sizeof cid, "c-%.16s", hx); }
     CHECK(lib_find(cid, &it) && !it.from_app && strcmp(it.artist, "Banda") == 0 && strcmp(it.title, "Som") == 0 && strcmp(it.playlist, "Rock") == 0);
     // Fixar uma música copiada pelo computador
     CHECK(lib_set_pinned(cid, true, &it) == LIB_OK); CHECK(lib_find(cid, &it) && it.pinned && !it.from_app);

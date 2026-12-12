@@ -28,19 +28,19 @@ typedef struct {
     uint32_t buf_len;
 } sha256_ctx_t;
 
-void sha256_init(sha256_ctx_t *ctx);
-void sha256_update(sha256_ctx_t *ctx, const void *data, size_t len);
-void sha256_final(sha256_ctx_t *ctx, uint8_t out[SHA256_BYTES]);
-void sha256(const void *data, size_t len, uint8_t out[SHA256_BYTES]);
+void sw_sha256_init(sha256_ctx_t *ctx);
+void sw_sha256_update(sha256_ctx_t *ctx, const void *data, size_t len);
+void sw_sha256_final(sha256_ctx_t *ctx, uint8_t out[SHA256_BYTES]);
+void sw_sha256(const void *data, size_t len, uint8_t out[SHA256_BYTES]);
 
-void hmac_sha256(const void *key, size_t key_len, const void *msg, size_t msg_len, uint8_t out[SHA256_BYTES]);
+void sw_hmac_sha256(const void *key, size_t key_len, const void *msg, size_t msg_len, uint8_t out[SHA256_BYTES]);
 
 // Bytes em hexadecimal minúsculo (out precisa de 2 * len + 1).
-void sha256_to_hex(const uint8_t *bytes, size_t len, char *out);
+void sw_sha256_to_hex(const uint8_t *bytes, size_t len, char *out);
 
 // Salva e lê o estado do hash como texto (out precisa de SHA256_STATE_HEX_LEN + 1).
-void sha256_state_to_hex(const sha256_ctx_t *ctx, char *out);
-bool sha256_state_from_hex(sha256_ctx_t *ctx, const char *hex);
+void sw_sha256_state_to_hex(const sha256_ctx_t *ctx, char *out);
+bool sw_sha256_state_from_hex(sha256_ctx_t *ctx, const char *hex);
 
 #ifdef __cplusplus
 }

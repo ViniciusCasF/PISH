@@ -53,7 +53,7 @@ static void transform(sha256_ctx_t *ctx, const uint8_t *p)
     ctx->state[7] += h;
 }
 
-void sha256_init(sha256_ctx_t *ctx)
+void sw_sha256_init(sha256_ctx_t *ctx)
 {
     static const uint32_t init[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                                      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
@@ -62,7 +62,7 @@ void sha256_init(sha256_ctx_t *ctx)
     ctx->buf_len = 0;
 }
 
-void sha256_update(sha256_ctx_t *ctx, const void *data, size_t len)
+void sw_sha256_update(sha256_ctx_t *ctx, const void *data, size_t len)
 {
     const uint8_t *p = data;
     if (ctx->buf_len > 0) {
@@ -91,7 +91,7 @@ void sha256_update(sha256_ctx_t *ctx, const void *data, size_t len)
     ctx->buf_len = (uint32_t)len;
 }
 
-void sha256_final(sha256_ctx_t *ctx, uint8_t out[SHA256_BYTES])
+void sw_sha256_final(sha256_ctx_t *ctx, uint8_t out[SHA256_BYTES])
 {
     uint64_t total_bits = ctx->bit_len + (uint64_t)ctx->buf_len * 8;
     uint8_t pad[72] = {0x80};
@@ -99,7 +99,7 @@ void sha256_final(sha256_ctx_t *ctx, uint8_t out[SHA256_BYTES])
     for (int i = 0; i < 8; i++) {
         pad[pad_len + i] = (uint8_t)(total_bits >> (56 - 8 * i));
     }
-    sha256_update(ctx, pad, pad_len + 8);
+    sw_sha256_update(ctx, pad, pad_len + 8);
     for (int i = 0; i < 8; i++) {
         out[4 * i] = (uint8_t)(ctx->state[i] >> 24);
         out[4 * i + 1] = (uint8_t)(ctx->state[i] >> 16);
@@ -108,19 +108,19 @@ void sha256_final(sha256_ctx_t *ctx, uint8_t out[SHA256_BYTES])
     }
 }
 
-void sha256(const void *data, size_t len, uint8_t out[SHA256_BYTES])
+void sw_sha256(const void *data, size_t len, uint8_t out[SHA256_BYTES])
 {
     sha256_ctx_t ctx;
-    sha256_init(&ctx);
-    sha256_update(&ctx, data, len);
-    sha256_final(&ctx, out);
+    sw_sha256_init(&ctx);
+    sw_sha256_update(&ctx, data, len);
+    sw_sha256_final(&ctx, out);
 }
 
-void hmac_sha256(const void *key, size_t key_len, const void *msg, size_t msg_len, uint8_t out[SHA256_BYTES])
+void sw_hmac_sha256(const void *key, size_t key_len, const void *msg, size_t msg_len, uint8_t out[SHA256_BYTES])
 {
     uint8_t k[64] = {0};
     if (key_len > 64) {
-        sha256(key, key_len, k);
+        sw_sha256(key, key_len, k);
     } else {
         memcpy(k, key, key_len);
     }
@@ -132,17 +132,17 @@ void hmac_sha256(const void *key, size_t key_len, const void *msg, size_t msg_le
     }
     uint8_t inner[SHA256_BYTES];
     sha256_ctx_t ctx;
-    sha256_init(&ctx);
-    sha256_update(&ctx, ipad, 64);
-    sha256_update(&ctx, msg, msg_len);
-    sha256_final(&ctx, inner);
-    sha256_init(&ctx);
-    sha256_update(&ctx, opad, 64);
-    sha256_update(&ctx, inner, SHA256_BYTES);
-    sha256_final(&ctx, out);
+    sw_sha256_init(&ctx);
+    sw_sha256_update(&ctx, ipad, 64);
+    sw_sha256_update(&ctx, msg, msg_len);
+    sw_sha256_final(&ctx, inner);
+    sw_sha256_init(&ctx);
+    sw_sha256_update(&ctx, opad, 64);
+    sw_sha256_update(&ctx, inner, SHA256_BYTES);
+    sw_sha256_final(&ctx, out);
 }
 
-void sha256_to_hex(const uint8_t *bytes, size_t len, char *out)
+void sw_sha256_to_hex(const uint8_t *bytes, size_t len, char *out)
 {
     static const char digits[] = "0123456789abcdef";
     for (size_t i = 0; i < len; i++) {
@@ -181,7 +181,7 @@ static bool read_hex(const char **p, uint64_t *out, int digits)
     return true;
 }
 
-void sha256_state_to_hex(const sha256_ctx_t *ctx, char *out)
+void sw_sha256_state_to_hex(const sha256_ctx_t *ctx, char *out)
 {
     char *p = out;
     for (int i = 0; i < 8; i++) {
@@ -189,10 +189,10 @@ void sha256_state_to_hex(const sha256_ctx_t *ctx, char *out)
     }
     p += sprintf(p, "%08lx%08lx", (unsigned long)(ctx->bit_len >> 32), (unsigned long)(ctx->bit_len & 0xffffffffu));
     p += sprintf(p, "%04x", (unsigned)ctx->buf_len);
-    sha256_to_hex(ctx->buf, 64, p);
+    sw_sha256_to_hex(ctx->buf, 64, p);
 }
 
-bool sha256_state_from_hex(sha256_ctx_t *ctx, const char *hex)
+bool sw_sha256_state_from_hex(sha256_ctx_t *ctx, const char *hex)
 {
     if (hex == NULL || strlen(hex) != SHA256_STATE_HEX_LEN) {
         return false;
