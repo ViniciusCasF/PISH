@@ -50,7 +50,7 @@ python3 gerar_placa.py && python3 rotear.py && python3 imprimir.py
 ```
 
 - **Duas faces:** embaixo (B.Cu) ficam todas as ilhas e quase todas as trilhas. Em cima (F.Cu), só trilhas que ligam uma passagem a outra; nenhuma ilha de peça tem cobre em cima, porque as barras e os corpos das peças ficam desse lado.
-- **Passagens:** são 31. Cada uma é um furo de 1,0 mm com um fio fino (perna de resistor cortada) soldado nos dois lados. Algumas ficam embaixo do TPS63020, do TP4056 e do ESP32: solde e corte rente antes de colocar essas peças.
+- **Passagens:** são 32. Cada uma é um furo de 1,0 mm com um fio fino (perna de resistor cortada) soldado nos dois lados. Algumas ficam embaixo do TPS63020, do TP4056 e do ESP32: solde e corte rente antes de colocar essas peças.
 - **Regras:** trilhas de 0,8 mm, folga de 0,5 mm, ilhas e passagens de 1,9 mm com furo de 1,0 mm, cobre a 0,8 mm da borda. O `imprimir.py` confere as folgas e se todas as ligações estão feitas antes de gerar as folhas.
 - **Antena do ESP32:** nenhum cobre embaixo da ponta da antena, nas duas faces.
 - **Conectores na ordem dos GPIOs:** os números dos pinos seguem o esquema, mas a ordem na placa segue a ordem dos pinos do ESP32, para as trilhas saírem retas. A folha de montagem mostra o sinal de cada ilha. J1 (tela) fica logo acima da fileira EN, entre o ESP32 e o microSD: solde os fios direto nas ilhas ou use uma barra baixa.

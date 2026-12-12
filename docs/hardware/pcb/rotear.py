@@ -17,7 +17,7 @@ import sys
 
 # O resultado depende da ordem de iteração dos conjuntos do Python: a semente fixa deixa o
 # roteamento sempre igual (a semente escolhida foi a que deu menos passagens).
-SEMENTE = os.environ.get("SEMENTE", "3")
+SEMENTE = os.environ.get("SEMENTE", "0")
 if os.environ.get("PYTHONHASHSEED") != SEMENTE:
     os.environ["PYTHONHASHSEED"] = SEMENTE
     os.execv(sys.executable, [sys.executable] + sys.argv)

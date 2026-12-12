@@ -107,7 +107,7 @@ def fileira(x, y, n, redes_, dx=0.0, dy=P, numeros=None):
 # ------------------------------------------------------------------
 lado_en = ["", "BTN_VOL_DOWN", "SD_DET", "BTN_VOL_UP", "BAT_SENSE", "ENC_A", "ENC_B", "LCD_PWR",
            "LCD_RST", "LCD_DC", "LCD_SCL", "VIB", "LCD_SDA", "GND", ""]          # pinos 1..15
-lado_d23 = ["SD_MOSI", "BTN_LEFT", "", "", "BTN_RIGHT", "SD_MISO", "SD_SCK", "SD_CS",
+lado_d23 = ["SD_MOSI", "BTN_LEFT", "", "", "BTN_RIGHT", "SD_CS", "SD_SCK", "SD_MISO",
             "BTN_DOWN", "BTN_UP", "BTN_POWER", "", "LCD_CS", "GND", "+3V3"]       # pinos 16..30
 pads = [(str(i + 1), DK_PINO_X0 - i * P, FILA_EN, lado_en[i] or None) for i in range(15)]
 pads += [(str(i + 16), DK_PINO_X0 - i * P, FILA_D23, lado_d23[i] or None) for i in range(15)]

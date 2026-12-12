@@ -137,8 +137,8 @@ peca("U1", "ESP32_DevKit_V1_30", "ESP32 DevKit V1 (30 pinos, micro-USB)", 152.4,
     "1": NC, "2": "BTN_VOL_DOWN", "3": "SD_DET", "4": "BTN_VOL_UP", "5": "BAT_SENSE",
     "6": "ENC_A", "7": "ENC_B", "8": "LCD_PWR", "9": "LCD_RST", "10": "LCD_DC", "11": "LCD_SCL",
     "12": "VIB", "13": "LCD_SDA", "14": "GND", "15": NC,
-    "16": "SD_MOSI", "17": "BTN_LEFT", "18": NC, "19": NC, "20": "BTN_RIGHT", "21": "SD_MISO",
-    "22": "SD_SCK", "23": "SD_CS", "24": "BTN_DOWN", "25": "BTN_UP", "26": "BTN_POWER", "27": NC,
+    "16": "SD_MOSI", "17": "BTN_LEFT", "18": NC, "19": NC, "20": "BTN_RIGHT", "21": "SD_CS",
+    "22": "SD_SCK", "23": "SD_MISO", "24": "BTN_DOWN", "25": "BTN_UP", "26": "BTN_POWER", "27": NC,
     "28": "LCD_CS", "29": "GND", "30": "+3V3"})
 
 peca("U2", "MicroSD_Breakout", "Breakout microSD 3V (Adafruit 4682)", 254.0, 50.8, {
