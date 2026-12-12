@@ -40,13 +40,16 @@ static const char *TAG = "storage";
 #define SPEED_MAX_BYTES (8 * 1024 * 1024)
 
 static sdmmc_card_t *s_card;
+// O barramento SPI do cartão é iniciado uma vez e fica ligado: soltar e pegar
+// de novo o canal de DMA a cada tentativa falha no ESP-IDF 6.1 ("no available
+// dma channel") e derruba o ESP32 no sd_mount seguinte.
+static bool s_bus_ready;
 
-esp_err_t storage_mount(void)
+static esp_err_t bus_init(void)
 {
-    if (s_card != NULL) {
+    if (s_bus_ready) {
         return ESP_OK;
     }
-
     spi_bus_config_t bus = {
         .mosi_io_num = PIN_MOSI,
         .miso_io_num = PIN_MISO,
@@ -56,11 +59,28 @@ esp_err_t storage_mount(void)
         .max_transfer_sz = 4000,
     };
     esp_err_t err = spi_bus_initialize(SPI_HOST_ID, &bus, SDSPI_DEFAULT_DMA);
+    if (err == ESP_ERR_INVALID_STATE) {
+        err = ESP_OK;  // já estava iniciado
+    }
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Não foi possível iniciar o barramento SPI: %s", esp_err_to_name(err));
         return err;
     }
     gpio_pullup_en(PIN_MISO);  // ajuda quando o módulo não tem resistor no MISO
+    s_bus_ready = true;
+    return ESP_OK;
+}
+
+esp_err_t storage_mount(void)
+{
+    if (s_card != NULL) {
+        return ESP_OK;
+    }
+
+    esp_err_t err = bus_init();
+    if (err != ESP_OK) {
+        return err;
+    }
 
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
     host.slot = SPI_HOST_ID;
@@ -88,8 +108,7 @@ esp_err_t storage_mount(void)
         vTaskDelay(pdMS_TO_TICKS(MOUNT_RETRY_MS));
     }
     if (err != ESP_OK) {
-        s_card = NULL;
-        spi_bus_free(SPI_HOST_ID);
+        s_card = NULL;  // o barramento continua iniciado para a próxima tentativa
         if (err == ESP_FAIL) {
             ESP_LOGE(TAG, "O cartão respondeu, mas não está em FAT32. Formate no computador.");
         } else {
@@ -113,8 +132,7 @@ esp_err_t storage_unmount(void)
         return ESP_OK;
     }
     esp_err_t err = esp_vfs_fat_sdcard_unmount(STORAGE_MOUNT_POINT, s_card);
-    s_card = NULL;
-    spi_bus_free(SPI_HOST_ID);
+    s_card = NULL;  // o barramento continua iniciado (ver bus_init)
     ESP_LOGI(TAG, "Cartão desmontado.");
     return err;
 }
