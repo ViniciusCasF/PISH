@@ -29,9 +29,9 @@ static const char *TAG = "storage";
 
 // Pinos da tabela 4.2 (VSPI). Mudou um pino? Atualize a tabela antes.
 #define PIN_SCK   18
-#define PIN_MISO  19
+#define PIN_MISO  5   // trocado com o CS em 12/12/2026 (placa montada)
 #define PIN_MOSI  23
-#define PIN_CS    5
+#define PIN_CS    19
 #define SPI_HOST_ID SPI3_HOST  // VSPI
 #define MOUNT_ATTEMPTS  3
 #define MOUNT_RETRY_MS  200
@@ -113,7 +113,7 @@ esp_err_t storage_mount(void)
             ESP_LOGE(TAG, "O cartão respondeu, mas não está em FAT32. Formate no computador.");
         } else {
             ESP_LOGE(TAG, "Cartão não encontrado (%s). Confira o cartão e os fios: SCK 18, "
-                          "MISO 19, MOSI 23, CS 5, 3V3 e GND.", esp_err_to_name(err));
+                          "MISO 5, MOSI 23, CS 19, 3V3 e GND.", esp_err_to_name(err));
         }
         return err;
     }
