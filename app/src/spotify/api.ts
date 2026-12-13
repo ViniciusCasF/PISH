@@ -84,12 +84,14 @@ export class SpotifyApi {
     if (!resp.ok) {
       let message = `Erro ${resp.status} do Spotify`;
       let reason = '';
+      // O Spotify às vezes responde em texto puro (ex.: 403 "the user may not be registered").
+      const text = await resp.text().catch(() => '');
       try {
-        const body = await resp.json();
+        const body = JSON.parse(text);
         message = body?.error?.message ?? message;
         reason = body?.error?.reason ?? '';
       } catch {
-        // sem corpo
+        if (text.trim()) message = text.trim().slice(0, 200);
       }
       const retryAfter = Number(resp.headers.get('Retry-After') ?? '') || undefined;
       const endpoint = path.split('?')[0];
@@ -165,6 +167,12 @@ export class SpotifyApi {
 }
 
 export function friendlyMessage(status: number, message: string, reason: string, retryAfter?: number): string {
+  if (status === 403 && /not be registered|not registered/i.test(message)) {
+    return (
+      'A sua conta do Spotify não está na lista de usuários do app. No Spotify Developer, abra o app > User Management ' +
+      'e cadastre o e-mail exato desta conta; depois saia e entre de novo no app.'
+    );
+  }
   if (status === 403) {
     return (
       'O Spotify negou o acesso. No modo de desenvolvimento, a sua conta precisa estar na lista de usuários do app ' +

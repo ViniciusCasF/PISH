@@ -68,3 +68,14 @@ test('protocolo: provas iguais às do simulador em Python', () => {
   assert.notEqual(itemIdFor('abc', 'A'), itemIdFor('abc', 'B'));
   assert.equal(safeFolderName(' ..Treino: <pesado>. '), 'Treino_ _pesado_');
 });
+
+test('403 em texto puro (conta fora da lista) vira mensagem clara', async () => {
+  const fake = (async () =>
+    new Response('Check settings on developer.spotify.com/dashboard, the user may not be registered.', { status: 403 })) as typeof fetch;
+  const api = new SpotifyApi(async () => 't', async () => null, fake);
+  await assert.rejects(
+    api.savedTracks(),
+    (e: unknown) => e instanceof SpotifyError && /não está na lista/.test(e.message) && /may not be registered/.test(e.message),
+  );
+});
+
