@@ -92,7 +92,9 @@ export class SpotifyApi {
         // sem corpo
       }
       const retryAfter = Number(resp.headers.get('Retry-After') ?? '') || undefined;
-      throw new SpotifyError(resp.status, friendlyMessage(resp.status, message, reason, retryAfter), retryAfter);
+      const endpoint = path.split('?')[0];
+      const detail = `\n(Spotify ${resp.status} em ${endpoint}: ${message}${reason ? `, ${reason}` : ''})`;
+      throw new SpotifyError(resp.status, friendlyMessage(resp.status, message, reason, retryAfter) + detail, retryAfter);
     }
     return resp.json();
   }
