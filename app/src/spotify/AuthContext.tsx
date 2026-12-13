@@ -8,6 +8,8 @@ import {
   useAuthRequest,
   type DiscoveryDocument,
 } from 'expo-auth-session';
+import { isRunningInExpoGo } from 'expo';
+import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadSecret, saveSecret } from '../lib/storage';
@@ -15,6 +17,23 @@ import { useSettings } from '../settings/SettingsContext';
 import { SpotifyApi } from './api';
 
 WebBrowser.maybeCompleteAuthSession();
+
+/**
+ * Endereço para onde o Spotify volta depois do login.
+ * - Build de desenvolvimento ou final: soundwatch://spotify-auth (esquema do app.json).
+ * - Expo Go: exp://<ip-do-computador>:8081/--/spotify-auth. O Expo Go não abre
+ *   soundwatch://, e o makeRedirectUri às vezes devolve esse esquema mesmo no Expo Go
+ *   (visto no SDK 58), então o endereço é montado aqui a partir do servidor do Metro.
+ */
+export function spotifyRedirectUri(): string {
+  if (isRunningInExpoGo()) {
+    const host = Constants.expoConfig?.hostUri ?? Constants.linkingUri?.replace(/^exps?:\/\//, '').replace(/\/.*$/, '');
+    if (host) return `exp://${host.replace(/\/.*$/, '')}/--/spotify-auth`;
+  }
+  return makeRedirectUri({ native: 'soundwatch://spotify-auth', scheme: 'soundwatch', path: 'spotify-auth' });
+}
+
+export const runningInExpoGo = isRunningInExpoGo();
 
 const discovery: DiscoveryDocument = {
   authorizationEndpoint: 'https://accounts.spotify.com/authorize',
@@ -53,8 +72,7 @@ const Ctx = createContext<AuthValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { settings, loaded } = useSettings();
   const clientId = settings.spotifyClientId.trim();
-  // Build de desenvolvimento: soundwatch://spotify-auth. No Expo Go: exp://<ip>:8081/--/spotify-auth.
-  const redirectUri = useMemo(() => makeRedirectUri({ scheme: 'soundwatch', path: 'spotify-auth' }), []);
+  const redirectUri = useMemo(spotifyRedirectUri, []);
 
   const [request, , promptAsync] = useAuthRequest(
     { clientId: clientId || 'sem-client-id', scopes: SCOPES, redirectUri, usePKCE: true, responseType: ResponseType.Code },

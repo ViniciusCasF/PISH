@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings, type Settings } from '../settings/SettingsContext';
-import { useAuth } from '../spotify/AuthContext';
+import { runningInExpoGo, useAuth } from '../spotify/AuthContext';
 import { useTransfers } from '../transfers/TransfersContext';
 import { cacheSizeBytes } from '../transfers/files';
 import { Body, Button, Card, Field, Muted, Title } from '../ui/components';
@@ -59,6 +59,11 @@ export default function SettingsScreen() {
           {auth.redirectUri}
         </Body>
         <Button title="Copiar o redirect URI" kind="secondary" onPress={() => Clipboard.setStringAsync(auth.redirectUri)} />
+        <Muted style={{ marginTop: 4 }}>
+          {runningInExpoGo
+            ? 'Rodando no Expo Go: este endereço muda quando o IP do computador muda; cadastre de novo se mudar.'
+            : 'Rodando na build do app: o endereço é fixo.'}
+        </Muted>
         {auth.loggedIn ? (
           <>
             <Muted style={{ marginTop: 8 }}>
