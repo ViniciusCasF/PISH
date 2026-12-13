@@ -35,11 +35,11 @@ export default function Login() {
           <Title>SoundWatch</Title>
           <Body>Entre com o Spotify para ver as suas curtidas e playlists e mandar músicas para a pulseira.</Body>
         </View>
-        <Button title="Entrar com o Spotify" onPress={login} busy={busy || !auth.ready} disabled={!settings.spotifyClientId} />
+        <Button title="Entrar com o Spotify" onPress={login} busy={busy || auth.authPending || !auth.ready} disabled={!settings.spotifyClientId} />
         {!settings.spotifyClientId ? (
           <ErrorText>Falta o Client ID do app no Spotify Developer. Informe em Ajustes.</ErrorText>
         ) : null}
-        <ErrorText>{error}</ErrorText>
+        <ErrorText>{error ?? auth.authError}</ErrorText>
         <Button title="Ajustes" kind="secondary" onPress={() => router.push('/ajustes')} />
         <Card>
           <Muted>

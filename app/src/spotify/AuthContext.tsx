@@ -65,6 +65,12 @@ interface AuthValue {
   api: SpotifyApi;
   login: () => Promise<void>;
   logout: () => Promise<void>;
+  /** Conclui o login a partir dos parâmetros da rota de retorno (spotify-auth). */
+  completeFromRedirect: (params: { code?: string; state?: string; error?: string }) => Promise<void>;
+  /** Último erro do login (também os que acontecem na rota de retorno). */
+  authError: string | null;
+  /** Login em andamento: o navegador abriu ou o código está sendo trocado. */
+  authPending: boolean;
 }
 
 const Ctx = createContext<AuthValue | null>(null);
@@ -152,31 +158,96 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined);
   }, [tokens, user, api]);
 
+  // Pedido em andamento. No Android, o retorno do navegador às vezes chega só pela rota
+  // spotify-auth (Expo Router), e o promptAsync termina como "dismiss": por isso a troca
+  // do código pode partir de qualquer um dos dois caminhos, uma vez só por código.
+  const pending = useRef<{ codeVerifier: string; state?: string; clientId: string } | null>(null);
+  const usedCodes = useRef(new Set<string>());
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authPending, setAuthPending] = useState(false);
+
+  const exchange = useCallback(
+    async (code: string) => {
+      const p = pending.current;
+      if (!p || usedCodes.current.has(code)) return;
+      usedCodes.current.add(code);
+      setAuthPending(true);
+      try {
+        const r = await exchangeCodeAsync(
+          { clientId: p.clientId, code, redirectUri, extraParams: { code_verifier: p.codeVerifier } },
+          discovery,
+        );
+        await store({
+          accessToken: r.accessToken,
+          refreshToken: r.refreshToken,
+          expiresAt: Date.now() + (r.expiresIn ?? 3600) * 1000,
+        });
+        pending.current = null;
+        setUser(null);
+        setAuthError(null);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        setAuthError(`Não deu para concluir o login (troca do código): ${msg}`);
+        throw new Error(msg);
+      } finally {
+        setAuthPending(false);
+      }
+    },
+    [redirectUri, store],
+  );
+
+  const describeAuthError = useCallback(
+    (desc: string | undefined) =>
+      desc === 'INVALID_CLIENT: Invalid redirect URI' || desc === 'Invalid redirect URI'
+        ? `Cadastre este redirect URI no app do Spotify Developer: ${redirectUri}`
+        : `O Spotify recusou o login: ${desc ?? 'erro desconhecido'}`,
+    [redirectUri],
+  );
+
+  const completeFromRedirect = useCallback(
+    async (params: { code?: string; state?: string; error?: string }) => {
+      if (params.error) {
+        setAuthError(describeAuthError(params.error));
+        return;
+      }
+      if (!params.code) return;
+      if (!pending.current) {
+        // O app foi reaberto do zero pelo link: o código não serve sem o code_verifier.
+        if (!tokensRef.current) setAuthError('O login foi interrompido. Toque em "Entrar com o Spotify" de novo.');
+        return;
+      }
+      if (pending.current.state && params.state && params.state !== pending.current.state) {
+        setAuthError('Resposta do Spotify não confere com o pedido (state). Tente de novo.');
+        return;
+      }
+      await exchange(params.code).catch(() => undefined);
+    },
+    [exchange, describeAuthError],
+  );
+
   const login = useCallback(async () => {
     if (!loaded) return;
     if (!clientId) throw new Error('Informe o Client ID do Spotify em Ajustes (ou no arquivo .env).');
     if (!request?.codeVerifier) throw new Error('O pedido de login ainda está sendo preparado. Tente de novo.');
-    const result = await promptAsync();
+    setAuthError(null);
+    pending.current = { codeVerifier: request.codeVerifier, state: request.state, clientId: request.clientId };
+    setAuthPending(true);
+    let result;
+    try {
+      result = await promptAsync();
+    } finally {
+      setAuthPending(false);
+    }
     if (result.type === 'success') {
-      const r = await exchangeCodeAsync(
-        { clientId, code: result.params.code, redirectUri, extraParams: { code_verifier: request.codeVerifier } },
-        discovery,
-      );
-      await store({
-        accessToken: r.accessToken,
-        refreshToken: r.refreshToken,
-        expiresAt: Date.now() + (r.expiresIn ?? 3600) * 1000,
-      });
-      setUser(null);
+      await exchange(result.params.code);
     } else if (result.type === 'error') {
       const desc = result.params?.error_description || result.error?.message || result.params?.error;
-      throw new Error(
-        desc === 'INVALID_CLIENT: Invalid redirect URI'
-          ? `Cadastre este redirect URI no app do Spotify Developer: ${redirectUri}`
-          : `O Spotify recusou o login: ${desc ?? 'erro desconhecido'}`,
-      );
+      const msg = describeAuthError(desc);
+      setAuthError(msg);
+      throw new Error(msg);
     }
-  }, [loaded, clientId, request, promptAsync, redirectUri, store]);
+    // "dismiss" ou "cancel": se o retorno chegou pela rota spotify-auth, ela conclui o login.
+  }, [loaded, clientId, request, promptAsync, exchange, describeAuthError]);
 
   const logout = useCallback(async () => {
     await store(null);
@@ -184,8 +255,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   const value = useMemo<AuthValue>(
-    () => ({ ready: ready && loaded, loggedIn: !!tokens, user, redirectUri, api, login, logout }),
-    [ready, loaded, tokens, user, redirectUri, api, login, logout],
+    () => ({
+      ready: ready && loaded,
+      loggedIn: !!tokens,
+      user,
+      redirectUri,
+      api,
+      login,
+      logout,
+      completeFromRedirect,
+      authError,
+      authPending,
+    }),
+    [ready, loaded, tokens, user, redirectUri, api, login, logout, completeFromRedirect, authError, authPending],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
