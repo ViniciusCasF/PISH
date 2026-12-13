@@ -1,3 +1,4 @@
-fastapi>=0.115,<1
-uvicorn[standard]>=0.34,<1
+# Versões alinhadas com o spotDL 4.6.0, que exige fastapi>=0.162 e uvicorn<0.24.
 spotdl==4.6.0
+fastapi>=0.162,<1
+uvicorn[standard]>=0.23.2,<0.24
