@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, Switch, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings, type Settings } from '../settings/SettingsContext';
 import { useAuth } from '../spotify/AuthContext';
 import { useTransfers } from '../transfers/TransfersContext';
@@ -10,6 +11,7 @@ import { formatBytes, useTheme } from '../ui/theme';
 
 export default function SettingsScreen() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { settings, update } = useSettings();
   const auth = useAuth();
   const transfers = useTransfers();
@@ -43,7 +45,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 16 + insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
       <Card>
         <Title>Spotify</Title>
         <Field
