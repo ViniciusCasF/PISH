@@ -42,6 +42,10 @@ No app, em **Ajustes > Pulseira**, ponha o endereço e o código. Sem `--pairing
 | `--fail-every` | `0` | Simula uma queda a cada N blocos |
 | `--chunk-delay-ms` | `0` | Atraso por bloco, para ver a barra de progresso |
 
+### Erro "[Errno 13] error while attempting to bind on address ('0.0.0.0', 8080)"
+
+No Windows, a porta 8080 está em uso por outro programa ou foi reservada pelo sistema (acontece com Hyper-V, WSL e Docker). Use outra porta, por exemplo `--port 8090`, e ponha o mesmo número no endereço do app (`192.168.0.x:8090`). Para ver a causa: `netstat -ano | findstr :8080` (programa usando a porta) e `netsh interface ipv4 show excludedportrange protocol=tcp` (portas reservadas). A pulseira de verdade continua na 8080.
+
 ## Script de teste (`pish_client.py`)
 
 Faz pelo terminal o mesmo que o app. Serve para o simulador agora e para a **pulseira de verdade** na subparte 4.7 do firmware. O `send` aceita `*.mp3` (o script expande, também no Windows) e mostra o tempo e os KB/s de cada arquivo e o total: com a pulseira, é a medida real de quanto demora uma playlist.
