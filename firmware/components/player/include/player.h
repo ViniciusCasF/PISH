@@ -107,6 +107,15 @@ int player_get_volume(void);
 
 void player_get_status(player_status_t *status);
 
+// Modo de download (Parte 4): para a música guardando a posição e libera a
+// tarefa e os buffers do player (uns 48 KB), para o Wi-Fi e o servidor HTTP
+// caberem com o Bluetooth ligado. Enquanto dorme, os comandos de tocar
+// respondem ESP_ERR_INVALID_STATE.
+esp_err_t player_sleep(void);
+// Recria a tarefa e os buffers. O play continua de onde parou.
+esp_err_t player_wake(void);
+bool player_is_sleeping(void);
+
 // Abre a música "index", mostra o formato e decodifica "decode_ms" de áudio
 // (0 = o arquivo inteiro) para medir a velocidade. Só com o player parado.
 esp_err_t player_file_info(size_t index, uint32_t decode_ms, player_file_info_t *info);

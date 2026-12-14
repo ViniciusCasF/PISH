@@ -153,6 +153,7 @@ static void set_state(transfer_state_t state, const char *message)
 static void fail(const char *message)
 {
     ESP_LOGE(TAG, "%s", message);
+    player_wake();  // se o player liberou a memória, volta
     set_state(TRANSFER_ERROR, message);
 }
 
@@ -175,11 +176,12 @@ static void do_start(void)
         fail("Nenhum Wi-Fi salvo (comando wifi_set)");
         return;
     }
-    // No protótipo, a música pausa durante o envio (4.8 fica para depois).
-    player_status_t ps;
-    player_get_status(&ps);
-    if (ps.state == PLAYER_PLAYING) {
-        player_pause();
+    // No protótipo, a música para durante o envio (4.8 fica para depois), e o
+    // player libera a memória dele (uns 48 KB): sem isso, o Wi-Fi e o servidor
+    // HTTP não cabem com o Bluetooth ligado (teste na placa de 14/12/2026).
+    esp_err_t perr = player_sleep();
+    if (perr != ESP_OK) {
+        ESP_LOGW(TAG, "O player não liberou a memória: %s", esp_err_to_name(perr));
     }
     if (lib_init() != LIB_OK) {
         fail("Erro ao preparar o cartão");
@@ -231,6 +233,9 @@ static void do_stop(void)
     api_stop();
     wifi_link_stop();
     lib_release();
+    if (player_wake() != ESP_OK) {
+        ESP_LOGE(TAG, "O player não voltou; reinicie a placa (restart).");
+    }
     bool changed;
     xSemaphoreTake(s_lock, portMAX_DELAY);
     changed = s_changed;

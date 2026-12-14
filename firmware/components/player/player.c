@@ -72,6 +72,7 @@ typedef enum {
     CMD_LOAD,
     CMD_INFO,
     CMD_PLAY_LIST,
+    CMD_SLEEP,
 } cmd_type_t;
 
 typedef struct {
@@ -141,6 +142,8 @@ static uint64_t s_skipped;               // bytes descartados nesta queda de sin
 static volatile uint64_t s_dropped;      // total de bytes descartados sem sinal
 
 static bool s_open;                 // há um arquivo aberto
+static volatile bool s_sleeping;    // memória liberada para o modo de download
+static bool s_sleep_requested;      // a tarefa dorme ao voltar ao laço principal
 static uint32_t s_resume_offset;    // de onde continuar a última música
 static char s_saved_path[STORAGE_PATH_MAX];
 static char s_saved_playlist[STORAGE_PATH_MAX];
@@ -878,6 +881,10 @@ static void handle_cmd(const cmd_t *cmd)
         }
         break;
 
+    case CMD_SLEEP:
+        s_sleep_requested = true;  // a tarefa dorme no laço principal (go_to_sleep)
+        break;
+
     case CMD_TOGGLE:
         if (s_state == PLAYER_PLAYING) {
             pause_playback();
@@ -924,9 +931,37 @@ static void handle_cmd(const cmd_t *cmd)
     }
 }
 
+// Para a música guardando a posição, libera os buffers e apaga a própria tarefa.
+// A pilha (24 KB) volta para a memória pela tarefa ociosa logo depois.
+static void go_to_sleep(void)
+{
+    s_sleep_requested = false;
+    if (s_state != PLAYER_STOPPED) {
+        uint32_t offset = s_open ? s_stream.frame_offset : s_resume_offset;
+        save_position(offset);
+        stop_playback();
+        s_resume_offset = offset;  // o próximo play continua dali
+    }
+    pcm_ring_reset(&s_ring);       // vazio: quem ler o buffer não toca na memória
+    uint8_t *ring = s_ring.buf;
+    s_ring.buf = NULL;
+    free(ring);
+    free(s_in_buf);
+    s_in_buf = NULL;
+    s_sleeping = true;
+    s_task = NULL;
+    ESP_LOGI(TAG, "Player dormindo: memória liberada para o modo de download.");
+    s_cmd_result = ESP_OK;
+    xSemaphoreGive(s_done);
+    vTaskDelete(NULL);
+}
+
 static void player_task(void *arg)
 {
     for (;;) {
+        if (s_sleep_requested) {
+            go_to_sleep();  // não volta
+        }
         cmd_t cmd;
         bool busy = s_state == PLAYER_PLAYING;
         if (xQueueReceive(s_cmds, &cmd, busy ? 0 : portMAX_DELAY) == pdTRUE) {
@@ -972,6 +1007,59 @@ esp_err_t player_init(void)
         return ESP_ERR_NO_MEM;
     }
     return ESP_OK;
+}
+
+static esp_err_t send_and_wait(const cmd_t *cmd, uint32_t timeout_ms);
+
+esp_err_t player_sleep(void)
+{
+    if (s_task == NULL) {
+        return s_sleeping ? ESP_OK : ESP_ERR_INVALID_STATE;
+    }
+    cmd_t cmd = {.type = CMD_SLEEP};
+    esp_err_t err = send_and_wait(&cmd, 5000);
+    if (err == ESP_OK) {
+        vTaskDelay(pdMS_TO_TICKS(50));  // a tarefa ociosa devolve a pilha do player
+    }
+    return err;
+}
+
+esp_err_t player_wake(void)
+{
+    if (!s_sleeping) {
+        return ESP_OK;
+    }
+    uint8_t *ring_buf = malloc(RING_SIZE);
+    s_in_buf = malloc(MP3_IN_BUF);
+    if (ring_buf == NULL || s_in_buf == NULL) {
+        free(ring_buf);
+        free(s_in_buf);
+        s_in_buf = NULL;
+        ESP_LOGE(TAG, "Sem memória para acordar o player.");
+        return ESP_ERR_NO_MEM;
+    }
+    pcm_ring_init(&s_ring, ring_buf, RING_SIZE);
+    s_buffer_min = RING_SIZE;
+    xQueueReset(s_cmds);  // comandos de tocar recebidos enquanto dormia não valem
+    s_sleeping = false;
+    if (xTaskCreatePinnedToCore(player_task, "player", TASK_STACK, NULL, TASK_PRIORITY, &s_task,
+                                TASK_CORE) != pdPASS) {
+        s_task = NULL;
+        s_sleeping = true;
+        free(s_in_buf);
+        s_in_buf = NULL;
+        s_ring.buf = NULL;
+        free(ring_buf);
+        ESP_LOGE(TAG, "Sem memória para a tarefa do player.");
+        return ESP_ERR_NO_MEM;
+    }
+    ESP_LOGI(TAG, "Player de volta.");
+    return ESP_OK;
+}
+
+bool player_is_sleeping(void)
+{
+    return s_sleeping;
 }
 
 static esp_err_t send(cmd_type_t type, int index)
