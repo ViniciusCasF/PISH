@@ -6,6 +6,8 @@ Programa em Python que roda **no computador da equipe**, na mesma rede Wi-Fi do 
 - Contrato da API: [docs/10 §9](../docs/10-interfaces-e-protocolos.md#9-servidor-de-áudio-do-protótipo).
 - O download fica atrás de um **provedor trocável** (`soundwatch_server/providers/`): `spotdl` no protótipo e `fake` para testes. Se o produto for vendido, entra um provedor `jamendo`, e o app não muda.
 
+> **Na nuvem:** para rodar numa VM do Google Cloud, sem o computador da equipe, veja [deploy/README.md](deploy/README.md).
+
 ## Instalar (Windows, uma vez)
 
 1. **Python 3.11 ou mais novo** (a equipe já tem o 3.11 e o 3.13). Confira com `py --version`.

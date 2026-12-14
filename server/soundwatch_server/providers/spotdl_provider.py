@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -31,9 +32,11 @@ class SpotdlProvider(AudioProvider):
         client_id: str | None = None,
         client_secret: str | None = None,
         audio_sources: str | None = None,
+        exit_grace_s: float = 15.0,
     ) -> None:
         self.bitrate = bitrate
         self.timeout_s = timeout_s
+        self.exit_grace_s = exit_grace_s
         self.client_id = client_id
         self.client_secret = client_secret
         # Ex.: "youtube-music youtube" (o spotDL tenta na ordem).
@@ -83,19 +86,29 @@ class SpotdlProvider(AudioProvider):
                 cwd=tmp,
                 env={**os.environ, "PYTHONIOENCODING": "utf-8"},
             )
+            lines: list[str] = []
+            downloaded = asyncio.Event()
+            reader = asyncio.create_task(_read_lines(proc, lines, downloaded))
+            exited = asyncio.create_task(proc.wait())
+            signal = asyncio.create_task(downloaded.wait())
             try:
-                output, _ = await asyncio.wait_for(proc.communicate(), self.timeout_s)
-            except asyncio.TimeoutError as exc:
-                proc.kill()
-                await proc.wait()
-                raise ProviderError(
-                    f"O spotDL passou de {self.timeout_s} s e foi interrompido."
-                ) from exc
+                await asyncio.wait({exited, signal}, timeout=self.timeout_s, return_when=asyncio.FIRST_COMPLETED)
+                if not exited.done() and downloaded.is_set():
+                    # Visto numa VM: o spotDL avisa "Downloaded" e às vezes não termina sozinho.
+                    await asyncio.wait({exited}, timeout=self.exit_grace_s)
+                timed_out = not exited.done() and not downloaded.is_set()
+                if not exited.done():
+                    proc.kill()
+                    await exited
+            finally:
+                signal.cancel()
+                await asyncio.wait({reader}, timeout=5)
 
-            log = output.decode("utf-8", errors="replace")
             files = sorted(out_dir.glob("*.mp3"))
             if not files:
-                raise ProviderError(_summarize_error(log, proc.returncode))
+                if timed_out:
+                    raise ProviderError(f"O spotDL passou de {self.timeout_s} s e foi interrompido.")
+                raise ProviderError(_summarize_error("\n".join(lines), proc.returncode))
             # Com um link de faixa sai um arquivo só; o nome é o ID do Spotify.
             chosen = next((f for f in files if f.stem == track.track_id), files[0])
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -111,6 +124,28 @@ class SpotdlProvider(AudioProvider):
             info["spotdl_version"] = None
         info["official_api"] = bool(self.client_id and self.client_secret)
         return info
+
+
+async def _read_lines(proc: asyncio.subprocess.Process, lines: list[str], downloaded: asyncio.Event) -> None:
+    """Lê a saída do spotDL linha a linha (a barra de progresso usa \\r) e marca o "Downloaded"."""
+    assert proc.stdout is not None
+    buf = ""
+    while True:
+        chunk = await proc.stdout.read(4096)
+        if not chunk:
+            break
+        buf += chunk.decode("utf-8", errors="replace")
+        *done, buf = re.split(r"[\r\n]", buf)
+        for line in done:
+            line = line.strip()
+            if not line:
+                continue
+            lines.append(line)
+            del lines[:-200]  # guarda só o fim, para a mensagem de erro
+            if line.startswith(("Downloaded ", "Skipping ")):
+                downloaded.set()
+    if buf.strip():
+        lines.append(buf.strip())
 
 
 def _ffmpeg_available() -> bool:

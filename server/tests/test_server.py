@@ -120,3 +120,57 @@ def test_switching_provider_discards_old_files(tmp_path):
         assert client.get(f"/api/v1/jobs/{TRACK['track_id']}").status_code == 404
         assert not (tmp_path / "tracks" / f"{TRACK['track_id']}.mp3").exists()
 
+
+
+# spotDL falso: grava o MP3 em <out_dir>/<id>.mp3, imprime a saída e espera `hang` segundos antes de sair.
+FAKE_SPOTDL = r"""
+import sys, time, pathlib
+out, track_id, downloaded, hang = sys.argv[1], sys.argv[2], sys.argv[3] == "1", float(sys.argv[4])
+print("Processing query: x", flush=True)
+sys.stdout.write("Getting audio meta 40%\r"); sys.stdout.flush()
+if downloaded:
+    pathlib.Path(out, track_id + ".mp3").write_bytes(b"\xff\xfb" + b"\x00" * 100)
+    print('Downloaded "Artista - Musica": https://music.youtube.com/watch?v=x', flush=True)
+time.sleep(hang)
+"""
+
+
+def _fake_provider(tmp_path, downloaded, hang, timeout_s=20):
+    script = tmp_path / "fake_spotdl.py"
+    script.write_text(FAKE_SPOTDL, encoding="utf-8")
+    provider = SpotdlProvider(timeout_s=timeout_s, exit_grace_s=0.5)
+    track_id = "4uLU6hMCjMI75M1A2tKUQC"
+    provider._command = lambda query, out_dir: [
+        __import__("sys").executable, str(script), str(out_dir), track_id, "1" if downloaded else "0", str(hang)
+    ]
+    return provider, TrackRequest(track_id=track_id, title="T")
+
+
+def test_spotdl_that_does_not_exit_after_download(tmp_path):
+    import asyncio, time
+
+    provider, track = _fake_provider(tmp_path, downloaded=True, hang=60)
+    dest = tmp_path / "out.mp3"
+    start = time.time()
+    asyncio.run(provider.fetch(track, dest))
+    assert dest.read_bytes()[:2] == b"\xff\xfb"
+    assert time.time() - start < 10  # não esperou o tempo limite
+
+
+def test_spotdl_normal_exit(tmp_path):
+    import asyncio
+
+    provider, track = _fake_provider(tmp_path, downloaded=True, hang=0)
+    dest = tmp_path / "out.mp3"
+    asyncio.run(provider.fetch(track, dest))
+    assert dest.exists()
+
+
+def test_spotdl_timeout_without_file(tmp_path):
+    import asyncio
+
+    from soundwatch_server.providers.base import ProviderError
+
+    provider, track = _fake_provider(tmp_path, downloaded=False, hang=60, timeout_s=1)
+    with pytest.raises(ProviderError, match="passou de 1 s"):
+        asyncio.run(provider.fetch(track, tmp_path / "out.mp3"))
