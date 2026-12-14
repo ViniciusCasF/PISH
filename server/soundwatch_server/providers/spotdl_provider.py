@@ -102,7 +102,7 @@ class SpotdlProvider(AudioProvider):
             shutil.move(str(chosen), dest)
 
     def health(self) -> dict:
-        info = {"provider": self.name, "ffmpeg": shutil.which("ffmpeg") is not None}
+        info = {"provider": self.name, "ffmpeg": _ffmpeg_available()}
         try:
             from importlib.metadata import version
 
@@ -111,6 +111,18 @@ class SpotdlProvider(AudioProvider):
             info["spotdl_version"] = None
         info["official_api"] = bool(self.client_id and self.client_secret)
         return info
+
+
+def _ffmpeg_available() -> bool:
+    """ffmpeg no PATH ou o que o `spotdl --download-ffmpeg` instala na pasta do spotDL."""
+    if shutil.which("ffmpeg"):
+        return True
+    try:
+        from spotdl.utils.ffmpeg import get_local_ffmpeg
+
+        return get_local_ffmpeg() is not None
+    except Exception:  # spotDL não instalado ou mudou a função
+        return False
 
 
 def _summarize_error(log: str, returncode: int | None) -> str:
