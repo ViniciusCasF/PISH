@@ -200,6 +200,10 @@ static void do_start(void)
     }
     err = api_start(TRANSFER_PORT);
     if (err != ESP_OK) {
+        // Diagnóstico: o motivo mais provável é falta de memória (Wi-Fi + Bluetooth juntos).
+        ESP_LOGE(TAG, "api_start falhou: %s. Memória livre %lu KB, maior bloco %lu KB.", esp_err_to_name(err),
+                 (unsigned long)(esp_get_free_heap_size() / 1024),
+                 (unsigned long)(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024));
         wifi_link_stop();
         lib_release();
         fail("Não abriu a porta da API");
