@@ -84,7 +84,7 @@ Use o **ESP-IDF v6.1.0**, a versão fixada para a equipe.
 | `ui [on\|off]` | Liga ou desliga a interface (botões controlando a música e tela "Tocando"). Desligada, os botões e a tela ficam livres para os testes |
 | `lcd_girar` | Gira a imagem da tela 180°, para os pinos da tela para cima ou para baixo. Fica salvo |
 | `hw_check` | Procura fios dos botões, do giratório, da tela e do cartão no GND, no 3V3 ou encostados uns nos outros. A tela e o cartão só entram se não estiverem funcionando. Não encoste em nada durante o teste |
-| `pins [segundos]` | Mostra ao vivo cada botão e o giratório, e no fim diz quais responderam (padrão: 30 s) |
+| `pins [segundos]` | Mostra ao vivo cada botão (inclusive os laterais de volume, GPIO 34 e 36) e o giratório, e no fim diz quais responderam (padrão: 30 s) |
 | `wifi_set <rede> [senha]` | Salva o Wi-Fi do modo de download (fica na NVS). Use aspas se o nome tiver espaço: `wifi_set "Minha Casa" senha123` |
 | `wifi_info` | Mostra a rede salva |
 | `dl_start` / `dl_stop` | Liga / desliga o modo de download (o mesmo que "Receber músicas" na tela). Ao ligar, mostra o endereço e o código de pareamento |

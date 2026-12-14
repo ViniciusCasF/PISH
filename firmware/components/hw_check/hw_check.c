@@ -33,6 +33,7 @@
 
 typedef enum {
     KIND_BUTTON,      // botão para o GND, com pull-up interno
+    KIND_BUTTON_EXT,  // botão para o GND, com resistor de 10 kΩ para o 3V3 (GPIO 34 e 36)
     KIND_ENCODER,     // A ou B do giratório
     KIND_DISPLAY,     // saída para a tela
     KIND_SD,          // fio do cartão
@@ -49,7 +50,9 @@ static const pin_info_t s_pins[] = {
     {PIN_LEFT, "botão esquerda", KIND_BUTTON},
     {PIN_UP, "botão cima", KIND_BUTTON},
     {PIN_DOWN, "botão baixo", KIND_BUTTON},
-    {PIN_CLICK, "clique do giratório", KIND_BUTTON},
+    {PIN_CLICK, "clique do giratório / liga-desliga", KIND_BUTTON},
+    {34, "volume +", KIND_BUTTON_EXT},
+    {36, "volume -", KIND_BUTTON_EXT},
     {PIN_ENC_A, "giratório A", KIND_ENCODER},
     {PIN_ENC_B, "giratório B", KIND_ENCODER},
     {14, "tela SCL", KIND_DISPLAY},
@@ -58,12 +61,12 @@ static const pin_info_t s_pins[] = {
     {27, "tela DC", KIND_DISPLAY},
     {26, "tela RST", KIND_DISPLAY},
     {18, "cartão CLK", KIND_SD},
-    {19, "cartão DO", KIND_SD},
+    {5, "cartão DO", KIND_SD},     // MISO no GPIO 5 desde 12/12/2026
     {23, "cartão CMD", KIND_SD},
-    {5, "cartão D3", KIND_SD},
+    {19, "cartão D3", KIND_SD},    // CS no GPIO 19 desde 12/12/2026
 };
 #define PIN_COUNT    (sizeof(s_pins) / sizeof(s_pins[0]))
-#define BUTTON_COUNT 5  // os quatro botões e o clique
+#define BUTTON_COUNT 7  // os quatro botões, o clique e os dois de volume
 
 static void set_input(const pin_info_t *p, bool pull_up, bool pull_down)
 {
@@ -96,7 +99,8 @@ static int cmd_hw_check(int argc, char **argv)
     const pin_info_t *pins[PIN_COUNT];
     size_t count = 0;
     for (size_t i = 0; i < PIN_COUNT; i++) {
-        if ((s_pins[i].kind == KIND_DISPLAY && skip_display) || (s_pins[i].kind == KIND_SD && skip_sd)) {
+        if ((s_pins[i].kind == KIND_DISPLAY && skip_display) || (s_pins[i].kind == KIND_SD && skip_sd) ||
+            s_pins[i].kind == KIND_BUTTON_EXT) {  // sem resistor interno: conferidos à parte
             continue;
         }
         pins[count++] = &s_pins[i];
@@ -139,6 +143,7 @@ static int cmd_hw_check(int argc, char **argv)
             problems++;
             switch (p->kind) {
             case KIND_BUTTON:
+            case KIND_BUTTON_EXT:  // não entram aqui (conferidos à parte)
                 printf("GPIO %2d (%s): lê \"apertado\" sem ninguém apertar. O fio está no GND, ou o\n"
                        "         botão está em dois pinos que já se tocam por dentro (gire o botão 90°).\n",
                        p->gpio, p->name);
@@ -185,6 +190,30 @@ static int cmd_hw_check(int argc, char **argv)
 
     for (size_t i = 0; i < count; i++) {
         gpio_reset_pin(pins[i]->gpio);
+    }
+
+    // 3. Botões de volume: o resistor de 10 kΩ deixa o pino em 1, parado.
+    for (size_t i = 0; i < PIN_COUNT; i++) {
+        const pin_info_t *p = &s_pins[i];
+        if (p->kind != KIND_BUTTON_EXT) {
+            continue;
+        }
+        set_input(p, false, false);
+        int ones = 0;
+        for (int n = 0; n < 50; n++) {
+            ones += gpio_get_level(p->gpio);
+            esp_rom_delay_us(1000);
+        }
+        if (ones == 0) {
+            problems++;
+            printf("GPIO %2d (%s): lê \"apertado\" sem ninguém apertar. O fio está no GND, ou o\n"
+                   "         botão está em dois pinos que já se tocam por dentro (gire o botão 90°).\n",
+                   p->gpio, p->name);
+        } else if (ones < 50) {
+            problems++;
+            printf("GPIO %2d (%s): muda sozinho. Falta o resistor de 10 kΩ para o 3V3 (R6/R7).\n",
+                   p->gpio, p->name);
+        }
     }
 
     printf("\n");
@@ -284,8 +313,8 @@ static int cmd_pins(int argc, char **argv)
     button_t buttons[BUTTON_COUNT];
     size_t nbuttons = 0;
     for (size_t i = 0; i < PIN_COUNT; i++) {
-        if (s_pins[i].kind == KIND_BUTTON && nbuttons < BUTTON_COUNT) {
-            set_input(&s_pins[i], true, false);
+        if ((s_pins[i].kind == KIND_BUTTON || s_pins[i].kind == KIND_BUTTON_EXT) && nbuttons < BUTTON_COUNT) {
+            set_input(&s_pins[i], s_pins[i].kind == KIND_BUTTON, false);
             buttons[nbuttons] = (button_t){.pin = &s_pins[i], .stable = 1, .last_raw = 1};
             nbuttons++;
         }
@@ -317,8 +346,8 @@ static int cmd_pins(int argc, char **argv)
         buttons[i].always_pressed = buttons[i].stable == 0;
     }
 
-    printf("Por %ld s: aperte cada botão (direita, esquerda, cima, baixo), o clique do giratório,\n"
-           "e gire o giratório para a direita (sentido horário) e depois para a esquerda.\n\n", seconds);
+    printf("Por %ld s: aperte cada botão (direita, esquerda, cima, baixo, liga/desliga, volume + e\n"
+           "volume -) e gire o giratório para a direita (sentido horário) e depois para a esquerda.\n\n", seconds);
 
     int32_t shown_steps = 0;
     uint32_t ticks = (uint32_t)(seconds * 1000 / POLL_MS);
@@ -365,7 +394,7 @@ static int cmd_pins(int argc, char **argv)
     gpio_isr_handler_remove(PIN_ENC_A);
     gpio_isr_handler_remove(PIN_ENC_B);
     for (size_t i = 0; i < PIN_COUNT; i++) {
-        if (s_pins[i].kind == KIND_BUTTON || s_pins[i].kind == KIND_ENCODER) {
+        if (s_pins[i].kind == KIND_BUTTON || s_pins[i].kind == KIND_BUTTON_EXT || s_pins[i].kind == KIND_ENCODER) {
             gpio_reset_pin(s_pins[i].gpio);  // a tela e o cartão não são mexidos aqui
         }
     }

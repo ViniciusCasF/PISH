@@ -102,8 +102,8 @@ Proposta, a confirmar na montagem.
 | | Cima: confirmar | 16 | Pull-up interno |
 | | Baixo: voltar e volume | 17 | Pull-up interno |
 | Botões laterais (RH-24, proposta da caixa 3D) | Liga/desliga | 4 | Pull-up interno. O mesmo pino do clique do giratório (que não é ligado com o anel). Pino RTC: acorda o ESP32 do sono profundo |
-| | Volume + | 34 | Só entrada, sem pull-up interno: resistor de 10 kΩ para o 3V3 (R6 no esquema). O firmware ainda não lê |
-| | Volume − | 36 | Só entrada, sem pull-up interno: resistor de 10 kΩ para o 3V3 (R7 no esquema). O firmware ainda não lê |
+| | Volume + | 34 | Só entrada, sem pull-up interno: resistor de 10 kΩ para o 3V3 (R6 no esquema). Lido pelo firmware desde 14/12/2026 |
+| | Volume − | 36 | Só entrada, sem pull-up interno: resistor de 10 kΩ para o 3V3 (R7 no esquema). Lido pelo firmware desde 14/12/2026 |
 | Vibração | Transistor | 12 | Opcional. Pino lido ao ligar: só pode ir na base do transistor NPN, pelo resistor de 1 kΩ (nada que o puxe para o 3V3) |
 | Tela | Liga/desliga da tela | 25 | Parte 6. Corta o VCC da tela por um transistor, porque ela não tem pino BLK |
 | Bateria | Divisor de tensão | 35 | Parte 6. ADC1, que funciona com o Wi-Fi ligado |
@@ -457,6 +457,7 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 08/12/2026 | "Receber músicas" como último item da lista de playlists, no lugar do "Ajustes" por enquanto: liga o modo de download e mostra o código e o endereço; o baixo sai. Na tela, só o baixo age; as laterais, o volume e o Bluetooth ficam parados | É o único ajuste que existe hoje; quando houver outros, ele passa para dentro de "Ajustes". Com a música pausada, próxima e anterior voltariam a tocar no meio do envio |
 | 08/12/2026 | Se a conexão cai no meio de um bloco, a pulseira grava o que chegou e salva o novo offset (o simulador descarta o bloco inteiro) | O app sempre pergunta o offset (`HEAD`) depois de uma queda, então os dois jeitos seguem o contrato. Na pulseira, não se perde o que já chegou pelo Wi-Fi |
 | 14/12/2026 | No modo de download, o player dorme: para a música guardando a posição, libera a tarefa (pilha de 24 KB), o buffer de áudio (16 KB) e o de leitura (8 KB), e volta ao sair do modo (`player_sleep` e `player_wake`). O play continua de onde parou | Primeiro teste da Parte 4 na placa: com o Bluetooth ligado, sobravam 50 KB antes do Wi-Fi e 7 KB depois (maior bloco de 5 KB), e o servidor HTTP não abriu (`ESP_ERR_NO_MEM`). É a saída 2 prevista na Parte 4. Se ainda faltar memória, vêm a 1 (menos buffers do Wi-Fi) e a 3 (desconectar o fone) |
+| 14/12/2026 | Botões laterais de volume (RH-24) no firmware: o + (GPIO 34) e o − (GPIO 36) mudam o volume de 5 em 5 em qualquer tela (menos na de receber músicas) e mostram a barra de volume, que fecha sozinha 2 s depois. Se o pino mudar sozinho (sem o resistor de 10 kΩ), o botão é desligado até reiniciar, com aviso no log. O `pins`, o `input_test` e o `hw_check` incluem os dois | Pedido da equipe. A barra fecha sozinha porque o botão lateral é um atalho; a barra aberta pelo baixo continua fechando só pelo voltar (RH-18). Sem o resistor, o pino solto geraria volume aleatório |
 
 ## 9. Pendências
 
@@ -537,3 +538,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 14/12/2026 | Primeiro teste da Parte 4 na placa: o Wi-Fi conectou ao hotspot do celular, mas a porta da API não abriu por falta de memória (50 KB livres antes do Wi-Fi, 7 KB depois). Correção: o player libera uns 48 KB durante o modo de download. O log do `dl_start` passa a mostrar o erro e a memória quando a porta não abre. Falta testar na placa |
 | 14/12/2026 | Subparte 4.1 feita na placa: o `dl_start` conectou ao hotspot do celular e abriu a porta 8080, com o player liberando a memória durante o modo |
 | 14/12/2026 | Primeiro envio pelo app na placa: música baixada pelo spotDL, enviada pelo hotspot do celular, gravada na pasta da playlist e tocada no fone depois do `dl_stop`. Subparte 4.3 feita. Falta o "pronto quando" (10 músicas e uma queda retomada) |
+| 14/12/2026 | Firmware lê os botões laterais de volume (GPIO 34 e 36, RH-24), com a barra de volume que fecha sozinha. O `hw_check` confere o resistor de 10 kΩ deles e passou a usar os pinos do cartão trocados em 12/12 (DO no 5, D3 no 19). Falta testar na placa |

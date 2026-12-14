@@ -1,6 +1,7 @@
 // Botões da pulseira (Parte 3).
 //
-// Lê os quatro botões em cruz e o clique do botão giratório, filtra o ruído
+// Lê os quatro botões em cruz, o clique do botão giratório (hoje, o botão
+// lateral de liga/desliga) e os botões laterais de volume, filtra o ruído
 // do contato (repique) e transforma os toques em eventos: clique, duplo
 // clique e segurar. O giro do botão giratório é contado pelo contador de
 // pulsos do ESP32 (PCNT) e vira um evento a cada clique do giro.
@@ -25,7 +26,9 @@ typedef enum {
     INPUT_BTN_LEFT,    // esquerda (GPIO 22)
     INPUT_BTN_UP,      // cima (GPIO 16)
     INPUT_BTN_DOWN,    // baixo (GPIO 17)
-    INPUT_BTN_CLICK,   // clique do botão giratório (GPIO 4)
+    INPUT_BTN_CLICK,   // clique do botão giratório (GPIO 4); com o anel, o botão lateral de liga/desliga
+    INPUT_BTN_VOL_UP,   // volume + na lateral (GPIO 34, resistor de 10 kΩ para o 3V3; RH-24)
+    INPUT_BTN_VOL_DOWN, // volume − na lateral (GPIO 36, resistor de 10 kΩ para o 3V3; RH-24)
     INPUT_BTN_COUNT,
 } input_button_t;
 

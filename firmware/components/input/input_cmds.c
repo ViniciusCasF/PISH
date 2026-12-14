@@ -34,7 +34,8 @@ static int cmd_input_test(int argc, char **argv)
     }
 
     printf("Por %ld s:\n"
-           "  - em cada botão (direita, esquerda, cima e baixo): um clique e segure por 1 s;\n"
+           "  - em cada botão (direita, esquerda, cima, baixo, liga/desliga, volume + e volume -):\n"
+           "    um clique e segure por 1 s;\n"
            "  - gire o giratório 5 cliques no sentido horário e 5 no anti-horário.\n\n", seconds);
     fflush(stdout);
     s_test_running = true;

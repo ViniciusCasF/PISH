@@ -45,6 +45,7 @@ static const char *TAG = "ui";
 #define REFRESH_MS       250
 #define VOLUME_STEP      5
 #define IDLE_RETURN_MS   10000  // listas sem uso voltam para "Tocando"
+#define VOLUME_AUTO_MS   2000   // a barra aberta pelos botões laterais fecha sozinha
 #define BT_HOLD_MS       5000   // segurar o clique do giratório abre o Bluetooth
 #define BT_SCAN_SECONDS  8
 #define BT_MAX_FOUND     12
@@ -137,6 +138,7 @@ typedef struct {
 static volatile bool s_enabled = true;
 static screen_t s_screen = SCREEN_PLAYLISTS;
 static screen_t s_volume_return = SCREEN_PLAYING;  // para onde o volume volta
+static bool s_volume_auto;   // barra aberta pelos botões laterais de volume
 static screen_t s_bt_return = SCREEN_PLAYLISTS;    // para onde o Bluetooth volta
 static shown_t s_shown;
 static list_shown_t s_list_shown;
@@ -681,6 +683,9 @@ static void draw_transfer(bool full)
 
 static void show(screen_t screen)
 {
+    if (screen != SCREEN_VOLUME) {
+        s_volume_auto = false;
+    }
     s_screen = screen;
     s_shown.valid = false;  // a próxima atualização desenha a tela inteira
     s_list_shown.valid = false;
@@ -724,6 +729,21 @@ static void handle_event(const input_event_t *evt)
         if (evt->type == INPUT_EVT_CLICK && evt->button == INPUT_BTN_DOWN) {
             transfer_stop();
             show(SCREEN_PLAYLISTS);
+        }
+        return;
+    }
+
+    // Botões laterais de volume (RH-24): mudam o volume em qualquer tela e
+    // mostram a barra, que fecha sozinha depois de 2 s.
+    if ((evt->type == INPUT_EVT_CLICK || evt->type == INPUT_EVT_LONG_PRESS) &&
+        (evt->button == INPUT_BTN_VOL_UP || evt->button == INPUT_BTN_VOL_DOWN)) {
+        int volume = player_get_volume() + (evt->button == INPUT_BTN_VOL_UP ? VOLUME_STEP : -VOLUME_STEP);
+        volume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
+        player_set_volume(volume);
+        if (s_screen != SCREEN_VOLUME && s_screen != SCREEN_BT) {
+            s_volume_return = s_screen;
+            show(SCREEN_VOLUME);
+            s_volume_auto = true;
         }
         return;
     }
@@ -867,6 +887,10 @@ static void check_automatic(void)
         if (s_bt_phase == BT_DONE && ms_since(s_bt_phase_since) >= BT_DONE_MS) {
             show(s_bt_return);
         }
+        return;
+    }
+    if (s_screen == SCREEN_VOLUME && s_volume_auto && ms_since(s_last_input) >= VOLUME_AUTO_MS) {
+        show(s_volume_return);
         return;
     }
     if ((s_screen == SCREEN_PLAYLISTS || s_screen == SCREEN_TRACKS) && ms_since(s_last_input) >= IDLE_RETURN_MS) {

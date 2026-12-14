@@ -2,7 +2,10 @@
 // Documentação oficial: docs/hardware/README.md, Parte 3 e tabela de pinos.
 //
 // Como funciona:
-// - A tarefa "input" lê os cinco botões a cada 10 ms (o tick do FreeRTOS).
+// - A tarefa "input" lê os sete botões a cada 10 ms (o tick do FreeRTOS).
+// - Os de volume (GPIO 34 e 36) não têm pull-up interno: dependem do resistor
+//   de 10 kΩ para o 3V3 da placa. Sem ele, o pino fica solto e muda sozinho;
+//   nesse caso o botão é desligado até reiniciar, com um aviso no log.
 //   Ler de tempos em tempos já filtra o repique e não precisa de interrupção.
 // - Cada botão passa pela lógica de input_buttons.c, que gera os eventos.
 // - O giro é contado pelo PCNT, em hardware, nos quatro passos de cada clique
@@ -30,15 +33,25 @@ static const char *TAG = "input";
 #define QUEUE_LEN      16
 #define POLL_TICKS     1      // 10 ms com o tick padrão de 100 Hz
 
-// Pinos da tabela de docs/hardware/README.md. Todos com pull-up interno: o
-// botão liga o pino ao GND, então apertado = nível 0.
+// Pinos da tabela de docs/hardware/README.md. O botão liga o pino ao GND,
+// então apertado = nível 0. Os de volume usam o resistor externo.
 static const int s_pins[INPUT_BTN_COUNT] = {
     [INPUT_BTN_RIGHT] = 21,
     [INPUT_BTN_LEFT] = 22,
     [INPUT_BTN_UP] = 16,
     [INPUT_BTN_DOWN] = 17,
     [INPUT_BTN_CLICK] = 4,
+    [INPUT_BTN_VOL_UP] = 34,
+    [INPUT_BTN_VOL_DOWN] = 36,
 };
+
+// GPIO 34 a 39: só entrada, sem resistor interno.
+static bool has_external_pullup(int button)
+{
+    return s_pins[button] >= 34;
+}
+
+#define NOISE_CHANGES  30   // mudanças num segundo: pino solto (sem o resistor)
 #define PIN_ENC_A  32
 #define PIN_ENC_B  33
 
@@ -56,6 +69,9 @@ static volatile bool s_double_click[INPUT_BTN_COUNT];
 static volatile uint32_t s_long_ms[INPUT_BTN_COUNT];
 static volatile bool s_paused;
 static volatile uint32_t s_dropped;
+static bool s_disabled[INPUT_BTN_COUNT];      // desligado por mudar sozinho
+static uint32_t s_raw_changes[INPUT_BTN_COUNT];
+static int s_last_raw[INPUT_BTN_COUNT];
 static pcnt_unit_handle_t s_pcnt;
 static int s_last_count;   // última leitura do contador
 static int s_steps;        // passos que ainda não completaram um clique
@@ -68,8 +84,13 @@ static uint32_t now_ms(void)
 static void config_pins(void)
 {
     uint64_t mask = (1ULL << PIN_ENC_A) | (1ULL << PIN_ENC_B);
+    uint64_t external = 0;
     for (int i = 0; i < INPUT_BTN_COUNT; i++) {
-        mask |= 1ULL << s_pins[i];
+        if (has_external_pullup(i)) {
+            external |= 1ULL << s_pins[i];
+        } else {
+            mask |= 1ULL << s_pins[i];
+        }
     }
     gpio_config_t cfg = {
         .pin_bit_mask = mask,
@@ -78,6 +99,9 @@ static void config_pins(void)
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
+    gpio_config(&cfg);
+    cfg.pin_bit_mask = external;
+    cfg.pull_up_en = GPIO_PULLUP_DISABLE;  // não existe nesses pinos
     gpio_config(&cfg);
 }
 
@@ -102,6 +126,8 @@ static void start_buttons(void)
     uint32_t now = now_ms();
     for (int i = 0; i < INPUT_BTN_COUNT; i++) {
         button_init(&s_buttons[i], is_pressed(i), now, s_double_click[i]);
+        s_last_raw[i] = gpio_get_level(s_pins[i]);
+        s_raw_changes[i] = 0;
     }
     reset_encoder();
 }
@@ -198,7 +224,29 @@ static void input_task(void *arg)
             continue;
         }
         uint32_t now = now_ms();
+        static uint32_t ticks;
+        bool second = ++ticks % (1000 / (POLL_TICKS * portTICK_PERIOD_MS)) == 0;
         for (int i = 0; i < INPUT_BTN_COUNT; i++) {
+            if (s_disabled[i]) {
+                continue;
+            }
+            if (has_external_pullup(i)) {
+                // Sem o resistor de 10 kΩ, o pino fica solto e muda sozinho.
+                int raw = gpio_get_level(s_pins[i]);
+                if (raw != s_last_raw[i]) {
+                    s_last_raw[i] = raw;
+                    s_raw_changes[i]++;
+                }
+                if (second) {
+                    if (s_raw_changes[i] >= NOISE_CHANGES) {
+                        s_disabled[i] = true;
+                        ESP_LOGW(TAG, "O botão %s (GPIO %d) muda sozinho: falta o resistor de 10 kΩ para o 3V3? "
+                                      "Desligado até reiniciar.", input_button_name((input_button_t)i), s_pins[i]);
+                        continue;
+                    }
+                    s_raw_changes[i] = 0;
+                }
+            }
             s_buttons[i].double_click = s_double_click[i];
             s_buttons[i].long_ms = s_long_ms[i];
             emit_ctx_t ctx = {.button = (input_button_t)i};
@@ -298,6 +346,10 @@ const char *input_button_name(input_button_t button)
         return "baixo";
     case INPUT_BTN_CLICK:
         return "clique do giratório";
+    case INPUT_BTN_VOL_UP:
+        return "volume +";
+    case INPUT_BTN_VOL_DOWN:
+        return "volume -";
     default:
         return "?";
     }
