@@ -93,6 +93,12 @@ class JobManager:
                 mp3 = self.mp3_path(track.track_id)
                 if not mp3.exists():
                     continue
+                if data.get("provider") != self.provider.name:
+                    # Baixado por outro provedor (ex.: o silêncio do "fake"): apaga e baixa de novo se pedirem.
+                    log.info("Descartando %s, baixado pelo provedor %r.", mp3.name, data.get("provider"))
+                    mp3.unlink()
+                    meta.unlink()
+                    continue
                 self.jobs[track.track_id] = Job(
                     job_id=track.track_id,
                     track=track,

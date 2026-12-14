@@ -107,3 +107,16 @@ def test_spotdl_command_line():
     no_keys = SpotdlProvider()._command("q", __import__("pathlib").Path("/tmp/x"))
     assert "--use-official-api" not in no_keys
     assert TrackRequest(track_id="a", title="T", artists=["A", "B"]).display_name() == "A, B - T"
+
+
+def test_switching_provider_discards_old_files(tmp_path):
+    with make_client(tmp_path) as client:
+        client.post("/api/v1/jobs", json={"tracks": [TRACK]})
+        assert wait_done(client, TRACK["track_id"])["status"] == "done"
+    # Outro provedor (aqui simulado mudando o nome gravado): o MP3 antigo não vale mais.
+    meta = tmp_path / "tracks" / f"{TRACK['track_id']}.json"
+    meta.write_text(meta.read_text(encoding="utf-8").replace('"provider": "fake"', '"provider": "spotdl"'), encoding="utf-8")
+    with make_client(tmp_path) as client:
+        assert client.get(f"/api/v1/jobs/{TRACK['track_id']}").status_code == 404
+        assert not (tmp_path / "tracks" / f"{TRACK['track_id']}.mp3").exists()
+
