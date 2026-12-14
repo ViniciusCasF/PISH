@@ -9,11 +9,13 @@
 //   sozinha quando uma música começa, e as listas voltam para ela depois de
 //   10 s sem uso (se houver música tocando ou pausada).
 // - Volume (segurar o baixo em qualquer tela): o giro muda de 5 em 5; fecha
-//   só com um toque no baixo.
-// - Bluetooth (segurar o clique do giratório por 5 s): busca os fones; girar
+//   só com um toque no baixo. Na tela "Tocando", girar muda o volume na hora
+//   e a barra fecha sozinha em 2 s, como nos botões laterais de volume.
+// - Bluetooth (item "Bluetooth" da lista de playlists, ou segurar o clique do
+//   giratório por 5 s): busca os fones; girar
 //   passa de um para outro; o clique do giratório (ou o cima) conecta; o
 //   baixo volta para a tela de antes.
-// - Receber músicas (último item da lista de playlists): liga o modo de
+// - Receber músicas (último item da lista de playlists, depois do Bluetooth): liga o modo de
 //   download pelo Wi-Fi e mostra o endereço e o código de pareamento para o
 //   app; o baixo encerra e volta. Enquanto ela está aberta, a música fica
 //   pausada e as laterais, o volume e o Bluetooth não agem (Parte 4).
@@ -84,6 +86,7 @@ typedef enum {
     SCREEN_TRANSFER,
 } screen_t;
 
+#define BT_ITEM       "Bluetooth"        // penúltimo item da lista de playlists
 #define TRANSFER_ITEM "Receber músicas"  // último item da lista de playlists
 
 // O que está desenhado na tela "Tocando" e na de volume.
@@ -346,7 +349,7 @@ static int row_margin(int k)
 static size_t list_count(screen_t screen)
 {
     if (screen == SCREEN_PLAYLISTS) {
-        return player_playlist_count() + 1;  // + "Receber músicas"
+        return player_playlist_count() + 2;  // + "Bluetooth" e "Receber músicas"
     }
     size_t count = 0;
     player_playlist_info((size_t)s_tr_playlist, NULL, 0, &count);
@@ -358,6 +361,8 @@ static void list_item(screen_t screen, int index, char *out, size_t size)
     out[0] = '\0';
     if (screen == SCREEN_PLAYLISTS) {
         if ((size_t)index == player_playlist_count()) {
+            snprintf(out, size, "%s", BT_ITEM);
+        } else if ((size_t)index == player_playlist_count() + 1) {
             snprintf(out, size, "%s", TRANSFER_ITEM);
         } else {
             player_playlist_info((size_t)index, out, size, NULL);
@@ -720,6 +725,19 @@ static void play_from_list(bool shuffle)
     }
 }
 
+// Muda o volume. Com show_bar, abre a barra de volume, que fecha sozinha em 2 s.
+static void change_volume(int delta, bool show_bar)
+{
+    int volume = player_get_volume() + delta;
+    volume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
+    player_set_volume(volume);
+    if (show_bar && s_screen != SCREEN_VOLUME) {
+        s_volume_return = s_screen;
+        show(SCREEN_VOLUME);
+        s_volume_auto = true;
+    }
+}
+
 static void handle_event(const input_event_t *evt)
 {
     s_last_input = xTaskGetTickCount();
@@ -737,14 +755,7 @@ static void handle_event(const input_event_t *evt)
     // mostram a barra, que fecha sozinha depois de 2 s.
     if ((evt->type == INPUT_EVT_CLICK || evt->type == INPUT_EVT_LONG_PRESS) &&
         (evt->button == INPUT_BTN_VOL_UP || evt->button == INPUT_BTN_VOL_DOWN)) {
-        int volume = player_get_volume() + (evt->button == INPUT_BTN_VOL_UP ? VOLUME_STEP : -VOLUME_STEP);
-        volume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
-        player_set_volume(volume);
-        if (s_screen != SCREEN_VOLUME && s_screen != SCREEN_BT) {
-            s_volume_return = s_screen;
-            show(SCREEN_VOLUME);
-            s_volume_auto = true;
-        }
+        change_volume(evt->button == INPUT_BTN_VOL_UP ? VOLUME_STEP : -VOLUME_STEP, s_screen != SCREEN_BT);
         return;
     }
 
@@ -781,6 +792,8 @@ static void handle_event(const input_event_t *evt)
         if (turn) {
             move_list(evt->turn);
         } else if (up && click && (size_t)s_pl_sel == player_playlist_count()) {
+            open_bt();
+        } else if (up && click && (size_t)s_pl_sel == player_playlist_count() + 1) {
             transfer_start();
             show(SCREEN_TRANSFER);
         } else if (up && click) {
@@ -811,7 +824,10 @@ static void handle_event(const input_event_t *evt)
         break;
 
     case SCREEN_PLAYING:
-        if (up && click) {
+        if (turn) {
+            // Girar na tela "Tocando" muda o volume (pedido da equipe, 14/12/2026).
+            change_volume(evt->turn * VOLUME_STEP, true);
+        } else if (up && click) {
             player_toggle();
         } else if (down && click) {
             player_get_status(&st);
@@ -819,13 +835,11 @@ static void handle_event(const input_event_t *evt)
             s_tr_sel = current_in_playlist(&st);
             show(SCREEN_TRACKS);
         }
-        break;  // na tela "Tocando", o giro não faz nada (RH-18)
+        break;
 
     case SCREEN_VOLUME:
         if (turn) {
-            int volume = player_get_volume() + evt->turn * VOLUME_STEP;
-            volume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
-            player_set_volume(volume);
+            change_volume(evt->turn * VOLUME_STEP, false);
         } else if (up && click) {
             player_toggle();
         } else if (down && click) {
