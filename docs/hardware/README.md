@@ -225,7 +225,7 @@ O app (por enquanto, um script no computador) envia músicas para o cartão pela
 
 - [x] 4.1 Conectar ao Wi-Fi de casa. Por enquanto, a senha vai pelo terminal; depois virá do app, por BLE (feito em 14/12/2026, no hotspot do celular, com o player liberando a memória durante o modo).
 - [ ] 4.2 Aparecer na rede por mDNS (ex.: `soundwatch.local`).
-- [ ] 4.3 Servidor HTTP com o status: espaço livre e lista de músicas (a bateria entra na Parte 6).
+- [x] 4.3 Servidor HTTP com o status: espaço livre e lista de músicas (a bateria entra na Parte 6) (feito em 14/12/2026: o app conectou e listou o cartão).
 - [ ] 4.4 Receber arquivos em blocos, conferir o SHA-256, gravar e continuar envios interrompidos.
 - [ ] 4.5 Remover músicas e manter a lista do cartão atualizada.
 - [ ] 4.6 Fechar a porta ao terminar ou após 10 min sem uso.
@@ -536,3 +536,4 @@ RH-01 a RH-11 são os requisitos da pulseira entregues no documento da Sprint 2.
 | 08/12/2026 | Parte 4 com código pronto (falta testar na placa): componente `transfer` (Wi-Fi, API local do docs/10 §5.8, envio retomável com SHA-256, listas e remoção), tela "Receber músicas", comandos `wifi_set`, `dl_start`, `dl_stop`, `dl_status` e `dl_bench`, tabela de partições com app de 3 MB e testes no computador em `firmware/tools/transfer_host_test/`. Estimativas de memória e de tempo por playlist na Parte 4. Cinco decisões novas |
 | 14/12/2026 | Primeiro teste da Parte 4 na placa: o Wi-Fi conectou ao hotspot do celular, mas a porta da API não abriu por falta de memória (50 KB livres antes do Wi-Fi, 7 KB depois). Correção: o player libera uns 48 KB durante o modo de download. O log do `dl_start` passa a mostrar o erro e a memória quando a porta não abre. Falta testar na placa |
 | 14/12/2026 | Subparte 4.1 feita na placa: o `dl_start` conectou ao hotspot do celular e abriu a porta 8080, com o player liberando a memória durante o modo |
+| 14/12/2026 | Primeiro envio pelo app na placa: música baixada pelo spotDL, enviada pelo hotspot do celular, gravada na pasta da playlist e tocada no fone depois do `dl_stop`. Subparte 4.3 feita. Falta o "pronto quando" (10 músicas e uma queda retomada) |

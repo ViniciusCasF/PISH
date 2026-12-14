@@ -80,6 +80,30 @@ npx expo run:android
 
 A primeira compilação demora (uns 10 minutos). Depois, `npx expo start` basta enquanto só o código TypeScript mudar.
 
+### Opção C: APK instalado no celular (sem o computador para abrir o app)
+
+O APK é o app de verdade: abre sem o Expo Go e sem o `npx expo start`. O login usa o redirect fixo `soundwatch://spotify-auth`, que não muda com o IP. O computador continua necessário só para o **servidor de áudio** (spotDL).
+
+O build é feito na nuvem do Expo (EAS), sem o Android Studio. O plano grátis tem uma fila e um limite de builds por mês, que dá folga para o protótipo.
+
+1. Crie uma conta grátis em <https://expo.dev/signup>.
+2. No PowerShell:
+
+   ```powershell
+   cd C:\app_pish\PISH\app
+   npx eas-cli@latest login
+   npx eas-cli@latest build --platform android --profile preview
+   ```
+
+   - **"Would you like to automatically create an EAS project?"** → `Y`. Isso grava o `projectId` no `app.json`; pode enviar essa mudança ao GitHub.
+   - **"Generate a new Android Keystore?"** → `Y`. O Expo guarda a chave que assina o app; use sempre a mesma conta para gerar as próximas versões.
+   - O build leva de 10 a 30 minutos (a maior parte é espera na fila). No fim, aparecem um link e um QR code.
+3. No celular, abra o link, baixe o `.apk` e instale. O Android pede para permitir a instalação de "fontes desconhecidas" pelo navegador: permita.
+4. Abra o app **SoundWatch** e, em **Ajustes**, preencha o Client ID do Spotify, o servidor de áudio e a pulseira. O `.env` do computador **não** vai para o build na nuvem.
+5. Confira se `soundwatch://spotify-auth` está cadastrado no app do Spotify Developer (em Redirect URIs) e toque em **Entrar com o Spotify**.
+
+Para uma versão nova do app: aumente o `versionCode` em `app.json` (1, 2, 3...) e rode o `build` de novo. O APK novo instala por cima do antigo, mantendo os ajustes e o login.
+
 ### Fluxo para testar tudo no computador da equipe
 
 Em três terminais:
