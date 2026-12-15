@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>SoundWatch · Relatório Final do Projeto</title>
+<style>
+@font-face { font-family: "Josefin"; src: url("fonts/JosefinSans.ttf"); font-weight: 100 700; }
+@font-face { font-family: "OpenSans"; src: url("fonts/OpenSans.ttf"); font-weight: 300 800; }
+@page { size: A4; margin: 22mm 20mm 20mm 20mm; }
+@page larga { size: A4 landscape; margin: 14mm 14mm 14mm 14mm; }
+@page capa { size: A4; margin: 0; }
+:root { --dark: #363636; --y: #ffc74b; --ydark: #b07d00; --c: #f2ebd7; --ink: #222; --mut: #5d5d5d; --line: #ddd; --soft: #faf7ef; }
+* { box-sizing: border-box; }
+html { font-family: "OpenSans", sans-serif; font-size: 10.6pt; line-height: 1.55; color: var(--ink); }
+body { margin: 0; }
+h1, h2, h3, h4 { font-family: "Josefin"; color: var(--dark); line-height: 1.25; }
+h1 { font-size: 23pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 4mm; padding-bottom: 2.5mm; border-bottom: 3px solid var(--y); break-before: page; }
+h2 { font-size: 14.5pt; font-weight: 600; margin: 7mm 0 2mm; }
+h3 { font-size: 12pt; font-weight: 600; margin: 5mm 0 1.5mm; color: #444; }
+p { margin: 0 0 2.6mm; text-align: justify; hyphens: auto; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1.2mm; }
+b, strong { font-weight: 700; }
+a { color: #8a5a00; text-decoration: none; word-break: break-all; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; background: #f2f0ea; padding: 0 1mm; border-radius: 2px; }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.2pt; line-height: 1.38; page-break-inside: auto; }
+th { background: var(--dark); color: #fff; font-family: "OpenSans"; font-weight: 700; text-align: left; padding: 1.6mm 2.2mm; }
+td { padding: 1.5mm 2.2mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr { break-inside: avoid; }
+tr:nth-child(even) td { background: #fbfaf6; }
+figure { margin: 3mm 0 5mm; break-inside: avoid; text-align: center; }
+figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 3px; }
+figcaption { font-size: 8.8pt; color: var(--mut); margin-top: 1.5mm; font-style: italic; }
+.note { background: var(--soft); border-left: 4px solid var(--y); padding: 2.5mm 4mm; margin: 2mm 0 4mm; font-size: 9.8pt; break-inside: avoid; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 3mm 0 5mm; break-inside: avoid; }
+.kpi div { background: var(--dark); color: var(--c); border-radius: 4px; padding: 3mm; text-align: center; }
+.kpi b { display: block; font-family: "Josefin"; font-size: 17pt; color: var(--y); font-weight: 600; }
+.kpi span { font-size: 8.4pt; line-height: 1.3; display: block; }
+
+/* capa */
+.capa { page: capa; width: 210mm; height: 297mm; background: var(--dark); color: var(--c); position: relative; overflow: hidden; }
+.capa .l { position: absolute; background: var(--y); }
+.capa .t { position: absolute; top: 92mm; left: 0; right: 0; text-align: center; font-family: "Josefin"; font-size: 40pt; letter-spacing: 0.14em; color: var(--y); text-transform: uppercase; }
+.capa .s { position: absolute; top: 112mm; left: 0; right: 0; text-align: center; font-family: "Josefin"; font-size: 17pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); }
+.capa .d { position: absolute; top: 124mm; left: 25mm; right: 25mm; text-align: center; font-size: 11.5pt; color: #cfc8b4; }
+.capa .team { position: absolute; top: 160mm; left: 0; right: 0; text-align: center; font-size: 15pt; line-height: 1.7; }
+.capa .foot { position: absolute; bottom: 26mm; left: 0; right: 0; text-align: center; font-size: 10pt; color: #cfc8b4; }
+.capa .foot a { color: var(--y); }
+
+/* sumário */
+.toc { list-style: none; padding: 0; margin: 6mm 0; font-size: 12pt; }
+.toc li { display: flex; gap: 4mm; padding: 2.6mm 0; border-bottom: 1px solid var(--line); }
+.toc li b { font-family: "Josefin"; color: var(--ydark); min-width: 8mm; }
+
+/* canvas */
+.bmc { display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: auto auto auto; gap: 2mm; margin: 3mm 0 5mm; font-size: 8.3pt; line-height: 1.32; break-inside: avoid; }
+.bmc div { border: 1.5px solid #cfcfcf; border-radius: 3px; padding: 2mm 2.4mm; background: #fff; }
+.bmc h4 { margin: 0 0 1.2mm; font-size: 8.6pt; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ydark); }
+.bmc p { margin: 0 0 1mm; text-align: left; }
+.bmc .vp { border-color: var(--y); background: #fffaf0; }
+.bmc .pp { grid-column: 1/3; grid-row: 1/3; } .bmc .ka { grid-column: 3/5; grid-row: 1/2; } .bmc .kr { grid-column: 3/5; grid-row: 2/3; }
+.bmc .vp { grid-column: 5/7; grid-row: 1/3; } .bmc .cr { grid-column: 7/9; grid-row: 1/2; } .bmc .ch { grid-column: 7/9; grid-row: 2/3; }
+.bmc .cs { grid-column: 9/11; grid-row: 1/3; } .bmc .cost { grid-column: 1/6; grid-row: 3/4; } .bmc .rev { grid-column: 6/11; grid-row: 3/4; }
+
+.larga { page: larga; break-before: page; }
+.larga img { max-height: 148mm; }
+.refs li { margin-bottom: 2mm; font-size: 9.6pt; }
+.refs h3 { margin-top: 4mm; }
+</style>
+</head>
+<body>
+
+<section class="capa">
+  <div class="l" style="top:22mm; left:20mm; width:118mm; height:2.6mm"></div>
+  <div class="l" style="top:22mm; left:20mm; width:2.6mm; height:52mm"></div>
+  <div class="l" style="bottom:22mm; right:20mm; width:118mm; height:2.6mm"></div>
+  <div class="l" style="bottom:22mm; right:20mm; width:2.6mm; height:52mm"></div>
+  <div class="t">Soundwatch</div>
+  <div class="s">Relatório final do projeto</div>
+  <div class="d">Pulseira que guarda as músicas num cartão de memória e toca no fone Bluetooth, sem precisar do celular</div>
+  <div class="team">Rammid Andrew<br>Vinicius Castro<br>Vitor Augusto</div>
+  <div class="foot">Dezembro de 2026 · Código-fonte: <a href="https://github.com/ViniciusCasF/PISH">github.com/ViniciusCasF/PISH</a></div>
+</section>
+
+<section>
+  <h1 style="break-before: page">Sumário</h1>
+  <ol class="toc">
+    <li><b>1</b> Introdução do projeto</li>
+    <li><b>2</b> Business Model Canvas</li>
+    <li><b>3</b> Projeto do software (Sprint 2)</li>
+    <li><b>4</b> Projeto do hardware (Sprint 3)</li>
+    <li><b>5</b> Desenvolvimento, montagem e testes</li>
+    <li><b>6</b> Resultados</li>
+    <li><b>7</b> Conclusão</li>
+    <li><b>8</b> Bibliografia e referências</li>
+  </ol>
+  <div class="note"><b>Artefatos das sprints.</b> Todo o material citado neste relatório, inclusive o código-fonte, está no repositório do projeto, <a href="https://github.com/ViniciusCasF/PISH">github.com/ViniciusCasF/PISH</a>: documentação de produto e arquitetura (<code>docs/</code>), modelo do banco de dados (<code>docs/banco-de-dados/</code>), documentação oficial do hardware (<code>docs/hardware/README.md</code>), esquema e placa no KiCad (<code>docs/hardware/pcb/</code>), caixa 3D em OpenSCAD (<code>docs/hardware/caixa-3d/</code>), firmware (<code>firmware/</code>), app (<code>app/</code>), servidor de áudio (<code>server/</code>), pulseira simulada (<code>tools/device-sim/</code>) e as apresentações (<code>docs/apresentacao/</code>).</div>
+</section>
+
+<!-- 1 -->
+<section>
+  <h1>1. Introdução do projeto</h1>
+  <h2>O problema</h2>
+  <p>Quem treina, corre ou vai à academia quer ouvir música, mas levar o celular atrapalha: ele pesa no bolso, cai, pode ser roubado e disputa atenção com o treino. As alternativas existentes têm limites claros:</p>
+  <ul>
+    <li><b>Smartwatches com música offline</b> são caros, e o usuário precisa escolher e baixar as músicas manualmente.</li>
+    <li><b>Players MP3 simples</b> são baratos, mas não têm nenhuma inteligência: é preciso copiar os arquivos pelo computador, um a um.</li>
+    <li><b>Playlists offline do streaming</b> ficam "velhas": quase ninguém atualiza toda semana o que está baixado.</li>
+  </ul>
+  <h2>A proposta de solução</h2>
+  <p>O <b>SoundWatch</b> é uma pulseira que guarda as músicas num cartão microSD e toca no fone Bluetooth do usuário, <b>sem o celular por perto</b>. O celular só entra para abastecer a pulseira: pelo aplicativo, o usuário entra com a conta do Spotify, escolhe as músicas e playlists preferidas, e o app baixa e envia as músicas para a pulseira pela rede Wi-Fi.</p>
+  <p>O modelo de negócio liga o produto às <b>academias</b>: a pulseira pode vir como benefício do plano premium, leva a marca da academia no pulso do aluno e é um motivo para o aluno assinar ou subir de plano.</p>
+  <h2>Objetivos</h2>
+  <ol>
+    <li>Oferecer <b>segurança e praticidade</b> para ouvir música enquanto treina, sem carregar o celular.</li>
+    <li>Ser um produto <b>acessível</b>, que o usuário muitas vezes recebe como bônus do plano de academia.</li>
+    <li>Agregar valor às <b>redes de academias parceiras</b>, numa relação boa para os dois lados.</li>
+  </ol>
+  <h2>Escopo do protótipo</h2>
+  <p>O protótipo entregue cobre o caminho completo da música: <b>login no Spotify → escolha → download → envio pelo Wi-Fi → música tocando no fone</b>, com a interface da pulseira (tela redonda, botões e anel giratório). Ficam para depois do protótipo: a alimentação por bateria (em teste separado), o pareamento com o celular por Bluetooth Low Energy, a nuvem completa (contas, academias, pagamentos e recomendação por IA) e a troca da fonte de áudio por músicas licenciadas.</p>
+</section>
+
+<!-- 2 -->
+<section>
+  <h1>2. Business Model Canvas</h1>
+  <p>O canvas foi construído pela equipe na fase de concepção. O foco é um modelo <b>B2B2C</b>: a academia compra ou subsidia a pulseira e a oferece ao aluno dentro do plano.</p>
+  <div class="bmc">
+    <div class="pp"><h4>Parcerias principais</h4><p>· Redes de academias</p><p>· Spotify (identificar o gosto musical)</p><p>· Jamendo (músicas licenciadas)</p><p>· Fornecedor da pulseira e da caixa</p><p>· Fabricante de PCB</p></div>
+    <div class="ka"><h4>Atividades principais</h4><p>· Produção da pulseira</p><p>· Desenvolvimento e atualização do firmware e do app</p><p>· Gestão das assinaturas</p></div>
+    <div class="kr"><h4>Recursos principais</h4><p>· Equipe de desenvolvimento e vendas</p><p>· Estoque</p><p>· Contratos com academias</p></div>
+    <div class="vp"><h4>Proposta de valor</h4><p>· Treinar sem levar o celular, com segurança</p><p>· Identifica o gosto e baixa as músicas</p><p>· Incluída no plano premium da academia</p><p>· Marca da academia no pulso do aluno</p><p>· Motivo para assinar ou subir de plano</p></div>
+    <div class="cr"><h4>Relacionamento</h4><p>· Painel de adesão e uso por unidade</p><p>· Depois de 1 ano de plano, a pulseira é do aluno</p></div>
+    <div class="ch"><h4>Canais</h4><p>· Recepção da academia</p><p>· Aplicativo e site</p><p>· Equipe comercial</p></div>
+    <div class="cs"><h4>Segmentos de clientes</h4><p>· Grandes redes de academias</p><p>· Estúdios com atendimento exclusivo</p><p>· Praticantes de atividade física que não querem usar o celular no treino</p></div>
+    <div class="cost"><h4>Estrutura de custos</h4><p>Salários · fabricação terceirizada da PCB · montagem · pulseira e embalagem · garantia · servidores e chamadas de API</p></div>
+    <div class="rev"><h4>Fontes de receita</h4><p>Pulseiras vendidas pelos planos das academias e estúdios · mensalidade de quem compra fora da academia · venda avulsa do produto</p></div>
+  </div>
+  <h2>Detalhamento dos blocos</h2>
+  <table>
+    <tr><th style="width:25%">Bloco</th><th>Informações levantadas</th></tr>
+    <tr><td><b>Segmentos de clientes</b></td><td>Os clientes pagantes principais são as <b>grandes redes de academias</b> e os <b>estúdios</b> com atendimento mais exclusivo, que querem diferenciar o plano. O usuário final é quem pratica atividade física e não quer levar o celular para o treino.</td></tr>
+    <tr><td><b>Proposta de valor</b></td><td>Para o aluno: segurança e praticidade (o celular fica em casa ou no armário), músicas do próprio gosto sem trabalho manual. Para a academia: um benefício concreto para o plano premium, a marca da academia no pulso das pessoas durante o treino e um argumento para o aluno assinar o melhor plano ou atualizar o atual.</td></tr>
+    <tr><td><b>Canais</b></td><td>Recepção da academia (entrega e ativação), aplicativo no celular, site e equipe comercial para fechar os contratos com as redes.</td></tr>
+    <tr><td><b>Relacionamento com clientes</b></td><td>Com a academia: painel de adesão e uso por unidade. Com o aluno: depois de um ano de plano, a pulseira passa a ser dele e continua funcionando mesmo se ele deixar de assinar.</td></tr>
+    <tr><td><b>Fontes de receita</b></td><td>Venda das pulseiras através dos planos de academias e estúdios; mensalidade de quem compra o produto fora das academias; venda avulsa da pulseira.</td></tr>
+    <tr><td><b>Recursos principais</b></td><td>Equipe de desenvolvimento (hardware, firmware, app e nuvem) e de vendas, estoque de produtos e os contratos com as academias.</td></tr>
+    <tr><td><b>Atividades principais</b></td><td>Produção da pulseira, desenvolvimento e atualização do firmware e do aplicativo, e a gestão das assinaturas.</td></tr>
+    <tr><td><b>Parcerias principais</b></td><td>Redes de academias; Spotify (identificar o gosto musical do usuário); Jamendo (download de músicas licenciadas para uso offline); fornecedor da pulseira e da caixa; fabricante de PCB.</td></tr>
+    <tr><td><b>Estrutura de custos</b></td><td>Salários da equipe, fabricação terceirizada da PCB, montagem, pulseira e embalagem, garantia em caso de defeito, servidores e chamadas de API.</td></tr>
+  </table>
+  <div class="note"><b>Ponto de atenção levantado no projeto.</b> O Spotify não fornece áudio para terceiros, e os termos proíbem capturar o conteúdo (<code>docs/02-analise-e-melhorias.md</code>, §3.1). Por isso, no modelo de negócio, o Spotify serve para identificar o gosto, e o áudio de um produto vendido precisa vir de uma fonte licenciada, como o Jamendo. No protótipo acadêmico, a equipe usou o spotDL atrás de um provedor trocável (ADR-014), para que a troca pela fonte licenciada não mude o resto do sistema.</div>
+</section>
+
+<!-- 3 -->
+<section>
+  <h1>3. Projeto do software (Sprint 2)</h1>
+  <p>Na Sprint 2, a equipe entregou o projeto do software em quatro partes: aplicação em nuvem, banco de dados, aplicação mobile e aplicação embarcada. A documentação completa está em <code>docs/01</code> a <code>docs/13</code>.</p>
+  <h2>3.1 Visão geral</h2>
+  <table>
+    <tr><th style="width:22%">Parte</th><th>Responsabilidade (Sprint 2)</th></tr>
+    <tr><td><b>Aplicação em nuvem</b></td><td>Backend que recebe as requisições do app pela internet e cuida das contas, playlists, catálogo de músicas e assinaturas. IA de recomendação que aprende o gosto de cada usuário pelo que ele ouve, pula e curte.</td></tr>
+    <tr><td><b>Banco de dados</b></td><td>Banco SQL (MySQL) com usuários, academias e unidades, pulseiras, playlists, músicas, assinaturas e pagamentos.</td></tr>
+    <tr><td><b>Aplicação mobile</b></td><td>Interface para controlar a pulseira: escolher, baixar e remover músicas e criar playlists. Fala com a nuvem (recomendações e plano mensal), com a pulseira por Bluetooth (pareamento e controle) e pelo Wi-Fi de casa (envio das músicas).</td></tr>
+    <tr><td><b>Aplicação embarcada</b></td><td>Toca no fone Bluetooth as músicas do cartão, reconecta ao último fone e continua de onde parou; controles de tocar, pausar, avançar, voltar, volume e navegação; recebe músicas pelo Wi-Fi conferindo cada arquivo; informa ao app a bateria, o espaço livre e as músicas guardadas.</td></tr>
+    <tr><td><b>Serviços de nuvem</b></td><td>AWS: Amazon EC2 (backend), Amazon RDS com MySQL (banco) e AWS IoT Core (comunicação com as pulseiras). APIs: Spotify, Jamendo e pagamento (Mercado Pago e loja do smartphone).</td></tr>
+  </table>
+  <h2>3.2 Banco de dados</h2>
+  <p>O modelo relacional (MySQL 8.0) separa seis grupos: academias e unidades; usuários; assinaturas e pagamentos; pulseiras; playlists; músicas e artistas. A tabela <code>pulseira_musica</code> registra o que está em cada pulseira, e <code>playlist.criada_pela_ia</code> marca as playlists montadas pela recomendação.</p>
+  <figure><img src="imagens/bd.png" style="max-height:150mm"><figcaption>Figura 1 · Modelo básico do banco de dados (docs/banco-de-dados; o modelo completo está em diagrama-mysql-completo.pdf).</figcaption></figure>
+  <h2>3.3 Decisões de arquitetura</h2>
+  <p>As decisões ficaram registradas como ADRs em <code>docs/13-decisoes-de-arquitetura.md</code>. As principais para o que foi construído:</p>
+  <table>
+    <tr><th style="width:13%">ADR</th><th>Decisão</th></tr>
+    <tr><td>ADR-001/002</td><td>Spotify como fonte de gosto; provedores de conteúdo trocáveis.</td></tr>
+    <tr><td>ADR-003</td><td><b>Modo de download:</b> o app envia as músicas pela rede Wi-Fi local; a pulseira não acessa a internet.</td></tr>
+    <tr><td>ADR-007</td><td><b>ESP32 clássico</b>: é o único da família com Bluetooth Clássico (A2DP), necessário para fones comuns.</td></tr>
+    <tr><td>ADR-012</td><td>Dispositivo autônomo; áudio para o fone só por Bluetooth.</td></tr>
+    <tr><td>ADR-013</td><td>Segurança da API local: sessão por desafio-resposta com HMAC.</td></tr>
+    <tr><td>ADR-014</td><td>Protótipo: áudio baixado com o <b>spotDL</b>, atrás de um provedor trocável (Jamendo na versão comercial).</td></tr>
+    <tr><td>ADR-015</td><td>App em <b>React Native com Expo</b>.</td></tr>
+  </table>
+  <h2>3.4 O que foi construído para o protótipo</h2>
+  <p>Para a demonstração, a equipe implementou a parte do projeto que leva a música do Spotify até o fone. A nuvem completa (contas, academias, pagamentos e IA) continua como projeto.</p>
+  <ul>
+    <li><b>App (Android, React Native + Expo, TypeScript):</b> login com o Spotify por OAuth com PKCE (sem segredo no app); músicas curtidas e playlists, com estrela para as preferidas; aba de busca no catálogo; fila de downloads; gerenciamento da pulseira (ver o que está no cartão, enviar e remover músicas e playlists). O app só conhece a interface <code>AudioProvider</code>, então trocar o spotDL pelo Jamendo não muda as telas.</li>
+    <li><b>Servidor de áudio (Python, FastAPI):</b> recebe o pedido de uma faixa, baixa com o spotDL em MP3 de 128 kbps e entrega o arquivo ao app. Roda numa VM do Google Cloud (ou no computador da equipe).</li>
+    <li><b>API local da pulseira:</b> contrato em <code>docs/10-interfaces-e-protocolos.md</code> §5. Sessão com código de pareamento de 6 dígitos (HMAC-SHA256), envio retomável em blocos com SHA-256 conferido, listas de músicas e playlists, remoção e espaço livre. Cada playlist é uma pasta do cartão.</li>
+    <li><b>Pulseira simulada</b> (<code>tools/device-sim/</code>): imita a API local num computador, para o app ser desenvolvido antes de o firmware ficar pronto.</li>
+  </ul>
+</section>
+
+<!-- 4 -->
+<section>
+  <h1>4. Projeto do hardware (Sprint 3)</h1>
+  <h2>4.1 Descrição e interação com o usuário</h2>
+  <p>O hardware tem quatro funções: <b>armazenar</b> as músicas no cartão microSD (cada pasta é uma playlist), <b>processar</b> o áudio (ler o MP3, decodificar e converter para 44,1 kHz estéreo), <b>transmitir</b> ao fone Bluetooth (A2DP) e <b>interagir</b> com o usuário. A interação é toda na pulseira:</p>
+  <table>
+    <tr><th style="width:24%">Controle</th><th>Função</th></tr>
+    <tr><td>Anel giratório (encoder EC11)</td><td>Navega pelas playlists e músicas; na tela "Tocando", muda o volume.</td></tr>
+    <tr><td>Cima (toque / segurar)</td><td>Confirma: abre a playlist ou toca a música / toca em ordem aleatória. Na tela "Tocando", toca e pausa.</td></tr>
+    <tr><td>Baixo (toque / segurar)</td><td>Volta uma tela / abre o volume.</td></tr>
+    <tr><td>Direita e esquerda</td><td>Próxima e anterior, em qualquer tela, mesmo tocando.</td></tr>
+    <tr><td>Botões laterais</td><td>Liga/desliga e volume + e −.</td></tr>
+    <tr><td>Tela redonda 1,28"</td><td>Playlists, músicas, "Tocando" (título, tempo e barra), volume, escolha do fone Bluetooth e "Receber músicas" (código e endereço para o app).</td></tr>
+  </table>
+  <h2>4.2 Requisitos do hardware</h2>
+  <h3>Microcontrolador</h3>
+  <p><b>ESP32 DevKit V1</b> (30 pinos, módulo ESP32-WROOM-32): dois núcleos Xtensa a 240 MHz, 520 KB de SRAM (sem PSRAM), 4 MB de flash, Bluetooth Clássico e BLE, e Wi-Fi 802.11 b/g/n. Foi escolhido porque os fones comuns recebem música pelo perfil A2DP do Bluetooth Clássico, que os modelos mais novos da família (ESP32-S3, C3, C6) não têm. Um núcleo cuida do Bluetooth e o outro decodifica o MP3.</p>
+  <div class="two">
+    <div><h3>Sensores e entradas</h3><ul>
+      <li>4 botões em cruz (GPIO 21, 22, 16, 17)</li>
+      <li>Encoder EC11 em quadratura (GPIO 32 e 33, contador PCNT)</li>
+      <li>Botões laterais: liga/desliga (GPIO 4), volume (34 e 36)</li>
+      <li>Detecção do cartão (GPIO 39)</li>
+      <li>Tensão da bateria por divisor 100 kΩ/100 kΩ (GPIO 35, ADC1)</li></ul></div>
+    <div><h3>Atuadores e saídas</h3><ul>
+      <li>Tela LCD redonda 1,28", 240 × 240, GC9A01, por SPI (HSPI) a 20 MHz</li>
+      <li>Fone Bluetooth: áudio SBC, 44,1 kHz estéreo</li>
+      <li>Motor de vibração opcional (GPIO 12, por transistor NPN)</li></ul>
+      <h3>Componentes adicionais</h3><ul>
+      <li>Breakout microSD 3V, SPI (VSPI) a 20 MHz, FAT32</li>
+      <li>2 × 18650 em paralelo, carregador TP4056 com proteção e regulador TPS63020 de 3,3 V</li>
+      <li>Capacitor de 220 µF, resistores de 100 kΩ e 10 kΩ</li></ul></div>
+  </div>
+  <h3>Principais requisitos registrados (RH)</h3>
+  <table>
+    <tr><th style="width:12%">ID</th><th>Requisito</th></tr>
+    <tr><td>RH-01</td><td>Tocar as músicas do cartão num fone Bluetooth comum, sem o celular por perto.</td></tr>
+    <tr><td>RH-03</td><td>Reconectar sozinha ao último fone e continuar a música de onde parou.</td></tr>
+    <tr><td>RH-04</td><td>Controlar a reprodução pelos botões (tocar, pausar, próxima, anterior, volume, playlists).</td></tr>
+    <tr><td>RH-06/07</td><td>Modo de download pelo Wi-Fi, conferindo cada arquivo e continuando envios interrompidos.</td></tr>
+    <tr><td>RH-10</td><td>Autonomia de 3 a 4 horas tocando música.</td></tr>
+    <tr><td>RH-18/20</td><td>Mapa de controles do protótipo e escolha do fone pela própria tela.</td></tr>
+    <tr><td>RH-21 a 25</td><td>Caixa impressa em 3D com anel giratório, espaço da bateria, botões laterais e placa caseira.</td></tr>
+    <tr><td>RH-26</td><td>Gerenciar as músicas da pulseira pelo app.</td></tr>
+  </table>
+  <h2>4.3 Diagrama em blocos</h2>
+  <figure><img src="imagens/blocos.png" style="max-height:105mm"><figcaption>Figura 2 · Diagrama em blocos. As linhas tracejadas indicam a ligação sem fio com o fone e os blocos da etapa de energia.</figcaption></figure>
+  <h2>4.4 Tabela de pinos</h2>
+  <table>
+    <tr><th style="width:24%">Bloco</th><th>Sinal → GPIO</th></tr>
+    <tr><td>Cartão microSD (VSPI)</td><td>CLK → 18 · DO (MISO) → 5 · DI (MOSI) → 23 · CS → 19 · DET → 39</td></tr>
+    <tr><td>Tela GC9A01 (HSPI)</td><td>SCL → 14 · SDA → 13 · CS → 15 · DC → 27 · RST → 26 · VCC no 3V3</td></tr>
+    <tr><td>Encoder EC11</td><td>A → 32 · B → 33 · comum → GND</td></tr>
+    <tr><td>Botões em cruz</td><td>Direita → 21 · esquerda → 22 · cima → 16 · baixo → 17 (pull-up interno)</td></tr>
+    <tr><td>Botões laterais</td><td>Liga/desliga → 4 · volume + → 34 · volume − → 36 (resistores de 10 kΩ)</td></tr>
+    <tr><td>Energia / opcionais</td><td>Bateria → 35 (ADC1) · vibração → 12</td></tr>
+  </table>
+</section>
+
+<section class="larga">
+  <h2 style="margin-top:0">4.5 Diagrama esquemático</h2>
+  <figure><img src="imagens/esquema-1.png"><figcaption>Figura 3 · Esquema da placa principal no KiCad (docs/hardware/pcb/soundwatch-esquema.pdf). Q1, R3, R4 e o motor de vibração não são montados no protótipo.</figcaption></figure>
+</section>
+
+<section style="break-before: page">
+  <h2 style="margin-top:0">4.6 Placa e caixa</h2>
+  <p>A placa principal (84,5 × 59,5 mm) foi desenhada no KiCad em duas faces, com as trilhas geradas e conferidas por script e folhas para impressão em tamanho real, para ser feita em casa por transferência de toner. A caixa foi modelada em OpenSCAD de forma paramétrica: o anel em volta da tela gira o encoder por engrenagem e aperta os quatro botões; os botões laterais, o USB e o cartão ficam acessíveis nas paredes.</p>
+  <figure><img src="imagens/placa.png" style="max-height:95mm"><figcaption>Figura 4 · Placa principal roteada nas duas faces (azul: face de baixo; vermelho: face de cima; verde: passagens).</figcaption></figure>
+  <div class="two">
+    <figure><img src="imagens/caixa-montagem.png"><figcaption>Figura 5 · Caixa 3D montada, com o anel em volta da tela.</figcaption></figure>
+    <figure><img src="imagens/caixa-explodida.png"><figcaption>Figura 6 · Vista explodida: tampa, anel e pinhão, suporte dos botões, placa e pilhas.</figcaption></figure>
+  </div>
+</section>
+
+<!-- 5 -->
+<section>
+  <h1>5. Desenvolvimento, montagem e testes</h1>
+  <h2>5.1 Como o trabalho foi organizado</h2>
+  <p>O firmware foi dividido em <b>sete partes</b>, cada uma com subpartes e um critério de "pronto quando" testado na placa. Cada parte virou um componente do ESP-IDF, testado sozinho por comandos no terminal antes da integração. A energia ficou por último, para não arriscar as baterias: até lá, tudo funciona pelo cabo USB. Requisitos, decisões e pendências foram registrados num documento único (<code>docs/hardware/README.md</code>), atualizado a cada mudança.</p>
+  <p>Antes de cada teste na placa, a lógica era testada no computador: simulações com cartão, Bluetooth e botões falsos; a interface renderizada em imagens; e a API local rodando num servidor de imitação contra o mesmo cliente usado na placa.</p>
+  <h2>5.2 Linha do tempo</h2>
+  <table>
+    <tr><th style="width:15%">Data</th><th style="width:30%">Parte</th><th>O que foi feito e testado</th></tr>
+    <tr><td>04/11/2026</td><td>0 · Ambiente e base</td><td>ESP-IDF 6.1 fixado para a equipe, projeto com um componente por parte, console de testes. Compilou, gravou e respondeu ao comando <code>info</code>.</td></tr>
+    <tr><td>11/11/2026</td><td>1 · Conexão com o fone</td><td>Busca, pareamento e conexão A2DP, tom de teste, fone salvo e reconexão automática, testados na placa.</td></tr>
+    <tr><td>16/11/2026</td><td>2 · MP3 do cartão no fone</td><td>Cartão por SPI (1525 KB/s), decodificador minimp3 (6,5× mais rápido que o tempo real), buffer entre a leitura e o Bluetooth, controles e retomada de onde parou. A lista tocou até o fim sem engasgar.</td></tr>
+    <tr><td>22/11/2026</td><td>3 · Tela, botões e giratório</td><td>Montagem na protoboard, teste dos fios (<code>hw_check</code>), botões com clique e segurar, encoder pelo contador PCNT, texto com acentos e formas na tela redonda, interface controlando a música.</td></tr>
+    <tr><td>22/11 a 14/12</td><td>5 · Interface</td><td>Playlists por pasta, telas de músicas, "Tocando", volume e escolha do fone Bluetooth pela tela.</td></tr>
+    <tr><td>06/12 a 12/12</td><td>Caixa e placa</td><td>Caixa 3D com anel giratório e espaço da bateria; esquema e placa no KiCad, roteada nas duas faces; ajustes com as medidas reais das peças.</td></tr>
+    <tr><td>07/12 a 14/12</td><td>App e servidor</td><td>App em React Native com login no Spotify, busca e downloads; servidor do spotDL, depois instalado numa VM do Google Cloud; APK gerado pelo EAS.</td></tr>
+    <tr><td>08/12 a 14/12</td><td>4 · Envio pelo Wi-Fi</td><td>Componente <code>transfer</code>: Wi-Fi, API local, envio retomável com SHA-256. Primeiro envio do app para a placa em 14/12.</td></tr>
+  </table>
+  <h2>5.3 Problemas encontrados e soluções</h2>
+  <table>
+    <tr><th style="width:32%">Problema</th><th>Causa e solução</th></tr>
+    <tr><td>A memória acabava ao tocar, com o link Bluetooth congestionado</td><td>A fila do A2DP crescia até esgotar a memória. Solução: SBC em qualidade média (bitpool 35), reserva de 32 KB que a fila não pode tomar e reinício automático do envio.</td></tr>
+    <tr><td>Música travando a poucos metros do fone</td><td>Depois de vários testes com o comando <code>diag</code>, a causa foi o <b>rádio do primeiro DevKit, com defeito</b>. Com outra placa, o mesmo firmware tocou andando pela casa.</td></tr>
+    <tr><td>Cartão não montava</td><td>O módulo recebia 1,8 V em vez de 3,3 V: o pino de alimentação não estava ligado e ele se alimentava pelos fios de dados. Achado com o multímetro e corrigido na montagem.</td></tr>
+    <tr><td>Imagem da tela espelhada e de cabeça para baixo</td><td>Configuração de espelho no controlador GC9A01 e comando <code>lcd_girar</code> para escolher a posição.</td></tr>
+    <tr><td>Erro de compilação no ESP-IDF 6.1</td><td>Aviso de truncamento de texto tratado como erro e nomes de funções repetidos (SHA-256): buffers maiores e prefixo próprio.</td></tr>
+    <tr><td>Porta da API não abria no modo de download</td><td>Só sobravam 7 KB depois de ligar o Wi-Fi. Solução: o player libera uns 48 KB enquanto o modo de download está ligado (a música fica pausada).</td></tr>
+    <tr><td>Pinos do cartão trocados na placa montada</td><td>MISO e CS invertidos. A tabela de pinos, o firmware, o esquema e a placa foram atualizados juntos.</td></tr>
+  </table>
+  <h2>5.4 Montagem</h2>
+  <p>A montagem começou na protoboard (Partes 1 a 3), com o teste de fios <code>hw_check</code> apontando ligações no GND, no 3V3 ou encostadas. Depois, a equipe passou para a placa principal, com o ESP32 e o microSD em barra de pinos fêmea e os botões, a tela e o anel ligados por cabos. A caixa 3D foi desenhada com folgas generosas e peças de ajuste, porque as medidas das peças tinham erro de ±1 mm; a versão 1 foi enviada para a primeira impressão.</p>
+  <h2>5.5 Testes</h2>
+  <ul>
+    <li><b>Na placa, por comandos no terminal:</b> <code>bt_status</code> e <code>diag</code> (fila do Bluetooth, sinal, buffer e engasgos), <code>sd_speed</code>, <code>mp3_info</code>, <code>input_test</code>, <code>pins</code>, <code>lcd_test</code>, <code>hw_check</code>, <code>dl_status</code> e <code>dl_bench</code>.</li>
+    <li><b>No computador:</b> simulação do player com cartão falso; renderização das telas em imagens; testes da lógica do envio (SHA-256, sessão, índice, nomes no FAT32, quedas e retomada) e da API local de verdade contra o cliente <code>pish_client.py</code>, comparada com a pulseira simulada.</li>
+    <li><b>App:</b> testes automáticos que sobem o servidor de áudio e a pulseira simulada e fazem o caminho completo, com quedas simuladas no envio.</li>
+    <li><b>Ponta a ponta:</b> celular Android com o APK, servidor na nuvem e a pulseira de verdade (seção 6).</li>
+  </ul>
+</section>
+
+<!-- 6 -->
+<section>
+  <h1>6. Resultados</h1>
+  <h2>6.1 A solução em execução</h2>
+  <p>Em <b>14/12/2026</b>, a equipe executou o caminho completo num celular Android:</p>
+  <ol>
+    <li>No app, o usuário entra com a conta do Spotify e vê as músicas curtidas e as playlists.</li>
+    <li>Busca uma música e pede o download: o servidor na VM do Google Cloud baixa o MP3 com o spotDL e o app recebe o arquivo.</li>
+    <li>Na pulseira, o usuário abre "Receber músicas": ela conecta ao Wi-Fi (no teste, o hotspot do celular) e mostra o código de pareamento e o endereço.</li>
+    <li>O app abre a sessão com o código, envia a música em blocos e a pulseira confere o SHA-256 e grava na pasta da playlist.</li>
+    <li>Ao sair do modo de download, a música aparece na playlist e <b>toca no fone Bluetooth</b>, sem o celular.</li>
+  </ol>
+  <h2>6.2 Medidas</h2>
+  <div class="kpi">
+    <div><b>1525 KB/s</b><span>leitura do cartão (um MP3 precisa de 40 KB/s)</span></div>
+    <div><b>6,5×</b><span>decodificação mais rápida que o tempo real</span></div>
+    <div><b>0</b><span>engasgos tocando a lista inteira (buffer mínimo de 61 ms)</span></div>
+    <div><b>~48 KB</b><span>de memória liberados no modo de download</span></div>
+  </div>
+  <h2>6.3 Situação de cada parte</h2>
+  <table>
+    <tr><th style="width:36%">Parte</th><th>Situação</th></tr>
+    <tr><td>0 a 3 · Base, fone, MP3, tela e botões</td><td>Concluídas e validadas na placa.</td></tr>
+    <tr><td>4 · Envio pelo Wi-Fi</td><td>Funcionando na placa (Wi-Fi, porta da API e envio pelo app). Falta o teste final com 10 músicas e uma queda retomada.</td></tr>
+    <tr><td>5 · Interface completa</td><td>Telas de playlists, músicas, "Tocando", volume, Bluetooth e "Receber músicas"; partes mais recentes ainda em teste na placa.</td></tr>
+    <tr><td>6 · Energia</td><td>Projetada (bateria, carregador, regulador e medição); a montagem fica para depois da apresentação.</td></tr>
+    <tr><td>App e servidor</td><td>Funcionando de ponta a ponta no Android.</td></tr>
+  </table>
+  <h2>6.4 Limitações conhecidas</h2>
+  <ul>
+    <li>Durante o modo de download, a música fica pausada (falta memória para Wi-Fi e áudio juntos).</li>
+    <li>O código de pareamento muda a cada modo de download, até existir o pareamento por BLE.</li>
+    <li>A pulseira lista até 200 músicas; a API do Spotify em modo de desenvolvimento aceita até 5 testadores.</li>
+    <li>O spotDL serve só para o protótipo acadêmico: a versão comercial precisa de uma fonte licenciada.</li>
+  </ul>
+</section>
+
+<!-- 7 -->
+<section>
+  <h1>7. Conclusão</h1>
+  <p>O SoundWatch mostrou que é possível ter um player de música de pulso, barato e autônomo, que recebe as músicas do gosto do usuário sem trabalho manual e toca num fone Bluetooth comum, longe do celular. O protótipo percorre o caminho inteiro, do login no Spotify à música tocando no fone, com hardware, firmware, aplicativo e servidor feitos pela equipe.</p>
+  <h2>Contribuição para os stakeholders</h2>
+  <table>
+    <tr><th style="width:22%">Stakeholder</th><th>Contribuição</th></tr>
+    <tr><td><b>Usuários (alunos)</b></td><td>Treinar ouvindo as próprias músicas sem levar o celular, com controles físicos fáceis de usar em movimento e sem precisar copiar arquivos pelo computador.</td></tr>
+    <tr><td><b>Academias e estúdios</b></td><td>Um benefício concreto para o plano premium, com a marca da academia no pulso do aluno e um argumento para fidelizar e subir de plano. O protótipo valida a parte técnica que sustenta essa proposta.</td></tr>
+    <tr><td><b>Parceiros</b></td><td>Fabricantes de PCB e de caixa ganham um produto com projeto aberto e documentado; provedores de música licenciada entram pelo provedor trocável, sem mudar o app.</td></tr>
+    <tr><td><b>Equipe</b></td><td>Experiência real com um produto completo: sistemas embarcados (ESP-IDF, FreeRTOS, Bluetooth A2DP, Wi-Fi, SPI, FAT32), projeto de placa no KiCad, modelagem 3D, app mobile, API REST com segurança, nuvem e modelo de negócio. Também aprendemos a dividir o trabalho em partes testáveis, a registrar requisitos e decisões e a diagnosticar problemas de hardware com medições (como o rádio defeituoso e o cartão sem alimentação).</td></tr>
+  </table>
+  <h2>Próximos passos</h2>
+  <ul>
+    <li>Ligar a bateria (Parte 6) e medir a autonomia, com meta de 3 a 4 horas tocando.</li>
+    <li>Pareamento com o celular por Bluetooth Low Energy, com a senha do Wi-Fi enviada pelo app.</li>
+    <li>Fonte de áudio licenciada (Jamendo) para a versão comercial.</li>
+    <li>Nuvem da Sprint 2: contas, academias, assinaturas, pagamentos e recomendação pelo gosto do usuário.</li>
+    <li>Miniaturizar a placa e a caixa para o formato de pulseira.</li>
+  </ul>
+</section>
+
+<section class="refs">
+  <h1>8. Bibliografia e referências</h1>
+  <h3>Código-fonte do projeto</h3>
+  <ul>
+    <li>SoundWatch: firmware, app, servidor de áudio, pulseira simulada, esquema e placa no KiCad, caixa 3D e documentação: <a href="https://github.com/ViniciusCasF/PISH">https://github.com/ViniciusCasF/PISH</a></li>
+  </ul>
+  <h3>Firmware da pulseira</h3>
+  <ul>
+    <li>Espressif. ESP-IDF, framework do firmware (v6.1): Bluetooth Bluedroid com A2DP, Wi-Fi, servidor HTTP, FreeRTOS, FAT e SPI: <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32/">https://docs.espressif.com/projects/esp-idf/en/stable/esp32/</a></li>
+    <li>Espressif. ESP32 Series Datasheet: <a href="https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf">https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf</a></li>
+    <li>Espressif. Servidor HTTP do ESP-IDF (esp_http_server), usado na API local: <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/protocols/esp_http_server.html">https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/protocols/esp_http_server.html</a></li>
+    <li>Espressif. Exemplo de fonte de áudio A2DP (a2dp_source), base da conexão com o fone: <a href="https://github.com/espressif/esp-idf/tree/master/examples/bluetooth/bluedroid/classic_bt/a2dp_source">https://github.com/espressif/esp-idf/tree/master/examples/bluetooth/bluedroid/classic_bt/a2dp_source</a></li>
+    <li>Espressif. Driver esp_lcd_gc9a01, de onde vem a sequência de inicialização da tela: <a href="https://components.espressif.com/components/espressif/esp_lcd_gc9a01">https://components.espressif.com/components/espressif/esp_lcd_gc9a01</a></li>
+    <li>lieff. minimp3, o decodificador de MP3 usado no ESP32 (domínio público, CC0): <a href="https://github.com/lieff/minimp3">https://github.com/lieff/minimp3</a></li>
+    <li>ChaN. FatFs, sistema de arquivos FAT usado pelo ESP-IDF no cartão microSD: <a href="http://elm-chan.org/fsw/ff/">http://elm-chan.org/fsw/ff/</a></li>
+    <li>Bluetooth SIG. Advanced Audio Distribution Profile (A2DP), com o codec SBC: <a href="https://www.bluetooth.com/specifications/specs/advanced-audio-distribution-profile-1-4/">https://www.bluetooth.com/specifications/specs/advanced-audio-distribution-profile-1-4/</a></li>
+    <li>DejaVu Fonts, fontes da tela (convertidas com o Pillow): <a href="https://dejavu-fonts.github.io/">https://dejavu-fonts.github.io/</a></li>
+    <li>Pillow, biblioteca de imagens em Python, usada para gerar as fontes da tela: <a href="https://python-pillow.org/">https://python-pillow.org/</a></li>
+  </ul>
+  <h3>App e servidor de áudio</h3>
+  <ul>
+    <li>spotDL (spotify-downloader) 4.6, que baixa o MP3 de cada faixa no servidor: <a href="https://github.com/spotDL/spotify-downloader">https://github.com/spotDL/spotify-downloader</a></li>
+    <li>yt-dlp, usado pelo spotDL para baixar o áudio: <a href="https://github.com/yt-dlp/yt-dlp">https://github.com/yt-dlp/yt-dlp</a></li>
+    <li>FFmpeg, usado pelo spotDL para converter o áudio em MP3: <a href="https://ffmpeg.org/">https://ffmpeg.org/</a></li>
+    <li>FastAPI e Uvicorn, servidor web do servidor de áudio e da pulseira simulada: <a href="https://fastapi.tiangolo.com/">https://fastapi.tiangolo.com/</a></li>
+    <li>Spotify for Developers. Web API (login, curtidas, playlists e busca): <a href="https://developer.spotify.com/documentation/web-api">https://developer.spotify.com/documentation/web-api</a></li>
+    <li>Expo (SDK 58), expo-auth-session e expo-file-system, base do app: <a href="https://docs.expo.dev/">https://docs.expo.dev/</a></li>
+    <li>React Native: <a href="https://reactnative.dev/">https://reactnative.dev/</a></li>
+    <li>noble-hashes, SHA-256 e HMAC no app (sessão com a pulseira e conferência dos arquivos): <a href="https://github.com/paulmillr/noble-hashes">https://github.com/paulmillr/noble-hashes</a></li>
+    <li>IETF. RFC 7636, PKCE (login no Spotify sem segredo no app): <a href="https://www.rfc-editor.org/rfc/rfc7636">https://www.rfc-editor.org/rfc/rfc7636</a></li>
+    <li>tus, protocolo de envio retomável que inspirou o envio em blocos: <a href="https://tus.io/protocols/resumable-upload">https://tus.io/protocols/resumable-upload</a></li>
+    <li>Google Cloud Compute Engine, VM onde roda o servidor de áudio: <a href="https://cloud.google.com/compute/docs">https://cloud.google.com/compute/docs</a></li>
+  </ul>
+  <h3>Hardware, placa e caixa</h3>
+  <ul>
+    <li>KiCad EDA, esquema e placa principal: <a href="https://www.kicad.org/">https://www.kicad.org/</a></li>
+    <li>OpenSCAD, modelo paramétrico da caixa 3D: <a href="https://openscad.org/">https://openscad.org/</a></li>
+    <li>Texas Instruments. TPS63020, regulador buck-boost de 3,3 V: <a href="https://www.ti.com/product/TPS63020">https://www.ti.com/product/TPS63020</a></li>
+  </ul>
+  <h3>Negócio</h3>
+  <ul>
+    <li>Osterwalder, A.; Pigneur, Y. Business Model Generation (Wiley, 2010). The Business Model Canvas: <a href="https://www.strategyzer.com/library/the-business-model-canvas">https://www.strategyzer.com/library/the-business-model-canvas</a></li>
+    <li>Jamendo, fonte de músicas licenciadas prevista para a versão comercial: <a href="https://devportal.jamendo.com/">https://devportal.jamendo.com/</a></li>
+  </ul>
+</section>
+
+</body>
+</html>

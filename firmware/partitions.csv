@@ -1,0 +1,9 @@
+# Tabela de partições da pulseira (flash de 4 MB), desde a Parte 4.
+# A NVS e o phy_init ficam nos mesmos lugares da tabela "app grande" que
+# vinha antes: o fone, o volume e a posição salvos continuam valendo.
+# O app passou de 1,5 MB para 3 MB porque Bluetooth + Wi-Fi + servidor HTTP
+# não cabem em 1,5 MB. Sem OTA por enquanto (ver docs/hardware, "Depois do plano").
+# Nome,     Tipo, Subtipo, Início,   Tamanho
+nvs,        data, nvs,     0x9000,   0x6000
+phy_init,   data, phy,     0xf000,   0x1000
+factory,    app,  factory, 0x10000,  0x300000
