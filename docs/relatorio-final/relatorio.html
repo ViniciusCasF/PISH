@@ -65,8 +65,6 @@ figcaption { font-size: 8.8pt; color: var(--mut); margin-top: 1.5mm; font-style:
 
 .larga { page: larga; break-before: page; }
 .larga img { max-height: 148mm; }
-.refs li { margin-bottom: 2mm; font-size: 9.6pt; }
-.refs h3 { margin-top: 4mm; }
 </style>
 </head>
 <body>
@@ -80,7 +78,7 @@ figcaption { font-size: 8.8pt; color: var(--mut); margin-top: 1.5mm; font-style:
   <div class="s">Relatório final do projeto</div>
   <div class="d">Pulseira que guarda as músicas num cartão de memória e toca no fone Bluetooth, sem precisar do celular</div>
   <div class="team">Rammid Andrew<br>Vinicius Castro<br>Vitor Augusto</div>
-  <div class="foot">Dezembro de 2026 · Código-fonte: <a href="https://github.com/ViniciusCasF/PISH/tree/DOC">github.com/ViniciusCasF/PISH</a> (branch DOC)</div>
+  <div class="foot">Dezembro de 2026 · Código-fonte: <a href="https://github.com/ViniciusCasF/PISH">github.com/ViniciusCasF/PISH</a></div>
 </section>
 
 <section>
@@ -93,9 +91,8 @@ figcaption { font-size: 8.8pt; color: var(--mut); margin-top: 1.5mm; font-style:
     <li><b>5</b> Desenvolvimento, montagem e testes</li>
     <li><b>6</b> Resultados</li>
     <li><b>7</b> Conclusão</li>
-    <li><b>8</b> Bibliografia e referências</li>
   </ol>
-  <div class="note"><b>Artefatos das sprints.</b> Todo o material citado neste relatório está no repositório do projeto, no branch <code>DOC</code>: documentação de produto e arquitetura (<code>docs/</code>), modelo do banco de dados (<code>docs/banco-de-dados/</code>), documentação oficial do hardware (<code>docs/hardware/README.md</code>), esquema e placa no KiCad (<code>docs/hardware/pcb/</code>), caixa 3D em OpenSCAD (<code>docs/hardware/caixa-3d/</code>), firmware (<code>firmware/</code>), app (<code>app/</code>), servidor de áudio (<code>server/</code>), pulseira simulada (<code>tools/device-sim/</code>) e as apresentações (<code>docs/apresentacao/</code>).</div>
+  <div class="note"><b>Artefatos das sprints.</b> Todo o material citado neste relatório, inclusive o código-fonte, está no repositório do projeto, <a href="https://github.com/ViniciusCasF/PISH">github.com/ViniciusCasF/PISH</a>: documentação de produto e arquitetura (<code>docs/</code>), modelo do banco de dados (<code>docs/banco-de-dados/</code>), documentação oficial do hardware (<code>docs/hardware/README.md</code>), esquema e placa no KiCad (<code>docs/hardware/pcb/</code>), caixa 3D em OpenSCAD (<code>docs/hardware/caixa-3d/</code>), firmware (<code>firmware/</code>), app (<code>app/</code>), servidor de áudio (<code>server/</code>), pulseira simulada (<code>tools/device-sim/</code>) e as apresentações (<code>docs/apresentacao/</code>).</div>
 </section>
 
 <!-- 1 -->
@@ -360,59 +357,6 @@ figcaption { font-size: 8.8pt; color: var(--mut); margin-top: 1.5mm; font-style:
     <li>Fonte de áudio licenciada (Jamendo) para a versão comercial.</li>
     <li>Nuvem da Sprint 2: contas, academias, assinaturas, pagamentos e recomendação pelo gosto do usuário.</li>
     <li>Miniaturizar a placa e a caixa para o formato de pulseira.</li>
-  </ul>
-</section>
-
-<!-- 8 -->
-<section class="refs">
-  <h1>8. Bibliografia e referências</h1>
-  <h3>Código-fonte e artefatos do projeto</h3>
-  <ul>
-    <li>Repositório do projeto (código-fonte do firmware, app, servidor, pulseira simulada, esquema, placa, caixa 3D e documentação): <a href="https://github.com/ViniciusCasF/PISH/tree/DOC">https://github.com/ViniciusCasF/PISH/tree/DOC</a></li>
-    <li>Apresentação do hardware (Canva): <a href="https://www.canva.com/d/CJRJvjqfBhoYFyG">https://www.canva.com/d/CJRJvjqfBhoYFyG</a></li>
-  </ul>
-  <h3>Hardware e firmware</h3>
-  <ul>
-    <li>Espressif. ESP-IDF Programming Guide (ESP32): <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32/">https://docs.espressif.com/projects/esp-idf/en/stable/esp32/</a></li>
-    <li>Espressif. ESP32 Series Datasheet: <a href="https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf">https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf</a></li>
-    <li>Espressif. HTTP Server (esp_http_server): <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/protocols/esp_http_server.html">https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/protocols/esp_http_server.html</a></li>
-    <li>Espressif. ESP-FAQ, Bluetooth Clássico (BR/EDR): <a href="https://docs.espressif.com/projects/esp-faq/en/latest/software-framework/bt/br-edr.html">https://docs.espressif.com/projects/esp-faq/en/latest/software-framework/bt/br-edr.html</a></li>
-    <li>Espressif. Medição de consumo nos módulos: <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/current-consumption-measurement-modules.html">https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/current-consumption-measurement-modules.html</a></li>
-    <li>Espressif. Driver da tela GC9A01 (esp_lcd_gc9a01): <a href="https://components.espressif.com/components/espressif/esp_lcd_gc9a01">https://components.espressif.com/components/espressif/esp_lcd_gc9a01</a></li>
-    <li>Bluetooth SIG. Advanced Audio Distribution Profile (A2DP): <a href="https://www.bluetooth.com/specifications/specs/advanced-audio-distribution-profile-1-4/">https://www.bluetooth.com/specifications/specs/advanced-audio-distribution-profile-1-4/</a></li>
-    <li>lieff. minimp3, decodificador de MP3 (domínio público): <a href="https://github.com/lieff/minimp3">https://github.com/lieff/minimp3</a></li>
-    <li>ChaN. FatFs, sistema de arquivos FAT: <a href="http://elm-chan.org/fsw/ff/">http://elm-chan.org/fsw/ff/</a></li>
-    <li>Texas Instruments. TPS63020, regulador buck-boost: <a href="https://www.ti.com/product/TPS63020">https://www.ti.com/product/TPS63020</a></li>
-    <li>pschatzmann. ESP32-A2DP (referência de problemas com A2DP no ESP32): <a href="https://github.com/pschatzmann/ESP32-A2DP/issues/420">https://github.com/pschatzmann/ESP32-A2DP/issues/420</a></li>
-    <li>GiacoBot. ESP32MP3 (projeto de referência de player MP3 no ESP32): <a href="https://github.com/GiacoBot/ESP32MP3">https://github.com/GiacoBot/ESP32MP3</a></li>
-    <li>KiCad EDA (esquema e placa): <a href="https://www.kicad.org/">https://www.kicad.org/</a></li>
-    <li>OpenSCAD (caixa 3D): <a href="https://openscad.org/">https://openscad.org/</a></li>
-    <li>DejaVu Fonts (fontes da tela): <a href="https://dejavu-fonts.github.io/">https://dejavu-fonts.github.io/</a></li>
-  </ul>
-  <h3>Software, app e nuvem</h3>
-  <ul>
-    <li>Spotify for Developers. Web API: <a href="https://developer.spotify.com/documentation/web-api">https://developer.spotify.com/documentation/web-api</a></li>
-    <li>Spotify for Developers. Mudanças de fevereiro de 2026 e guia de migração: <a href="https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide">https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide</a></li>
-    <li>Spotify for Developers. Termos e política para desenvolvedores: <a href="https://developer.spotify.com/terms">https://developer.spotify.com/terms</a> e <a href="https://developer.spotify.com/policy">https://developer.spotify.com/policy</a></li>
-    <li>Spotify for Developers. Commercial Hardware: <a href="https://developer.spotify.com/documentation/commercial-hardware">https://developer.spotify.com/documentation/commercial-hardware</a></li>
-    <li>spotDL (spotify-downloader): <a href="https://github.com/spotDL/spotify-downloader">https://github.com/spotDL/spotify-downloader</a></li>
-    <li>Jamendo. Termos de uso da API: <a href="https://devportal.jamendo.com/api_terms_of_use">https://devportal.jamendo.com/api_terms_of_use</a></li>
-    <li>tus. Protocolo de envio retomável: <a href="https://tus.io/protocols/resumable-upload">https://tus.io/protocols/resumable-upload</a></li>
-    <li>IETF. RFC 6749 (OAuth 2.0) e RFC 7636 (PKCE): <a href="https://www.rfc-editor.org/rfc/rfc7636">https://www.rfc-editor.org/rfc/rfc7636</a></li>
-    <li>IETF. RFC 2104 (HMAC) e NIST FIPS 180-4 (SHA-256): <a href="https://www.rfc-editor.org/rfc/rfc2104">https://www.rfc-editor.org/rfc/rfc2104</a></li>
-    <li>Expo e React Native: <a href="https://docs.expo.dev/">https://docs.expo.dev/</a> e <a href="https://reactnative.dev/">https://reactnative.dev/</a></li>
-    <li>FastAPI: <a href="https://fastapi.tiangolo.com/">https://fastapi.tiangolo.com/</a></li>
-    <li>Google Cloud. Compute Engine: <a href="https://cloud.google.com/compute/docs">https://cloud.google.com/compute/docs</a></li>
-    <li>Amazon Web Services. EC2, RDS e IoT Core: <a href="https://aws.amazon.com/iot-core/">https://aws.amazon.com/iot-core/</a></li>
-    <li>MySQL 8.0 Reference Manual: <a href="https://dev.mysql.com/doc/refman/8.0/en/">https://dev.mysql.com/doc/refman/8.0/en/</a></li>
-    <li>Android Developers. Permissão de rede local: <a href="https://developer.android.com/privacy-and-security/local-network-permission">https://developer.android.com/privacy-and-security/local-network-permission</a></li>
-  </ul>
-  <h3>Negócio e mercado</h3>
-  <ul>
-    <li>Osterwalder, A.; Pigneur, Y. <i>Business Model Generation</i>. Wiley, 2010. Canvas: <a href="https://www.strategyzer.com/library/the-business-model-canvas">https://www.strategyzer.com/library/the-business-model-canvas</a></li>
-    <li>TechCrunch (06/02/2026). Spotify muda o modo de desenvolvimento da API: <a href="https://techcrunch.com/2026/02/06/spotify-changes-developer-mode-api-to-require-premium-accounts-limits-test-users/">https://techcrunch.com/2026/02/06/spotify-changes-developer-mode-api-to-require-premium-accounts-limits-test-users/</a></li>
-    <li>Gear Patrol. Mighty Vibe (player com parceria oficial de streaming): <a href="https://www.gearpatrol.com/tech/a537347/mighty-vibe-review/">https://www.gearpatrol.com/tech/a537347/mighty-vibe-review/</a></li>
-    <li>Lei Geral de Proteção de Dados (Lei nº 13.709/2018): <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a></li>
   </ul>
 </section>
 

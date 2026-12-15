@@ -1,6 +1,6 @@
 # Relatório final do projeto
 
-- `SoundWatch-Relatorio-Final.pdf`: o relatório da entrega final (introdução, Business Model Canvas, projeto do software da Sprint 2, projeto do hardware da Sprint 3, desenvolvimento, resultados, conclusão e bibliografia, com o link do código-fonte).
+- `SoundWatch-Relatorio-Final.pdf`: o relatório da entrega final (introdução, Business Model Canvas, projeto do software da Sprint 2, projeto do hardware da Sprint 3, desenvolvimento, resultados e conclusão), com o link do código-fonte na capa e no sumário.
 - `relatorio.html`: o texto do relatório. As figuras ficam em `imagens/`:
   - `blocos.png`: diagrama em blocos, gerado por `docs/hardware/projeto/desenhos.py`, com os textos atualizados;
   - `esquema-1.png`: o esquema do KiCad (`docs/hardware/pcb/soundwatch-esquema.pdf`);
