@@ -1,9 +1,9 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
-  const [,, html, pdf, png, video] = process.argv;
+  const [,, html, pdf, png, video, label] = process.argv;
   let src = fs.readFileSync(html, 'utf8');
-  const link = video ? `<a href="${video}">${video}</a>` : 'Cole aqui o link do YouTube';
+  const link = video ? `<a href="${video}">${label || video}</a>` : 'Cole aqui o link do YouTube';
   src = src.replace('__VIDEO__', link);
   const tmp = html.replace('.html', '.render.html');
   fs.writeFileSync(tmp, src);
