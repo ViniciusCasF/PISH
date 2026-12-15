@@ -65,6 +65,8 @@ figcaption { font-size: 8.8pt; color: var(--mut); margin-top: 1.5mm; font-style:
 
 .larga { page: larga; break-before: page; }
 .larga img { max-height: 148mm; }
+.refs li { margin-bottom: 2mm; font-size: 9.6pt; }
+.refs h3 { margin-top: 4mm; }
 </style>
 </head>
 <body>
@@ -91,6 +93,7 @@ figcaption { font-size: 8.8pt; color: var(--mut); margin-top: 1.5mm; font-style:
     <li><b>5</b> Desenvolvimento, montagem e testes</li>
     <li><b>6</b> Resultados</li>
     <li><b>7</b> Conclusão</li>
+    <li><b>8</b> Bibliografia e referências</li>
   </ol>
   <div class="note"><b>Artefatos das sprints.</b> Todo o material citado neste relatório, inclusive o código-fonte, está no repositório do projeto, <a href="https://github.com/ViniciusCasF/PISH">github.com/ViniciusCasF/PISH</a>: documentação de produto e arquitetura (<code>docs/</code>), modelo do banco de dados (<code>docs/banco-de-dados/</code>), documentação oficial do hardware (<code>docs/hardware/README.md</code>), esquema e placa no KiCad (<code>docs/hardware/pcb/</code>), caixa 3D em OpenSCAD (<code>docs/hardware/caixa-3d/</code>), firmware (<code>firmware/</code>), app (<code>app/</code>), servidor de áudio (<code>server/</code>), pulseira simulada (<code>tools/device-sim/</code>) e as apresentações (<code>docs/apresentacao/</code>).</div>
 </section>
@@ -357,6 +360,52 @@ figcaption { font-size: 8.8pt; color: var(--mut); margin-top: 1.5mm; font-style:
     <li>Fonte de áudio licenciada (Jamendo) para a versão comercial.</li>
     <li>Nuvem da Sprint 2: contas, academias, assinaturas, pagamentos e recomendação pelo gosto do usuário.</li>
     <li>Miniaturizar a placa e a caixa para o formato de pulseira.</li>
+  </ul>
+</section>
+
+<section class="refs">
+  <h1>8. Bibliografia e referências</h1>
+  <h3>Código-fonte do projeto</h3>
+  <ul>
+    <li>SoundWatch: firmware, app, servidor de áudio, pulseira simulada, esquema e placa no KiCad, caixa 3D e documentação: <a href="https://github.com/ViniciusCasF/PISH">https://github.com/ViniciusCasF/PISH</a></li>
+  </ul>
+  <h3>Firmware da pulseira</h3>
+  <ul>
+    <li>Espressif. ESP-IDF, framework do firmware (v6.1): Bluetooth Bluedroid com A2DP, Wi-Fi, servidor HTTP, FreeRTOS, FAT e SPI: <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32/">https://docs.espressif.com/projects/esp-idf/en/stable/esp32/</a></li>
+    <li>Espressif. ESP32 Series Datasheet: <a href="https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf">https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf</a></li>
+    <li>Espressif. Servidor HTTP do ESP-IDF (esp_http_server), usado na API local: <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/protocols/esp_http_server.html">https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/protocols/esp_http_server.html</a></li>
+    <li>Espressif. Exemplo de fonte de áudio A2DP (a2dp_source), base da conexão com o fone: <a href="https://github.com/espressif/esp-idf/tree/master/examples/bluetooth/bluedroid/classic_bt/a2dp_source">https://github.com/espressif/esp-idf/tree/master/examples/bluetooth/bluedroid/classic_bt/a2dp_source</a></li>
+    <li>Espressif. Driver esp_lcd_gc9a01, de onde vem a sequência de inicialização da tela: <a href="https://components.espressif.com/components/espressif/esp_lcd_gc9a01">https://components.espressif.com/components/espressif/esp_lcd_gc9a01</a></li>
+    <li>lieff. minimp3, o decodificador de MP3 usado no ESP32 (domínio público, CC0): <a href="https://github.com/lieff/minimp3">https://github.com/lieff/minimp3</a></li>
+    <li>ChaN. FatFs, sistema de arquivos FAT usado pelo ESP-IDF no cartão microSD: <a href="http://elm-chan.org/fsw/ff/">http://elm-chan.org/fsw/ff/</a></li>
+    <li>Bluetooth SIG. Advanced Audio Distribution Profile (A2DP), com o codec SBC: <a href="https://www.bluetooth.com/specifications/specs/advanced-audio-distribution-profile-1-4/">https://www.bluetooth.com/specifications/specs/advanced-audio-distribution-profile-1-4/</a></li>
+    <li>DejaVu Fonts, fontes da tela (convertidas com o Pillow): <a href="https://dejavu-fonts.github.io/">https://dejavu-fonts.github.io/</a></li>
+    <li>Pillow, biblioteca de imagens em Python, usada para gerar as fontes da tela: <a href="https://python-pillow.org/">https://python-pillow.org/</a></li>
+  </ul>
+  <h3>App e servidor de áudio</h3>
+  <ul>
+    <li>spotDL (spotify-downloader) 4.6, que baixa o MP3 de cada faixa no servidor: <a href="https://github.com/spotDL/spotify-downloader">https://github.com/spotDL/spotify-downloader</a></li>
+    <li>yt-dlp, usado pelo spotDL para baixar o áudio: <a href="https://github.com/yt-dlp/yt-dlp">https://github.com/yt-dlp/yt-dlp</a></li>
+    <li>FFmpeg, usado pelo spotDL para converter o áudio em MP3: <a href="https://ffmpeg.org/">https://ffmpeg.org/</a></li>
+    <li>FastAPI e Uvicorn, servidor web do servidor de áudio e da pulseira simulada: <a href="https://fastapi.tiangolo.com/">https://fastapi.tiangolo.com/</a></li>
+    <li>Spotify for Developers. Web API (login, curtidas, playlists e busca): <a href="https://developer.spotify.com/documentation/web-api">https://developer.spotify.com/documentation/web-api</a></li>
+    <li>Expo (SDK 58), expo-auth-session e expo-file-system, base do app: <a href="https://docs.expo.dev/">https://docs.expo.dev/</a></li>
+    <li>React Native: <a href="https://reactnative.dev/">https://reactnative.dev/</a></li>
+    <li>noble-hashes, SHA-256 e HMAC no app (sessão com a pulseira e conferência dos arquivos): <a href="https://github.com/paulmillr/noble-hashes">https://github.com/paulmillr/noble-hashes</a></li>
+    <li>IETF. RFC 7636, PKCE (login no Spotify sem segredo no app): <a href="https://www.rfc-editor.org/rfc/rfc7636">https://www.rfc-editor.org/rfc/rfc7636</a></li>
+    <li>tus, protocolo de envio retomável que inspirou o envio em blocos: <a href="https://tus.io/protocols/resumable-upload">https://tus.io/protocols/resumable-upload</a></li>
+    <li>Google Cloud Compute Engine, VM onde roda o servidor de áudio: <a href="https://cloud.google.com/compute/docs">https://cloud.google.com/compute/docs</a></li>
+  </ul>
+  <h3>Hardware, placa e caixa</h3>
+  <ul>
+    <li>KiCad EDA, esquema e placa principal: <a href="https://www.kicad.org/">https://www.kicad.org/</a></li>
+    <li>OpenSCAD, modelo paramétrico da caixa 3D: <a href="https://openscad.org/">https://openscad.org/</a></li>
+    <li>Texas Instruments. TPS63020, regulador buck-boost de 3,3 V: <a href="https://www.ti.com/product/TPS63020">https://www.ti.com/product/TPS63020</a></li>
+  </ul>
+  <h3>Negócio</h3>
+  <ul>
+    <li>Osterwalder, A.; Pigneur, Y. Business Model Generation (Wiley, 2010). The Business Model Canvas: <a href="https://www.strategyzer.com/library/the-business-model-canvas">https://www.strategyzer.com/library/the-business-model-canvas</a></li>
+    <li>Jamendo, fonte de músicas licenciadas prevista para a versão comercial: <a href="https://devportal.jamendo.com/">https://devportal.jamendo.com/</a></li>
   </ul>
 </section>
 
